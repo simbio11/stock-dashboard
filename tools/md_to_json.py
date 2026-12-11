@@ -1,0 +1,740 @@
+#!/usr/bin/env python3
+"""브리핑 마크다운(구글 문서에서 내보낸 것) → briefing JSON 변환기.
+
+샘플 데이터를 원문에서 그대로 옮기기 위한 임시 도구다. 최종적으로는 PC의 브리핑
+스크립트가 docs/SCHEMA.md 형식의 JSON을 직접 내보내는 것이 목표다.
+
+사용:
+  python3 tools/md_to_json.py daily  <md 파일> <출력 json>
+  python3 tools/md_to_json.py weekly <md 파일> <출력 json>
+"""
+from __future__ import annotations
+
+import json
+import re
+import sys
+from typing import Any
+
+SCHEMA_VERSION = 1
+WEEKDAYS = {"월요일": "월", "화요일": "화", "수요일": "수", "목요일": "목",
+            "금요일": "금", "토요일": "토", "일요일": "일"}
+SIGNALS = {"🔴": "red", "🟡": "yellow", "🟢": "green"}
+
+
+# ---------------------------------------------------------------- 정리 도구
+def unescape(s: str) -> str:
+    """구글 문서 내보내기 때 생긴 이스케이프를 원래 글자로 되돌린다."""
+    s = re.sub(r"\\([+\-!\[\]*&$_<>~|#.()`{}=])", r"\1", s)
+    s = s.replace("~~", "~")  # 원문 ~ 가 취소선 표시(~~)로 바뀐 것
+    s = s.replace("\u00a0", " ")
+    return s
+
+
+def clean(s: str) -> str:
+    s = unescape(s)
+    s = s.strip()
+    s = re.sub(r"\s+$", "", s)
+    return s
+
+
+def strip_md_trailing(s: str) -> str:
+    return s.rstrip(" \t").rstrip("  ")
+
+
+def num(s: str) -> float | None:
+    s = s.replace(",", "").replace("$", "").replace("−", "-").strip()
+    m = re.match(r"^[+-]?\d+(\.\d+)?$", s)
+    return float(s) if m else None
+
+
+def direction(text: str) -> str:
+    if "🔴" in text:
+        return "up"
+    if "🔵" in text:
+        return "down"
+    t = text.replace("−", "-").strip()
+    if t.startswith("+"):
+        return "up"
+    if t.startswith("-"):
+        return "down"
+    return "flat"
+
+
+def strip_dir_emoji(s: str) -> str:
+    return s.replace("🔴", "").replace("🔵", "").strip()
+
+
+def plain(s: str) -> str:
+    return re.sub(r"\*\*(.+?)\*\*", r"\1", s).strip()
+
+
+# ---------------------------------------------------------------- 블록 파서
+def split_sections(lines: list[str], level: int) -> list[tuple[str, list[str]]]:
+    """'#'*level 제목 기준으로 나눈다. 첫 제목 앞 내용은 제목 '' 로."""
+    prefix = "#" * level + " "
+    out: list[tuple[str, list[str]]] = [("", [])]
+    for ln in lines:
+        if ln.startswith(prefix):
+            out.append((clean(ln[len(prefix):]), []))
+        else:
+            out[-1][1].append(ln)
+    return out
+
+
+def is_table_line(ln: str) -> bool:
+    return ln.strip().startswith("|") and ln.strip().endswith("|")
+
+
+def parse_table(rows: list[str]) -> dict:
+    cells = []
+    for r in rows:
+        r = r.strip()
+        # 이스케이프된 \| 를 보호하고 나눈다
+        r = r.replace("\\|", "\u0000")
+        parts = [p.replace("\u0000", "|") for p in r.strip("|").split("|")]
+        cells.append([clean(p) for p in parts])
+    header, sep, body = cells[0], cells[1], cells[2:]
+    align = []
+    for s in sep:
+        s = s.strip()
+        align.append("right" if s.endswith(":") and not s.startswith(":") else
+                     "center" if s.startswith(":") and s.endswith(":") else "left")
+    return {"type": "table", "columns": header, "align": align, "rows": body}
+
+
+def parse_blocks(lines: list[str]) -> list[dict]:
+    """일반 마크다운 줄들을 블록(text/bullets/ordered/table)으로 바꾼다."""
+    blocks: list[dict] = []
+    i = 0
+    in_code = False
+    while i < len(lines):
+        ln = lines[i].rstrip("\n")
+        s = ln.strip()
+        if s.startswith("```"):
+            in_code = not in_code
+            i += 1
+            continue
+        if in_code or not s or unescape(s).startswith("![[") or s == ">":
+            i += 1
+            continue
+        if is_table_line(s):
+            rows = []
+            while i < len(lines) and is_table_line(lines[i].strip()):
+                rows.append(lines[i])
+                i += 1
+            blocks.append(parse_table(rows))
+            continue
+        m_b = re.match(r"^(\s*)[-*] (.*)$", ln)
+        m_o = re.match(r"^(\s*)\d+\. (.*)$", ln)
+        if m_b or m_o:
+            kind = "bullets" if m_b else "ordered"
+            items: list[str] = []
+            while i < len(lines):
+                l2 = lines[i].rstrip("\n")
+                mb = re.match(r"^(\s*)[-*] (.*)$", l2)
+                mo = re.match(r"^(\s*)\d+\. (.*)$", l2)
+                m = mb if kind == "bullets" else mo
+                if m and len(m.group(1)) == 0:
+                    items.append(clean(m.group(2)))
+                elif (mb or mo) and items:  # 들여쓴 하위 항목은 앞 항목에 붙인다
+                    items[-1] += "\n" + clean((mb or mo).group(2))
+                else:
+                    break
+                i += 1
+            blocks.append({"type": kind, "items": items})
+            continue
+        # 일반 문단
+        blocks.append({"type": "text", "text": clean(s.lstrip("> ").strip())})
+        i += 1
+    return [b for b in blocks if not (b["type"] == "text" and not b["text"])]
+
+
+def quote_text(lines: list[str]) -> str:
+    """'> ' 인용 블록을 한 문자열로."""
+    out = []
+    for ln in lines:
+        s = ln.strip()
+        if s.startswith(">"):
+            out.append(s.lstrip(">").strip())
+    return clean(" ".join(x for x in out if x))
+
+
+def first_quote_after(lines: list[str], marker: str) -> str | None:
+    for ln in lines:
+        if marker in ln:
+            return clean(ln.split(marker, 1)[1])
+    return None
+
+
+# ---------------------------------------------------------------- 공통 항목
+def parse_frontmatter_sources(lines: list[str]) -> list[str]:
+    srcs = []
+    in_fm = False
+    for ln in lines:
+        if ln.strip() == "---":
+            if in_fm:
+                break
+            in_fm = True
+            continue
+        if in_fm:
+            m = re.match(r"^- (.*)$", ln.strip())
+            if m:
+                srcs.append(clean(m.group(1)))
+    return srcs
+
+
+def parse_indicator_table(tbl: dict) -> list[dict]:
+    out = []
+    for row in tbl["rows"]:
+        for k in range(0, len(row) - 2, 3):
+            name, price, chg = row[k], row[k + 1], row[k + 2]
+            if not name:
+                continue
+            out.append({"name": plain(name), "price": plain(price),
+                        "change": plain(strip_dir_emoji(chg)), "dir": direction(chg)})
+    return out
+
+
+def parse_thermometer(line: str) -> dict:
+    body = clean(line.split("체온계:", 1)[1])
+    body = body.replace("\\[", "[").strip()
+    m = re.match(r"^\[?\s*(🔴|🟡|🟢)\s*([^\]—]+?)\]?\s*—\s*(.*)$", body)
+    if not m:
+        raise ValueError("체온계 줄을 읽지 못함: " + body[:60])
+    text = m.group(3).strip()
+    hy = re.search(r"HY OAS ([\d.]+%)", text)
+    return {"signal": SIGNALS[m.group(1)], "label": m.group(2).strip(),
+            "text": text, "hy_oas": hy.group(1) if hy else None}
+
+
+REGIME_KEYS = ["장세", "위험 게이트", "신용", "공포", "고점/바닥", "어떤 자산"]
+CIRCLED = "①②③④⑤⑥"
+
+
+def parse_regime_items(text: str) -> list[dict]:
+    text = re.split(r"→\s*\*\*행동\*\*|→\s*\*\(", text)[0]
+    parts = re.split(r"\*\*([①②③④⑤⑥]) ([^*]+)\*\*", text)
+    items = []
+    for j in range(1, len(parts) - 1, 3):
+        no = CIRCLED.index(parts[j]) + 1
+        name = parts[j + 1].strip()
+        body = parts[j + 2].strip()
+        sig = None
+        label = None
+        m = re.match(r"^(🔴|🟡|🟢)\s*(\S+)\s*(.*)$", body)
+        if m:
+            sig = SIGNALS[m.group(1)]
+            label = m.group(2)
+            body = m.group(3).lstrip("— ").strip()
+        items.append({"no": no, "name": name, "signal": sig, "label": label, "text": body})
+    return items
+
+
+def regime_from_quote(qtext: str, qlines: list[str]) -> dict:
+    as_of = re.search(r"\(기준 ([\d\- :]+)\)", qtext)
+    items = parse_regime_items(qtext)
+    action = None
+    notes = []
+    for ln in qlines:
+        s = clean(ln.lstrip(">").strip())
+        if s.startswith("→ **행동**"):
+            action = s.replace("→ **행동**", "").strip()
+            if " *(" in action:
+                action, extra_note = action.split(" *(", 1)
+                notes.append("(" + extra_note.rstrip("*").strip())
+                action = action.strip()
+        elif s.startswith("*(") or s.startswith("→ *("):
+            notes.append(s.lstrip("→ ").strip("*").strip())
+    gate = next((it for it in items if it["no"] == 2), None)
+    return {
+        "as_of": as_of.group(1).strip() if as_of else None,
+        "items": items,
+        "gate": {"signal": gate["signal"], "label": gate["label"]} if gate else None,
+        "action": action,
+        "notes": notes,
+    }
+
+
+def parse_schedule_table(tbl: dict, base_date: str, year: int) -> list[dict]:
+    events = []
+    for row in tbl["rows"]:
+        when, title, expect, imp = row[0], row[1], row[2], row[3]
+        w = plain(when)
+        m = re.match(r"^([\d:]+)(~)?\s*(?:\((\d+)/(\d+)[^)]*\))?\s*(.*)$", w)
+        time = date = None
+        if m:
+            time = m.group(1) + ("~" if m.group(2) else "")
+            if m.group(3):
+                date = f"{year}-{int(m.group(3)):02d}-{int(m.group(4)):02d}"
+            else:
+                date = base_date
+        events.append({"date": date, "time": time, "when": w, "title": title,
+                       "expected": expect, "importance": importance(imp)})
+    return events
+
+
+def importance(s: str) -> int:
+    if "🔥🔥🔥" in s or "높음" in s:
+        return 3
+    if "🔥" in s or "보통" in s:
+        return 2
+    return 1
+
+
+def parse_scenarios(items: list[str]) -> list[dict]:
+    out = []
+    for it in items:
+        m = re.match(r"^\*\*IF\*\*\s*(.*?)\s*\*\*THEN\*\*\s*(.*)$", it, re.S) or \
+            re.match(r"^\*\*IF\s+(.*?)\s+THEN\*\*\s*(.*)$", it, re.S)
+        if m:
+            out.append({"if": m.group(1).strip(), "then": m.group(2).strip()})
+        else:
+            out.append({"if": "", "then": it})
+    return out
+
+
+def parse_points(items: list[str]) -> list[dict]:
+    out = []
+    for it in items:
+        m = re.match(r"^\*\*(.+?)\*\*\s*[—:]\s*(.*)$", it, re.S)
+        if m:
+            out.append({"title": m.group(1).strip(), "text": m.group(2).strip()})
+        else:
+            out.append({"title": "", "text": it})
+    return out
+
+
+def parse_pullback(sec_lines: list[str]) -> dict:
+    blocks = parse_blocks(sec_lines)
+    note = None
+    for ln in sec_lines:
+        s = ln.strip()
+        if s.startswith(">") and "[!info]" in unescape(s):
+            note = clean(unescape(s).split("[!info]", 1)[1])
+        elif s.startswith("*(") and note is None:
+            note = clean(s.strip("*").strip("()"))
+    rows = []
+    tbl = next(b for b in blocks if b["type"] == "table")
+    for r in tbl["rows"]:
+        rows.append({"ticker": plain(r[0]), "price": num(plain(r[1])),
+                     "avg_cost": num(plain(r[2])), "gap": plain(r[3]),
+                     "val": num(plain(r[4])), "profit_zone": r[5], "m1": r[6],
+                     "volatility": r[7], "verdict": r[8]})
+    notes = [it for b in blocks if b["type"] == "bullets" for it in b["items"]]
+    source = next((b["text"] for b in blocks if b["type"] == "text" and b["text"].startswith("*(출처")), None)
+    return {"note": note, "rows": rows, "notes": notes,
+            "source": source.strip("*()") if source else None}
+
+
+def parse_news(sec_lines: list[str]) -> dict:
+    top: list[str] = []
+    groups: list[dict] = []
+    cur: dict | None = None
+    mode = None
+    pending = "기타"
+    for ln in sec_lines:
+        s = unescape(ln.strip())
+        if not s.startswith(">"):
+            continue
+        s = s.lstrip(">").strip()
+        if "[!warning]" in s:
+            mode = "top"
+            continue
+        if "[!note]" in s:
+            mode = "groups"
+            pending = s.split("[!note]", 1)[1].lstrip("-+ ").strip() or "기타"
+            continue
+        m = re.match(r"^#{2,4} (.*)$", s)
+        if m:
+            cur = {"title": m.group(1).strip(), "items": []}
+            groups.append(cur)
+            mode = "groups"
+            continue
+        m = re.match(r"^(?:-|\d+\.) (.*)$", s)
+        if m:
+            item = clean(m.group(1))
+            if mode == "top":
+                top.append(item)
+            elif cur is not None:
+                cur["items"].append(item)
+            else:
+                cur = {"title": pending, "items": [item]}
+                groups.append(cur)
+    return {"top": top, "groups": groups}
+
+
+def parse_beta(sec_lines: list[str]) -> dict:
+    blocks = parse_blocks(sec_lines)
+    tbl = next(b for b in blocks if b["type"] == "table")
+    note = None
+    for ln in sec_lines:
+        if ln.strip().startswith(">"):
+            note = clean(ln.strip().lstrip(">").strip())
+            break
+    rows = [{"ticker": plain(r[0]), "values": r[1:]} for r in tbl["rows"]]
+    notes = [it for b in blocks if b["type"] == "bullets" for it in b["items"]]
+    return {"note": note, "columns": tbl["columns"][1:], "rows": rows, "notes": notes}
+
+
+def closing_line(lines: list[str]) -> str | None:
+    for ln in lines:
+        s = unescape(ln)
+        if "비비의 한 줄" in s:
+            return clean(s.split("비비의 한 줄", 1)[1])
+    return None
+
+
+# ---------------------------------------------------------------- 일간
+def master_row(r: list[str]) -> dict:
+    ticker = plain(r[0])
+    sup_res = r[3]
+    sup, res = (sup_res.split(" / ") + [""])[:2]
+    sup_vals = [x for x in (num(v) for v in re.sub(r"^지지\s*", "", sup).split("·")) if x is not None]
+    res_vals = [x for x in (num(v) for v in re.sub(r"^저항\s*", "", res).split("·")) if x is not None]
+    action = r[4]
+    if action.startswith("🔥"):
+        atype = "take_profit"
+    elif action.startswith("🚨"):
+        atype = "alert"
+    elif action.startswith("⏳"):
+        atype = "wait"
+    else:
+        atype = "hold"
+    stop = re.search(r"([\d,]+\.\d+) 손절", action)
+    flow = r[2] if r[2] not in ("—", "-", "") else None
+    return {"ticker": ticker, "price": num(r[1]), "flow": flow,
+            "support": sup_vals, "resistance": res_vals,
+            "action": action, "action_type": atype,
+            "stop": num(stop.group(1)) if stop else None}
+
+
+def parse_theme_stock(title: str, lines: list[str]) -> dict:
+    m = re.match(r"^(🥇|🥈|🥉)\s*(\S+)\s*·\s*(.*?)\s*\(테마 (\d)위\)$", title)
+    rank = int(m.group(4)) if m else None
+    st: dict[str, Any] = {"rank": rank, "ticker": m.group(2) if m else title,
+                          "name": m.group(3) if m else ""}
+    keymap = {"왜": "why", "수치": "stats", "수급": "flow", "애널": "analyst",
+              "실적": "earnings", "코스트": "cost", "판정": "verdict",
+              "📰 태그 뉴스": "news", "📄 자료": "materials"}
+    for b in parse_blocks(lines):
+        if b["type"] != "bullets":
+            continue
+        for it in b["items"]:
+            mm = re.match(r"^\*\*(.+?)\*\*:\s*(.*)$", it, re.S)
+            if mm and mm.group(1) in keymap:
+                st[keymap[mm.group(1)]] = mm.group(2).strip()
+    return st
+
+
+def parse_themes(sec_lines: list[str]) -> dict:
+    themes = []
+    for title, body in split_sections(sec_lines, 4)[1:]:
+        m = re.match(r"^(🎯|⚡) (주도|변동) 테마 (\d) — (.+?) \(점수 ([\d.]+) · 구성 (\d+)종목 중 상위 (\d+)\)$", title)
+        if not m:
+            continue
+        subs = split_sections(body, 5)
+        summary = None
+        for b in parse_blocks(subs[0][1]):
+            if b["type"] == "bullets":
+                for it in b["items"]:
+                    if it.startswith("**테마 요약**"):
+                        summary = it.split(":", 1)[1].strip()
+        themes.append({
+            "kind": "lead" if m.group(2) == "주도" else "volatile",
+            "rank": int(m.group(3)), "name": m.group(4), "score": float(m.group(5)),
+            "size": int(m.group(6)), "summary": summary,
+            "stocks": [parse_theme_stock(t, ls) for t, ls in subs[1:]],
+        })
+    return themes
+
+
+def parse_theme_ranking(lines: list[str]) -> dict:
+    out: dict[str, Any] = {"ranking": [], "neglected": None, "promotion": []}
+    for title, body in split_sections(lines, 4)[1:]:
+        blocks = parse_blocks(body)
+        if title.startswith("📊 테마 랭킹"):
+            tbl = next(b for b in blocks if b["type"] == "table")
+            for r in tbl["rows"]:
+                name = r[0]
+                pick = "lead" if "🎯" in name else "volatile" if "⚡" in name else None
+                out["ranking"].append({"name": name.replace("🎯", "").replace("⚡", "").strip(),
+                                       "change": r[1], "lead_score": num(r[2]),
+                                       "volatile_score": num(r[3]), "size": int(r[4]),
+                                       "pick": pick})
+        elif title.startswith("🗜️"):
+            items = [it for b in blocks if b["type"] == "bullets" for it in b["items"]]
+            out["neglected"] = items[0] if items else None
+        elif title.startswith("🚨 승격"):
+            out["promotion"] = [it for b in blocks if b["type"] == "bullets" for it in b["items"]]
+        elif title.startswith("🏭 시장 수급"):
+            out["market_lines"] = [it for b in blocks if b["type"] == "bullets" for it in b["items"]]
+    return out
+
+
+def parse_flows(title: str, lines: list[str], market_lines: list[str]) -> dict:
+    flows: dict[str, Any] = {"title": title, "market_lines": market_lines}
+    head, *subs = split_sections(lines, 4)
+    text = "\n".join(head[1])
+    m = re.search(r"총 \*\*([\d,]+)\*\*종목 · 상승 \*\*([\d,]+)\*\* · 하락 \*\*([\d,]+)\*\* · 보합 ([\d,]+) → \*\*상승비율 ([\d.]+)%\*\*", unescape(text))
+    if m:
+        flows["breadth"] = {"total": int(m.group(1).replace(",", "")), "up": int(m.group(2).replace(",", "")),
+                            "down": int(m.group(3).replace(",", "")), "flat": int(m.group(4).replace(",", "")),
+                            "up_ratio": float(m.group(5))}
+    flows["marketmap"] = [b["text"] for b in parse_blocks(head[1]) if b["type"] == "text"]
+    for t, body in subs:
+        if t.startswith("🧾"):
+            blocks = parse_blocks(body)
+            flows["options"] = {"title": t,
+                                "table": next((b for b in blocks if b["type"] == "table"), None),
+                                "notes": [it for b in blocks if b["type"] == "bullets" for it in b["items"]]}
+    return flows
+
+
+def parse_popular(lines: list[str]) -> dict:
+    blocks = parse_blocks(lines)
+    tbl = next(b for b in blocks if b["type"] == "table")
+    rows = [{"rank": int(r[0]), "ticker": plain(r[1]), "name": r[2], "price": r[3],
+             "change": strip_dir_emoji(r[4]), "dir": direction(r[4]), "turnover": r[5]} for r in tbl["rows"]]
+    note = next((b["text"].strip("*") for b in blocks if b["type"] == "text"), None)
+    return {"rows": rows, "note": note}
+
+
+def parse_us_review(lines: list[str]) -> list[dict]:
+    out = []
+    for title, body in split_sections(lines, 3)[1:]:
+        m = re.match(r"^([①②③④⑤⑥⑦])\s*(.*)$", title)
+        no = CIRCLED.index(m.group(1)) + 1 if m and m.group(1) in CIRCLED else (7 if m else None)
+        out.append({"no": no, "title": m.group(2) if m else title, "blocks": parse_blocks(body)})
+    return out
+
+
+def daily(md: str) -> dict:
+    lines = md.split("\n")
+    title_line = next(ln for ln in lines if ln.startswith("# "))
+    m = re.search(r"(\d{4}-\d{2}-\d{2}) \((\S+)\)", title_line)
+    date, wd = m.group(1), WEEKDAYS.get(m.group(2), m.group(2))
+    year = int(date[:4])
+    sections = split_sections(lines, 2)
+    head = sections[0][1]
+    sec = {t: b for t, b in sections[1:]}
+
+    def find(prefix: str) -> tuple[str, list[str]]:
+        for t, b in sections[1:]:
+            if t.startswith(prefix):
+                return t, b
+        raise KeyError(prefix)
+
+    summary = first_quote_after([unescape(x) for x in head], "☀️ 오늘의 한 줄")
+
+    # 시장 지표 · 체온계 · 장세 온도계
+    _, ind_lines = find("📊 시장 지표")
+    ind_blocks = parse_blocks(ind_lines)
+    indicators = parse_indicator_table(next(b for b in ind_blocks if b["type"] == "table"))
+    extra = notes = None
+    for ln in ind_lines:
+        u = unescape(ln)
+        if "[!info] 추가 지표" in u:
+            extra = clean(u.split("[!info] 추가 지표", 1)[1])
+        if "[!warning] 수치 기준 안내" in u:
+            notes = clean(u.split("[!warning] 수치 기준 안내", 1)[1])
+    therm = parse_thermometer(next(ln for ln in ind_lines if ln.startswith("🧭 체온계")))
+    qlines = [ln for ln in ind_lines if ln.strip().startswith(">") and ("장세 온도계" in ln or "**①" in ln or "행동" in ln or "*(" in ln or "→" in ln)]
+    regime_q = [ln for ln in ind_lines[ind_lines.index(next(ln for ln in ind_lines if "🌡️" in ln)):] if ln.strip().startswith(">")]
+    regime = regime_from_quote(clean(" ".join(x.lstrip("> ").strip() for x in regime_q)), regime_q)
+    # 장세 온도계 밖에 붙은 괄호 메모
+    for ln in ind_lines:
+        s = clean(ln)
+        if s.startswith("*(2×2") and s.strip("*") not in regime["notes"]:
+            regime["notes"].append(s.strip("*"))
+
+    failures = []
+    if extra:
+        failures = [f"{a.strip()}: {b.strip()}" for a, b in re.findall(r"([^·]+?)\s*`?\[수집 실패:\s*([^\]]+)\]`?", extra)]
+
+    us_t, us_lines = find("🇺🇸 미장 리뷰")
+    sch_t, sch_lines = find("📅 오늘 밤")
+    sch_blocks = parse_blocks(sch_lines)
+    sch_note = next((clean(unescape(ln).split("[!info]", 1)[1]) for ln in sch_lines if "[!info]" in unescape(ln)), None)
+    schedule = {
+        "note": sch_note,
+        "events": parse_schedule_table(next(b for b in sch_blocks if b["type"] == "table"), date, year),
+        "notes": [it for b in sch_blocks if b["type"] == "bullets" for it in b["items"]],
+    }
+    _, scen_lines = find("🔫")
+    scen_items = [it for b in parse_blocks(scen_lines) if b["type"] == "ordered" for it in b["items"]]
+
+    # 관심 종목 & 테마 덱
+    _, deck = find("⭐ 관심 종목")
+    deck_note = next((clean(ln.lstrip("> ")) for ln in deck if ln.startswith(">")), None)
+    subs = split_sections(deck, 3)
+    sub = {t: b for t, b in subs[1:]}
+    mt_lines = next(b for t, b in subs[1:] if "마스터 테이블" in t)
+    mt_blocks = parse_blocks(mt_lines)
+    mt_tbl = next(b for b in mt_blocks if b["type"] == "table")
+    mt_legend = next((clean(ln.lstrip("> ")) for ln in mt_lines if ln.startswith("> 지지")), None)
+    mt_extra = next((it for b in mt_blocks if b["type"] == "bullets" for it in b["items"]), None)
+    theme_lines = next(b for t, b in subs[1:] if "테마 덱" in t)
+    rank_lines = next(b for t, b in subs[1:] if "통합 데이터 표" in t)
+    flows_t, flows_lines = next((t, b) for t, b in subs[1:] if t.startswith("④ 🌊"))
+    ranking = parse_theme_ranking(rank_lines)
+
+    _, pop_lines = find("🔥 실시간 인기")
+    _, news_lines = find("📰")
+    _, beta_lines = find("🎯 매크로 민감도")
+    _, pb_lines = find("🎯 눌림 매수")
+    _, kr_lines = find("🇰🇷 국장 한 줄")
+    _, pt_lines = find("💡 오늘의 투자 포인트")
+
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "type": "daily",
+        "date": date,
+        "weekday": wd,
+        "meta": {"title": clean(title_line[2:]), "sources": parse_frontmatter_sources(lines),
+                 "collection_failures": failures, "data_notes": notes},
+        "summary": summary,
+        "indicators": indicators,
+        "indicators_extra": extra,
+        "thermometer": therm,
+        "regime": regime,
+        "us_review": parse_us_review(us_lines),
+        "schedule": schedule,
+        "scenarios": parse_scenarios(scen_items),
+        "master_table": {"note": deck_note, "legend": mt_legend, "extra": mt_extra,
+                         "rows": [master_row(r) for r in mt_tbl["rows"]]},
+        "themes": parse_themes(theme_lines),
+        "theme_ranking": ranking["ranking"],
+        "theme_neglected": ranking["neglected"],
+        "theme_promotion": ranking["promotion"],
+        "flows": parse_flows(clean(flows_t[2:].strip()), flows_lines, ranking.get("market_lines", [])),
+        "popular": parse_popular(pop_lines),
+        "news": parse_news(news_lines),
+        "beta": parse_beta(beta_lines),
+        "pullback_candidates": parse_pullback(pb_lines),
+        "korea": [it for b in parse_blocks(kr_lines) if b["type"] == "bullets" for it in b["items"]],
+        "points": parse_points([it for b in parse_blocks(pt_lines) if b["type"] == "ordered" for it in b["items"]]),
+        "closing_line": closing_line(lines),
+    }
+
+
+# ---------------------------------------------------------------- 주간
+def weekly(md: str) -> dict:
+    lines = md.split("\n")
+    title_line = next(ln for ln in lines if ln.startswith("# "))
+    m = re.search(r"(\d{4}-\d{2}-\d{2}) \((\S+)\)", title_line)
+    date, wd = m.group(1), m.group(2)
+    year = int(date[:4])
+    sections = split_sections(lines, 2)
+    head = sections[0][1]
+
+    def find(prefix: str) -> tuple[str, list[str]]:
+        for t, b in sections[1:]:
+            if t.startswith(prefix):
+                return t, b
+        raise KeyError(prefix)
+
+    summary = first_quote_after([unescape(x) for x in head], "☀️ 이번 주 미장 한 줄")
+    ind_t, ind_lines = find("📊 마감 지표")
+    ind_blocks = parse_blocks(ind_lines)
+    notes = next((clean(unescape(ln).split("[!warning] 수치 기준 안내", 1)[1]) for ln in ind_lines if "[!warning]" in unescape(ln)), None)
+    therm = parse_thermometer(next(ln for ln in ind_lines if ln.startswith("🧭 체온계")))
+
+    rg_t, rg_lines = find("🌡️ 장세 온도계")
+    transition = next((clean(unescape(ln).split("[!important]", 1)[1]) for ln in rg_lines if "[!important]" in unescape(ln)), None)
+    body_line = next(ln for ln in rg_lines if ln.startswith("**①"))
+    items = parse_regime_items(clean(body_line))
+    action_line = next((clean(ln) for ln in rg_lines if ln.startswith("→ **행동**")), None)
+    rg_blocks = parse_blocks(rg_lines)
+    hist_tbl = next(b for b in rg_blocks if b["type"] == "table")
+    history = []
+    for r in hist_tbl["rows"]:
+        history.append({"date": r[0], "score": r[1], "ma200": r[2], "signal": SIGNALS.get(r[3].strip(), None),
+                        "hy_oas": r[4], "vix": r[5], "spy_from_high": r[6], "qqq": r[7]})
+    hist_note = next((clean(ln.lstrip("> ")) for ln in rg_lines if ln.startswith("> 주중 변화")), None)
+    texts = [b["text"] for b in rg_blocks if b["type"] == "text"]
+    commentary = [t for t in texts if not t.startswith(("**①", "→", "**📋", "[!", "주중 변화", "![["))]
+    gate = next((it for it in items if it["no"] == 2), None)
+    regime = {"as_of": None, "items": items,
+              "gate": {"signal": gate["signal"], "label": gate["label"]} if gate else None,
+              "action": action_line.replace("→ **행동**", "").strip() if action_line else None,
+              "notes": [], "transition": transition, "history": history,
+              "history_note": hist_note, "commentary": commentary}
+
+    def blocks_of(prefix: str) -> tuple[str, list[dict]]:
+        t, ls = find(prefix)
+        return t, parse_blocks(ls)
+
+    fr_t, fr_blocks = blocks_of("🇺🇸 금요일 미장 리뷰")
+    snap_t, snap_blocks = blocks_of("📊 주간 시장 스냅샷")
+    sec_t, sec_blocks = blocks_of("🏭 섹터별 주간 성과")
+    wl_t, wl_blocks = blocks_of("⭐ 관심종목 주간 성과")
+    sch_t, sch_lines = find("📅 다음 주")
+    sch_blocks = parse_blocks(sch_lines)
+    sch_tbl = next(b for b in sch_blocks if b["type"] == "table")
+    events = []
+    for r in sch_tbl["rows"]:
+        day = plain(r[0])
+        mday = re.search(r"\((\d+)/(\d+)\)", day)
+        when = plain(r[1])
+        mw = re.match(r"^(?:(\d+)/(\d+) )?([\d:]+)(~)?", when)
+        d = None
+        t = None
+        if mw:
+            t = mw.group(3) + ("~" if mw.group(4) else "")
+            if mw.group(1):
+                d = f"{year}-{int(mw.group(1)):02d}-{int(mw.group(2)):02d}"
+        if d is None and mday:
+            d = f"{year}-{int(mday.group(1)):02d}-{int(mday.group(2)):02d}"
+        events.append({"date": d, "time": t, "when": f"{day} {when}", "title": r[2],
+                       "expected": None, "importance": importance(r[3])})
+    sch_note = next((clean(ln.lstrip("> ")) for ln in sch_lines if ln.startswith("> 참고")), None)
+    _, scen_lines = find("🔫")
+    scen_items = [it for b in parse_blocks(scen_lines) if b["type"] == "ordered" for it in b["items"]]
+    _, pb_lines = find("🎯 눌림 매수")
+    _, news_lines = find("📰")
+    _, out_lines = find("💡 다음 주 관점")
+
+    def tbl(blocks: list[dict]) -> dict | None:
+        return next((b for b in blocks if b["type"] == "table"), None)
+
+    def bullets(blocks: list[dict]) -> list[str]:
+        return [it for b in blocks if b["type"] == "bullets" for it in b["items"]]
+
+    source = next((clean(ln.strip("*")) for ln in lines if ln.startswith("*출처")), None)
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "type": "weekly",
+        "date": date,
+        "weekday": wd,
+        "meta": {"title": clean(title_line[2:]), "sources": [source] if source else [],
+                 "collection_failures": [], "data_notes": notes},
+        "summary": summary,
+        "indicators_title": ind_t,
+        "indicators": parse_indicator_table(tbl(ind_blocks)),
+        "thermometer": therm,
+        "regime": regime,
+        "friday_review": {"title": fr_t, "items": bullets(fr_blocks)},
+        "weekly_snapshot": {"title": snap_t, "table": tbl(snap_blocks)},
+        "sectors": {"title": sec_t, "table": tbl(sec_blocks), "notes": bullets(sec_blocks)},
+        "watchlist": {"title": wl_t, "table": tbl(wl_blocks)},
+        "schedule": {"note": sch_note, "events": events, "notes": []},
+        "scenarios": parse_scenarios(scen_items),
+        "pullback_candidates": parse_pullback(pb_lines),
+        "news": parse_news(news_lines),
+        "outlook": parse_points([it for b in parse_blocks(out_lines) if b["type"] == "ordered" for it in b["items"]]),
+        "closing_line": closing_line(lines),
+    }
+
+
+def main() -> None:
+    kind, src, dst = sys.argv[1], sys.argv[2], sys.argv[3]
+    with open(src, encoding="utf-8") as f:
+        md = f.read()
+    data = daily(md) if kind == "daily" else weekly(md)
+    with open(dst, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+
+
+if __name__ == "__main__":
+    main()

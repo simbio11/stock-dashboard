@@ -1,0 +1,161 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://simbio11.github.io/stock-dashboard/schema/briefing.schema.json",
+  "title": "일간 주식 브리핑 (data/briefing/YYYY-MM-DD.json)",
+  "type": "object",
+  "required": ["schema_version", "type", "date", "weekday", "meta", "summary", "indicators", "thermometer", "regime", "schedule", "scenarios", "master_table", "closing_line"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "type": { "const": "daily" },
+    "date": { "$ref": "common.schema.json#/$defs/date" },
+    "weekday": { "$ref": "common.schema.json#/$defs/weekday" },
+    "meta": { "$ref": "common.schema.json#/$defs/meta" },
+    "summary": { "$ref": "common.schema.json#/$defs/text" },
+    "indicators": { "type": "array", "minItems": 1, "items": { "$ref": "common.schema.json#/$defs/indicator" } },
+    "indicators_extra": { "$ref": "common.schema.json#/$defs/nullableText" },
+    "thermometer": { "$ref": "common.schema.json#/$defs/thermometer" },
+    "regime": { "$ref": "common.schema.json#/$defs/regime" },
+    "us_review": {
+      "type": "array",
+      "items": {
+        "type": "object", "required": ["title", "blocks"],
+        "properties": {
+          "no": { "type": ["integer", "null"] },
+          "title": { "type": "string" },
+          "blocks": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/block" } }
+        }
+      }
+    },
+    "schedule": { "$ref": "common.schema.json#/$defs/schedule" },
+    "scenarios": { "$ref": "common.schema.json#/$defs/scenarios" },
+    "master_table": {
+      "type": "object",
+      "required": ["rows"],
+      "properties": {
+        "note": { "$ref": "common.schema.json#/$defs/nullableText" },
+        "legend": { "$ref": "common.schema.json#/$defs/nullableText" },
+        "extra": { "$ref": "common.schema.json#/$defs/nullableText" },
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["ticker", "price", "support", "resistance", "action", "action_type"],
+            "properties": {
+              "ticker": { "type": "string", "minLength": 1 },
+              "price": { "type": ["number", "null"] },
+              "flow": { "type": ["string", "null"] },
+              "support": { "type": "array", "items": { "type": "number" } },
+              "resistance": { "type": "array", "items": { "type": "number" } },
+              "stop": { "type": ["number", "null"] },
+              "action": { "$ref": "common.schema.json#/$defs/text" },
+              "action_type": { "enum": ["take_profit", "alert", "wait", "hold"] }
+            }
+          }
+        }
+      }
+    },
+    "themes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["kind", "rank", "name", "stocks"],
+        "properties": {
+          "kind": { "enum": ["lead", "volatile"] },
+          "rank": { "type": "integer" },
+          "name": { "type": "string" },
+          "score": { "type": "number" },
+          "size": { "type": "integer" },
+          "summary": { "$ref": "common.schema.json#/$defs/nullableText" },
+          "stocks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["ticker", "name"],
+              "properties": {
+                "rank": { "type": ["integer", "null"] },
+                "ticker": { "type": "string" },
+                "name": { "type": "string" },
+                "why": { "type": "string" }, "stats": { "type": "string" }, "flow": { "type": "string" },
+                "analyst": { "type": "string" }, "earnings": { "type": "string" }, "cost": { "type": "string" },
+                "verdict": { "type": "string" }, "materials": { "type": "string" }, "news": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "theme_ranking": {
+      "type": "array",
+      "items": {
+        "type": "object", "required": ["name", "change"],
+        "properties": {
+          "name": { "type": "string" }, "change": { "type": "string" },
+          "lead_score": { "type": ["number", "null"] }, "volatile_score": { "type": ["number", "null"] },
+          "size": { "type": "integer" }, "pick": { "enum": ["lead", "volatile", null] }
+        }
+      }
+    },
+    "theme_neglected": { "$ref": "common.schema.json#/$defs/nullableText" },
+    "theme_promotion": { "$ref": "common.schema.json#/$defs/texts" },
+    "flows": {
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "breadth": {
+          "type": "object", "required": ["total", "up", "down", "flat", "up_ratio"],
+          "properties": {
+            "total": { "type": "integer" }, "up": { "type": "integer" }, "down": { "type": "integer" },
+            "flat": { "type": "integer" }, "up_ratio": { "type": "number" }
+          }
+        },
+        "market_lines": { "$ref": "common.schema.json#/$defs/texts" },
+        "marketmap": { "$ref": "common.schema.json#/$defs/texts" },
+        "options": {
+          "type": "object",
+          "properties": {
+            "title": { "type": "string" },
+            "table": { "oneOf": [{ "$ref": "common.schema.json#/$defs/table" }, { "type": "null" }] },
+            "notes": { "$ref": "common.schema.json#/$defs/texts" }
+          }
+        }
+      }
+    },
+    "popular": {
+      "type": "object", "required": ["rows"],
+      "properties": {
+        "note": { "$ref": "common.schema.json#/$defs/nullableText" },
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "object", "required": ["rank", "ticker", "price", "change", "dir"],
+            "properties": {
+              "rank": { "type": "integer" }, "ticker": { "type": "string" }, "name": { "type": "string" },
+              "price": { "type": "string" }, "change": { "type": "string" },
+              "dir": { "$ref": "common.schema.json#/$defs/dir" }, "turnover": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "news": { "$ref": "common.schema.json#/$defs/news" },
+    "beta": {
+      "type": "object", "required": ["columns", "rows"],
+      "properties": {
+        "note": { "$ref": "common.schema.json#/$defs/nullableText" },
+        "columns": { "$ref": "common.schema.json#/$defs/texts" },
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "object", "required": ["ticker", "values"],
+            "properties": { "ticker": { "type": "string" }, "values": { "$ref": "common.schema.json#/$defs/texts" } }
+          }
+        },
+        "notes": { "$ref": "common.schema.json#/$defs/texts" }
+      }
+    },
+    "pullback_candidates": { "$ref": "common.schema.json#/$defs/pullback" },
+    "korea": { "$ref": "common.schema.json#/$defs/texts" },
+    "points": { "$ref": "common.schema.json#/$defs/points" },
+    "closing_line": { "$ref": "common.schema.json#/$defs/nullableText" }
+  }
+}

@@ -1,0 +1,33 @@
+// 서비스 워커: 앱 껍데기는 미리 저장(오프라인에서도 열림), 브리핑 데이터는 네트워크 먼저.
+const VERSION = 'v1';
+const SHELL = `shell-${VERSION}`;
+const DATA = `data-${VERSION}`;
+const SHELL_FILES = [
+  './', './index.html', './css/app.css', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png',
+  './js/app.js', './js/format.js', './js/render/parts.js', './js/render/home.js',
+  './js/render/briefing.js', './js/render/stocks.js', './js/render/placeholders.js',
+];
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(SHELL).then((c) => c.addAll(SHELL_FILES)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', (e) => {
+  e.waitUntil(caches.keys()
+    .then((keys) => Promise.all(keys.filter((k) => ![SHELL, DATA].includes(k)).map((k) => caches.delete(k))))
+    .then(() => self.clients.claim()));
+});
+
+self.addEventListener('fetch', (e) => {
+  const url = new URL(e.request.url);
+  if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  if (url.pathname.includes('/data/')) {
+    // 새 브리핑을 먼저 받고, 안 되면 저장해 둔 것
+    e.respondWith(fetch(e.request).then((res) => {
+      if (res.ok) { const copy = res.clone(); caches.open(DATA).then((c) => c.put(e.request, copy)); }
+      return res;
+    }).catch(() => caches.match(e.request)));
+    return;
+  }
+  e.respondWith(caches.match(e.request).then((hit) => hit || fetch(e.request)));
+});

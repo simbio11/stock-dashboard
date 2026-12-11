@@ -1,0 +1,65 @@
+// 종목 탭: 마스터 테이블 → 종목 카드, 테마 덱
+import { esc, inline, fmtNum, fmtDate } from '../format.js';
+import { card, para } from './parts.js';
+
+export const FILTERS = [
+  ['all', '전체'],
+  ['take_profit', '🔥 익절'],
+  ['alert', '🚨 이탈'],
+  ['wait', '⏳ 대기'],
+  ['hold', '보유'],
+];
+
+// 지지·저항 사이에서 현재가가 어디쯤인지 막대로 보여준다
+function levelBar(r) {
+  const s = r.support.length ? Math.min(...r.support) : null;
+  const t = r.resistance.length ? Math.max(...r.resistance) : null;
+  if (s === null || t === null || r.price === null || t <= s) return '';
+  const pct = Math.max(0, Math.min(100, ((r.price - s) / (t - s)) * 100));
+  return `<div class="lvl" aria-hidden="true"><span class="lvl-fill" style="width:${pct.toFixed(0)}%"></span><span class="lvl-dot" style="left:${pct.toFixed(0)}%"></span></div>`;
+}
+
+export function stockCard(r) {
+  return `<article class="stock at-${r.action_type}" data-type="${r.action_type}">
+    <header><b class="tk">${esc(r.ticker)}</b><span class="px">${fmtNum(r.price)}</span></header>
+    ${levelBar(r)}
+    <div class="lv-row"><span class="down">지지 ${r.support.map(fmtNum).join(' · ') || '—'}</span><span class="up">저항 ${r.resistance.map(fmtNum).join(' · ') || '—'}</span></div>
+    <p class="act">${inline(r.action)}</p>
+    ${r.flow ? `<p class="small muted">${inline(r.flow)}</p>` : ''}
+  </article>`;
+}
+
+function themeStock(s) {
+  const field = (label, v) => (v ? `<div class="kv"><span>${label}</span><div>${inline(v)}</div></div>` : '');
+  return `<details class="tstock">
+    <summary><span class="medal">${['🥇', '🥈', '🥉'][s.rank - 1] || '•'}</span><b>${esc(s.ticker)}</b> ${esc(s.name)}</summary>
+    ${field('왜', s.why)}${field('수치', s.stats)}${field('수급', s.flow)}${field('애널', s.analyst)}
+    ${field('실적', s.earnings)}${field('코스트', s.cost)}${field('판정', s.verdict)}
+    ${field('📄 자료', s.materials)}${field('📰 뉴스', s.news)}
+  </details>`;
+}
+
+export function themeCard(t) {
+  return `<section class="card theme theme-${t.kind}">
+    <h2 class="card-title">${t.kind === 'lead' ? '🎯 주도' : '⚡ 변동'} ${t.rank} · ${esc(t.name)}
+      <small>점수 ${t.score ?? '—'} · ${t.size ?? '—'}종목</small></h2>
+    ${para(t.summary, 'small')}
+    ${t.stocks.map(themeStock).join('')}
+  </section>`;
+}
+
+export function renderStocks(d, filter = 'all') {
+  if (!d) return card('종목', '<p class="muted">아직 브리핑이 없어요.</p>');
+  const rows = filter === 'all' ? d.master_table.rows : d.master_table.rows.filter((r) => r.action_type === filter);
+  const counts = { all: d.master_table.rows.length };
+  for (const r of d.master_table.rows) counts[r.action_type] = (counts[r.action_type] || 0) + 1;
+  const chips = FILTERS.filter(([k]) => counts[k]).map(([k, label]) =>
+    `<a class="fchip${k === filter ? ' on' : ''}" href="#/stocks?f=${k}">${label} ${counts[k]}</a>`).join('');
+  return `<div class="date-line">${esc(fmtDate(d.date, d.weekday))} 브리핑 기준</div>
+    <div class="fchips">${chips}</div>
+    <div class="stock-grid">${rows.map(stockCard).join('') || '<p class="muted">해당 종목이 없어요.</p>'}</div>
+    ${para(d.master_table.legend, 'small muted')}
+    ${para(d.master_table.extra, 'small muted')}
+    <h2 class="sec-title">테마 덱</h2>
+    ${(d.themes || []).map(themeCard).join('')}`;
+}

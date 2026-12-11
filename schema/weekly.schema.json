@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://simbio11.github.io/stock-dashboard/schema/weekly.schema.json",
+  "title": "주간 미장 마감 (data/weekly/YYYY-MM-DD.json)",
+  "type": "object",
+  "required": ["schema_version", "type", "date", "weekday", "meta", "summary", "indicators", "thermometer", "regime", "schedule", "scenarios", "closing_line"],
+  "$defs": {
+    "titledTable": {
+      "type": "object", "required": ["title", "table"],
+      "properties": {
+        "title": { "type": "string" },
+        "table": { "$ref": "common.schema.json#/$defs/table" },
+        "notes": { "$ref": "common.schema.json#/$defs/texts" }
+      }
+    }
+  },
+  "properties": {
+    "schema_version": { "const": 1 },
+    "type": { "const": "weekly" },
+    "date": { "$ref": "common.schema.json#/$defs/date" },
+    "weekday": { "$ref": "common.schema.json#/$defs/weekday" },
+    "meta": { "$ref": "common.schema.json#/$defs/meta" },
+    "summary": { "$ref": "common.schema.json#/$defs/text" },
+    "indicators_title": { "type": "string" },
+    "indicators": { "type": "array", "minItems": 1, "items": { "$ref": "common.schema.json#/$defs/indicator" } },
+    "thermometer": { "$ref": "common.schema.json#/$defs/thermometer" },
+    "regime": {
+      "allOf": [
+        { "$ref": "common.schema.json#/$defs/regime" },
+        {
+          "type": "object",
+          "properties": {
+            "transition": { "$ref": "common.schema.json#/$defs/nullableText" },
+            "history": {
+              "type": "array",
+              "items": {
+                "type": "object", "required": ["date", "score"],
+                "properties": {
+                  "date": { "$ref": "common.schema.json#/$defs/date" },
+                  "score": { "type": "string" }, "ma200": { "type": "string" },
+                  "signal": { "oneOf": [{ "$ref": "common.schema.json#/$defs/signal" }, { "type": "null" }] },
+                  "hy_oas": { "type": "string" }, "vix": { "type": "string" },
+                  "spy_from_high": { "type": "string" }, "qqq": { "type": "string" }
+                }
+              }
+            },
+            "history_note": { "$ref": "common.schema.json#/$defs/nullableText" },
+            "commentary": { "$ref": "common.schema.json#/$defs/texts" }
+          }
+        }
+      ]
+    },
+    "friday_review": {
+      "type": "object", "required": ["title", "items"],
+      "properties": { "title": { "type": "string" }, "items": { "$ref": "common.schema.json#/$defs/texts" } }
+    },
+    "weekly_snapshot": { "$ref": "#/$defs/titledTable" },
+    "sectors": { "$ref": "#/$defs/titledTable" },
+    "watchlist": { "$ref": "#/$defs/titledTable" },
+    "schedule": { "$ref": "common.schema.json#/$defs/schedule" },
+    "scenarios": { "$ref": "common.schema.json#/$defs/scenarios" },
+    "pullback_candidates": { "$ref": "common.schema.json#/$defs/pullback" },
+    "news": { "$ref": "common.schema.json#/$defs/news" },
+    "outlook": { "$ref": "common.schema.json#/$defs/points" },
+    "closing_line": { "$ref": "common.schema.json#/$defs/nullableText" }
+  }
+}

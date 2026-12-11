@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://simbio11.github.io/stock-dashboard/schema/index.schema.json",
+  "title": "브리핑 목록 (data/index.json)",
+  "type": "object",
+  "required": ["schema_version", "latest_daily", "latest_weekly", "daily", "weekly"],
+  "$defs": {
+    "entry": {
+      "type": "object", "required": ["date", "weekday", "path"],
+      "properties": {
+        "date": { "$ref": "common.schema.json#/$defs/date" },
+        "weekday": { "$ref": "common.schema.json#/$defs/weekday" },
+        "path": { "type": "string", "pattern": "^(briefing|weekly)/\\d{4}-\\d{2}-\\d{2}\\.json$" },
+        "summary": { "type": "string" },
+        "thermometer": { "$ref": "common.schema.json#/$defs/signal" },
+        "gate": { "type": "string" }
+      }
+    }
+  },
+  "properties": {
+    "schema_version": { "const": 1 },
+    "updated_at": { "type": "string" },
+    "latest_daily": { "oneOf": [{ "$ref": "common.schema.json#/$defs/date" }, { "type": "null" }] },
+    "latest_weekly": { "oneOf": [{ "$ref": "common.schema.json#/$defs/date" }, { "type": "null" }] },
+    "daily": { "type": "array", "items": { "$ref": "#/$defs/entry" } },
+    "weekly": { "type": "array", "items": { "$ref": "#/$defs/entry" } }
+  }
+}
