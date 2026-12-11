@@ -187,7 +187,7 @@ export function renderSettings(state, { status = {} } = {}) {
         <label><span>Finnhub API 키 <small>finnhub.io 무료 가입 후 대시보드에 보이는 키</small></span>
           <span class="key-row"><input name="finnhubKey" type="password" value="${esc(s.finnhubKey)}" autocomplete="off" spellcheck="false" placeholder="키를 붙여 넣기"><button class="mini-btn" type="button" data-reveal>보기</button></span></label>
         <label><span>중계 서버 주소 <small>Cloudflare에 올린 뒤 받은 주소 (worker/README.md)</small></span>
-          <input name="relayUrl" type="url" value="${esc(s.relayUrl)}" placeholder="https://stock-relay.○○.workers.dev"></label>
+          <input name="relayUrl" type="url" value="${esc(s.relayUrl)}" placeholder="https://pythia-relay.○○.workers.dev"></label>
         <div class="form-2">
           <label><span>환율(원) <small>중계 서버 없을 때</small></span><input name="usdkrw" inputmode="decimal" value="${s.usdkrw || ''}" placeholder="브리핑 값"></label>
           <label><span>손절선 근처(%)</span><input name="stopNearPct" inputmode="decimal" value="${s.stopNearPct}"></label>

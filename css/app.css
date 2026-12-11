@@ -784,3 +784,4 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .qt.down .qt-price { color: var(--down); }
 .live-spark.empty + .spark-note .sn-flow{display:none}
 .live-spark.empty + .spark-note:not(.has-stop){display:none}
+.key-row .mini-btn{white-space:nowrap;flex:none}
