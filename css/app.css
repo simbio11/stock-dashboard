@@ -777,3 +777,8 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 @media (prefers-reduced-motion: reduce) { .src i, .glide-dots i.next { animation: none; } .flash-up, .flash-down, .toast.show { animation: none; } .toast.show { opacity: 1; transform: translate(-50%, 0); } }
 .brand-name small { font-size: 11px; font-weight: 600; color: var(--faint); margin-left: 6px; letter-spacing: 0.02em; }
 .topbar-set { margin-left: auto; margin-right: 6px; }
+.live-spark.empty { display: none; }
+.quote-hero.up, .quote-hero.down, .qt.up, .qt.down { color: var(--text); }
+.quote-hero .qh-price { color: var(--c); }
+.qt.up .qt-price { color: var(--up); }
+.qt.down .qt-price { color: var(--down); }

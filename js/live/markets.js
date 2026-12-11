@@ -1,29 +1,30 @@
 // 차트 탭에 보여 줄 시장 지표 목록.
 // sym: 야후 기호(중계 서버가 받아 옴), brief: 브리핑 지표 표 이름(중계 서버가 없을 때 대신 보여줌),
-// tv: TradingView 차트 기호, delay: 무료 데이터의 지연(분)
+// tv: TradingView 무료 위젯 기호(2026-12-11 위젯에서 확인, 없으면 위젯이 못 보여주는 지표),
+// tvNote: 같은 지수가 위젯에 없어 비슷한 것으로 보여줄 때 안내, delay: 무료 데이터의 지연(분)
 export const MARKETS = [
   { group: '미국 지수', items: [
     { sym: '^GSPC', name: 'S&P 500', brief: 'S&P 500', tv: 'FOREXCOM:SPXUSD' },
-    { sym: '^IXIC', name: '나스닥', brief: '나스닥', tv: 'NASDAQ:IXIC' },
-    { sym: '^NDX', name: '나스닥100', tv: 'NASDAQ:NDX' },
+    { sym: '^IXIC', name: '나스닥', brief: '나스닥', tv: 'FOREXCOM:NSXUSD', tvNote: '나스닥 종합지수는 무료 차트에 없어 나스닥100으로 보여줘요.' },
+    { sym: '^NDX', name: '나스닥100', tv: 'FOREXCOM:NSXUSD' },
     { sym: '^DJI', name: '다우', brief: '다우', tv: 'FOREXCOM:DJI' },
     { sym: '^RUT', name: '러셀 2000', brief: '러셀 2000', tv: 'FOREXCOM:US2000' },
-    { sym: '^SOX', name: '필라델피아 반도체', brief: '필라델피아 반도체', tv: 'NASDAQ:SOX' },
+    { sym: '^SOX', name: '필라델피아 반도체', brief: '필라델피아 반도체', tv: 'NASDAQ:SOXX', tvNote: '반도체 지수는 무료 차트에 없어 반도체 ETF(SOXX)로 보여줘요.' },
   ] },
   { group: '선물·변동성', items: [
-    { sym: 'ES=F', name: 'S&P 선물', delay: 10, tv: 'FOREXCOM:SPXUSD' },
-    { sym: 'NQ=F', name: '나스닥 선물', delay: 10, tv: 'FOREXCOM:NSXUSD' },
+    { sym: 'ES=F', name: 'S&P 선물', delay: 10, tv: 'FOREXCOM:SPXUSD', tvNote: 'S&P 500 지수 차트로 보여줘요.' },
+    { sym: 'NQ=F', name: '나스닥 선물', delay: 10, tv: 'FOREXCOM:NSXUSD', tvNote: '나스닥100 지수 차트로 보여줘요.' },
     { sym: '^VIX', name: 'VIX', delay: 15, tv: 'CAPITALCOM:VIX' },
   ] },
   { group: '금리·환율·원자재', items: [
-    { sym: '^TNX', name: '미 10년물', brief: '미 10년물', unit: '%', tv: 'TVC:US10Y' },
+    { sym: '^TNX', name: '미 10년물', brief: '미 10년물', unit: '%', tv: null },
     { sym: 'KRW=X', name: '달러/원', brief: '달러/원', unit: '원', tv: 'FX_IDC:USDKRW' },
     { sym: 'GC=F', name: '금', brief: '금(선물)', delay: 10, tv: 'TVC:GOLD' },
     { sym: 'CL=F', name: 'WTI', brief: 'WTI(선물)', delay: 10, tv: 'TVC:USOIL' },
   ] },
   { group: '한국', items: [
-    { sym: '^KS11', name: '코스피', brief: '코스피', delay: 20, tv: 'KRX:KOSPI' },
-    { sym: '^KQ11', name: '코스닥', brief: '코스닥', delay: 20, tv: 'KRX:KOSDAQ' },
+    { sym: '^KS11', name: '코스피', brief: '코스피', delay: 20, tv: null },
+    { sym: '^KQ11', name: '코스닥', brief: '코스닥', delay: 20, tv: null },
   ] },
 ];
 

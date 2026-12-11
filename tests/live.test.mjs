@@ -238,7 +238,11 @@ test('차트 탭: 목록·상세·키 안내', () => {
   const det = renderChartDetail(d, 'NVDA', { quotes: hub.snapshot(), holdings: [{ ticker: 'NVDA', qty: 2, avg: 100 }], theme: 'light', stop: 120 });
   assertBalanced(det);
   assert.match(det, /<iframe[^>]+tradingview/);
-  assert.match(det, /class="live-spark"/);
+  assert.match(det, /class="live-spark empty"/);
+  const ks = renderChartDetail(d, '^KS11', { quotes: hub.snapshot() });
+  assert.doesNotMatch(ks, /<iframe/);
+  assert.match(textOf(ks), /볼 수 없어요/);
+  assert.match(textOf(renderChartDetail(d, '^IXIC', {})), /나스닥100으로/);
 });
 
 test('포트폴리오 화면: 빈 상태·예시·설정·종목 폼·계좌 한 줄', () => {

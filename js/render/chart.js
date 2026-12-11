@@ -39,6 +39,7 @@ export function renderChartList(d, { quotes = {}, status = {}, settings = {}, ho
 
 export function renderChartDetail(d, sym, { quotes = {}, holdings = [], theme = 'light', stop = null } = {}) {
   const m = marketOf(sym);
+  const tv = !m || m.tv; // 미국 종목은 늘 있음
   const names = namesFrom(d);
   const name = m ? m.name : nameOf(sym, names);
   const q = quotes[sym] || null;
@@ -62,13 +63,14 @@ export function renderChartDetail(d, sym, { quotes = {}, holdings = [], theme = 
       <div class="qh-top"><div><h1 class="qh-name">${esc(name)}</h1><span class="qh-sym">${esc(sym)}</span></div>${q && q.source !== 'briefing' ? srcBadge(q, m) : '<span class="src src-off">브리핑 기준</span>'}</div>
       <div class="qh-price q-price">${price}</div>
       <div class="qh-chg q-chg">${chg.dir === 'flat' ? '' : icon(chg.dir === 'up' ? 'up' : 'down')}<span>${chg.text}</span></div>
-      <svg class="live-spark" viewBox="0 0 300 80" preserveAspectRatio="none" aria-hidden="true"><path data-spark="${esc(sym)}" d=""/></svg>
+      <svg class="live-spark empty" viewBox="0 0 300 80" preserveAspectRatio="none" aria-hidden="true"><path data-spark="${esc(sym)}" d=""/></svg>
       <p class="small muted spark-note">앱을 연 뒤 들어온 가격 흐름${stop ? ` · 손절가 ${usd(stop)}` : ''}</p>
       ${pos}
     </section>
     <section class="card tv-card">
       <h2 class="card-title"><span class="title-ic">${icon('chart')}</span><span class="title-text">차트</span><small>TradingView</small></h2>
-      <div class="tv-wrap"><iframe title="${esc(name)} 차트" src="${esc(tvEmbedUrl(sym, { theme }))}" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe></div>
-      <p class="small muted">TradingView 무료 차트예요. 주식·지수는 지연될 수 있고, 일부 지수는 비슷한 기호로 보여줘요.</p>
+      ${tv ? `<div class="tv-wrap"><iframe title="${esc(name)} 차트" src="${esc(tvEmbedUrl(sym, { theme }))}" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe></div>
+      <p class="small muted">${m && m.tvNote ? `${esc(m.tvNote)} ` : ''}TradingView 무료 차트라 지연될 수 있어요.</p>`
+    : `<div class="empty">${icon('info')}<p>이 지표는 TradingView 무료 차트에서 볼 수 없어요. 위의 실시간 값과 흐름만 보여줘요.</p></div>`}
     </section>`;
 }

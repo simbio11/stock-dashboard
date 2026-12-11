@@ -37,7 +37,7 @@ export function paintQuotes(root, hub, changed = null) {
   });
   root.querySelectorAll('[data-spark]').forEach((path) => {
     const d = sparkPath(hub.ticks(path.dataset.spark));
-    if (d) path.setAttribute('d', d);
+    if (d) { path.setAttribute('d', d); const svg = path.closest && path.closest('svg'); if (svg) svg.classList.remove('empty'); }
   });
 }
 
