@@ -2,6 +2,8 @@
 // 공개 리포·사이트로는 절대 올라가지 않는다. 브라우저에선 localStorage, 시험에선 메모리.
 // (구글 드라이브 동기화는 docs/DRIVE-SYNC.md 설계대로 나중에 붙인다)
 
+import { mergeTrades, rebuildPositions, tickerFor } from './trades.js';
+
 export const KEY = 'sd.v1';
 
 export const ACCOUNTS = [
@@ -28,6 +30,10 @@ export function defaults() {
       stopNearPct: 3, // 손절가 위 몇 % 안이면 '손절선 근처'
     },
     holdings: [], // {id, ticker, account, qty, avg, stop}
+    trades: [], // 증권사 파일에서 읽은 매매 기록 {account, date, side, isin, name, qty, price, fee, tax, bal, cash, currency}
+    priorAvg: {}, // '계좌:ISIN' → 파일 기간 전부터 있던 수량의 평단
+    isinMap: {}, // 비오님이 적어 준 ISIN → 티커
+    cash: {}, // 계좌별 예수금 {usd:{amount,date}, krw:{amount,date}}
     strategy: {
       qld: {
         budget: 0, // 글라이드에 쓸 총 금액(달러)
@@ -64,9 +70,25 @@ export function normalize(raw) {
   const holdings = (Array.isArray(r.holdings) ? r.holdings : [])
     .map((h) => ({
       id: String(h.id || newId()), ticker: cleanTicker(h.ticker), account: ACCOUNTS.some(([k]) => k === h.account) ? h.account : 'other',
-      qty: num(h.qty), avg: num(h.avg), stop: num(h.stop) > 0 ? num(h.stop) : null, // stop: 내가 정한 손절가(없으면 브리핑 값)
+      qty: num(h.qty), avg: num(h.avg), stop: num(h.stop) > 0 ? num(h.stop) : null, ...(h.fromFile === true ? { fromFile: true } : {}), // stop: 내가 정한 손절가(없으면 브리핑 값)
     }))
     .filter((h) => h.ticker && h.qty > 0);
+  const trades = (Array.isArray(r.trades) ? r.trades : [])
+    .map((t) => ({
+      account: ACCOUNTS.some(([k]) => k === t.account) ? t.account : 'other', date: String(t.date || '').slice(0, 10),
+      side: t.side === 'sell' ? 'sell' : 'buy', isin: String(t.isin || '').toUpperCase(), name: String(t.name || '').slice(0, 80),
+      qty: num(t.qty), price: num(t.price), fee: num(t.fee), tax: num(t.tax), bal: num(t.bal, NaN), cash: num(t.cash, NaN),
+      currency: t.currency === 'KRW' ? 'KRW' : 'USD',
+    }))
+    .filter((t) => /^\d{4}-\d{2}-\d{2}$/.test(t.date) && t.isin && t.qty > 0);
+  const objOf = (o, f) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).map(([k, v]) => [k, f(v)]).filter(([, v]) => v));
+  const priorAvg = objOf(r.priorAvg, (v) => (num(v) > 0 ? num(v) : 0));
+  const isinMap = objOf(r.isinMap, (v) => cleanTicker(v));
+  const cash = objOf(r.cash, (c) => {
+    const one = (x) => (x && Number.isFinite(num(x.amount, NaN)) ? { amount: num(x.amount), date: String(x.date || '') } : undefined);
+    const o = { usd: one(c && c.usd), krw: one(c && c.krw) };
+    return o.usd || o.krw ? o : null;
+  });
   const st = r.strategy || {};
   const q = { ...base.strategy.qld, ...(st.qld || {}) };
   const qld = {
@@ -78,6 +100,10 @@ export function normalize(raw) {
     version: 1,
     settings: s,
     holdings,
+    trades,
+    priorAvg,
+    isinMap,
+    cash,
     strategy: { qld, sgovTarget: num(st.sgovTarget), gateTodo: { ...DEFAULT_GATE_TODO, ...(st.gateTodo || {}) } },
   };
 }
@@ -128,6 +154,14 @@ export function createStore(backend = null, initial = null) {
       save();
       return holdings.length;
     },
+    // 증권사 거래내역 적용: 매매 기록을 합치고(중복 제외) 파일에 나온 종목만 보유 수량·평단을 다시 계산한다.
+    // 파일에 거래가 없던 종목은 건드리지 않는다. tickers: {isin: 티커}, prior: {isin: 기간 전 평단}
+    applyTradeImport(account, statement, { tickers = {}, prior = {} } = {}) {
+      const plan = planTradeImport(state, account, statement, { tickers, prior });
+      state = normalize({ ...state, ...plan.next });
+      save();
+      return plan.summary;
+    },
     addRound(r) {
       const x = { id: newId(), date: r.date || new Date().toISOString().slice(0, 10), amount: num(r.amount), price: num(r.price), note: r.note || '' };
       if (!(x.amount > 0)) throw new Error('금액을 확인해 주세요.');
@@ -145,5 +179,48 @@ export function createStore(backend = null, initial = null) {
       save();
     },
     reset() { state = defaults(); save(); },
+  };
+}
+
+// 가져오기 계획 (미리보기와 적용이 같은 계산을 쓴다). 상태는 바꾸지 않고 다음 모양을 돌려준다.
+export function planTradeImport(state, account, statement, { tickers = {}, prior = {} } = {}) {
+  const isinMap = { ...state.isinMap };
+  for (const [isin, t] of Object.entries(tickers)) if (cleanTicker(t)) isinMap[isin] = cleanTicker(t);
+  const mine = state.trades.filter((t) => t.account === account);
+  const others = state.trades.filter((t) => t.account !== account);
+  const incoming = statement.trades.map((t) => ({ ...t, account }));
+  const merged = mergeTrades(mine, incoming);
+  const added = merged.length - mine.length;
+  const usd = merged.filter((t) => t.currency === 'USD');
+  const priorAvg = { ...state.priorAvg };
+  const holdingOf = (ticker) => state.holdings.find((h) => h.account === account && h.ticker === ticker);
+  const priorFor = {};
+  for (const isin of new Set(usd.map((t) => t.isin))) {
+    const key = `${account}:${isin}`;
+    const typed = num(prior[isin]);
+    const ticker = tickerFor(isin, isinMap);
+    const h = ticker ? holdingOf(ticker) : null;
+    const v = typed > 0 ? typed : priorAvg[key] > 0 ? priorAvg[key] : h && h.avg > 0 && !h.fromFile ? h.avg : 0;
+    if (v > 0) { priorFor[isin] = v; priorAvg[key] = v; }
+  }
+  const positions = rebuildPositions(usd, { priorAvg: priorFor }).map((p) => ({ ...p, ticker: tickerFor(p.isin, isinMap) }));
+  let holdings = state.holdings.slice();
+  const skipped = [];
+  for (const p of positions) {
+    if (!p.ticker) { skipped.push(p); continue; }
+    const i = holdings.findIndex((h) => h.account === account && h.ticker === p.ticker);
+    if (p.qty > 0) {
+      const h = { id: i >= 0 ? holdings[i].id : Math.random().toString(36).slice(2, 10), ticker: p.ticker, account, qty: p.qty, avg: Math.round(p.avg * 10000) / 10000, stop: i >= 0 ? holdings[i].stop : null, fromFile: true };
+      if (i >= 0) holdings[i] = h; else holdings.push(h);
+    } else if (i >= 0) holdings = holdings.filter((_, j) => j !== i);
+  }
+  const cash = { ...state.cash };
+  const prev = cash[account] || {};
+  const newer = (a, b) => (b && (!a || b.date >= a.date) ? b : a);
+  cash[account] = { usd: newer(prev.usd, statement.cash && statement.cash.usd), krw: newer(prev.krw, statement.cash && statement.cash.krw) };
+  return {
+    positions,
+    summary: { added, total: merged.length, positions, skipped, krwTrades: merged.filter((t) => t.currency === 'KRW').length, cash: cash[account] },
+    next: { holdings, trades: [...others, ...merged], isinMap, priorAvg, cash },
   };
 }

@@ -1,12 +1,12 @@
 // 서비스 워커: 앱 껍데기는 미리 저장(오프라인에서도 열림), 브리핑 데이터는 네트워크 먼저.
-const VERSION = 'v10';
+const VERSION = 'v11';
 const SHELL = `shell-${VERSION}`;
 const DATA = `data-${VERSION}`;
 const SHELL_FILES = [
   './', './index.html', './css/app.css', './manifest.webmanifest',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/favicon-32.png',
   './js/app.js', './js/browser.js', './js/format.js', './js/motion.js', './js/names.js',
-  './js/store.js', './js/portfolio.js', './js/strategy.js', './js/importers.js', './js/demo.js',
+  './js/store.js', './js/portfolio.js', './js/strategy.js', './js/importers.js', './js/demo.js', './js/pdftext.js', './js/trades.js',
   './js/live/hub.js', './js/live/sources.js', './js/live/markets.js', './js/live/paint.js',
   './js/render/parts.js', './js/render/home.js', './js/render/briefing.js', './js/render/stocks.js', './js/render/stock-detail.js',
   './js/render/live-parts.js', './js/render/chart.js', './js/render/portfolio.js',

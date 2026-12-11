@@ -115,15 +115,61 @@ function toolsCard() {
   return card('가져오기 · 백업', `
     <form class="import-form" data-form="import">
       <label><span>계좌</span><select name="account">${ACCOUNTS.map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select></label>
-      <label class="file-btn"><input name="file" type="file" accept=".csv,.tsv,.txt,text/csv"><span>${icon('upload')}증권사 파일 고르기</span></label>
-      <label class="check"><input name="replace" type="checkbox"><span>이 계좌 보유 목록을 파일로 바꾸기</span></label>
+      <label class="file-btn"><input name="file" type="file" accept=".pdf,application/pdf,.csv,.tsv,.txt,text/csv"><span>${icon('upload')}증권사 파일 고르기</span></label>
+      <label class="check"><input name="replace" type="checkbox"><span>CSV: 이 계좌 보유 목록을 파일로 바꾸기</span></label>
     </form>
-    <p class="small muted">토스증권·삼성증권 파일 형식은 샘플을 받아 맞출 예정이에요. 지금은 '티커·수량·평단' 열이 있는 CSV만 읽어요.</p>
+    <p class="small muted">토스증권 앱의 거래내역서 PDF(원화+달러)를 고르면 매매 기록으로 보유 수량·평단을 다시 계산해요. '티커·수량·평단' 열이 있는 CSV도 읽어요. 삼성증권 파일은 아직이에요.</p>
     <div class="btn-row">
       <button class="btn" type="button" data-backup="export">${icon('download')}기기 백업 받기</button>
       <label class="btn file-btn"><input type="file" accept=".json,application/json" data-backup="import">${icon('upload')}백업 되살리기</label>
     </div>
-    <p class="small muted">${icon('lock')}보유 종목과 기록은 이 기기에만 저장돼요. 공개 리포나 사이트로 올라가지 않아요. 백업 파일에는 API 키가 빠져요.</p>`, { icon: 'download' });
+    <p class="small muted">${icon('lock')}파일은 이 기기 안에서만 읽어요. 보유 종목과 기록은 이 기기에만 저장되고, 공개 리포나 사이트로 올라가지 않아요. 백업 파일에는 API 키가 빠져요.</p>`, { icon: 'download', id: 'import' });
+}
+
+const signed = (n) => `${n >= 0 ? '+' : '−'}${usd(Math.abs(n))}`;
+const md = (iso) => (iso ? `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}` : '');
+
+// 거래내역서 미리보기: 무엇이 바뀌는지 보여 주고, 모르는 티커·기간 전 평단만 물어본다
+export function renderImportPreview(plan, statement, { names = {}, brokerName = '토스증권' } = {}) {
+  const { summary } = plan;
+  const pos = summary.positions.slice().sort((a, b) => (b.qty > 0) - (a.qty > 0) || b.trades - a.trades);
+  const rows = pos.map((p) => {
+    const tk = p.ticker;
+    const head = tk ? `${avatar(tk)}<span class="ip-name"><b>${esc(tk)}</b><small>${esc(nameOf(tk, names) !== tk ? nameOf(tk, names) : p.name)}</small></span>`
+      : `<span class="ip-name"><b>${esc(p.name || p.isin)}</b><small>${esc(p.isin)}</small></span>`;
+    const hold = p.qty > 0 ? `보유 <b>${p.qty}주</b> · 평단 <b>${usd(p.avg)}</b>${p.estimated ? ' <span class="badge-est">어림</span>' : ''}` : '<span class="muted">이 기간에 다 팔았어요</span>';
+    const pnl = `<small class="muted">매매 ${p.trades}건 · 실현 <span class="${p.realized >= 0 ? 'up' : 'down'}">${signed(p.realized)}</span> · 수수료·세금 ${usd(p.fees)}</small>`;
+    const askTicker = tk ? '' : `<label class="ip-ask"><span>이 종목의 티커</span><input name="t:${esc(p.isin)}" placeholder="예: QQQ" autocapitalize="characters" autocomplete="off"></label>`;
+    const askPrior = p.estimated ? `<label class="ip-ask"><span>${md(p.firstDate)} 전부터 있던 ${p.pre}주의 평단($) <small>모르면 비워 두세요. 첫 거래가로 어림해요</small></span><input name="p:${esc(p.isin)}" inputmode="decimal" placeholder="예: 52.10"></label>` : '';
+    return `<li class="ip-row"><div class="ip-top">${head}</div><div class="ip-hold">${hold}</div>${pnl}${askTicker}${askPrior}</li>`;
+  }).join('');
+  const cash = summary.cash && summary.cash.usd ? ` · 달러 예수금 ${usd(summary.cash.usd.amount)}` : '';
+  const per = statement.period ? `${md(statement.period.from)}~${md(statement.period.to)}` : '';
+  const dup = statement.trades.length - summary.added;
+  return `<section class="card import-preview" id="import-preview">
+    <h2 class="card-title"><span class="title-ic">${icon('upload')}</span><span class="title-text">${esc(brokerName)} 거래내역 가져오기</span></h2>
+    <p class="ip-sum">${esc(per)} 매매 ${statement.trades.length}건${dup > 0 ? ` (이미 있던 ${dup}건 제외)` : ''}${esc(cash)}</p>
+    <form class="form" data-form="import-apply">
+      <ul class="ip-list">${rows || '<li class="empty">이 기간에 주식 매매가 없어요.</li>'}</ul>
+      ${summary.krwTrades ? `<p class="small muted">${icon('info')}국내 주식 매매 ${summary.krwTrades}건은 아직 계산하지 않아요.</p>` : ''}
+      <p class="small muted">${icon('info')}파일에 거래가 없는 종목은 지금 목록 그대로 둬요. 평단은 수수료를 뺀 체결가 기준이에요.</p>
+      <div class="btn-row"><button class="btn primary" type="submit">${icon('check')}보유 목록에 반영</button><button class="btn" type="button" data-import-cancel>취소</button></div>
+    </form>
+    <p class="small muted">${icon('lock')}파일은 이 기기 안에서만 읽었고 어디에도 보내지 않았어요.</p>
+  </section>`;
+}
+
+// 미리보기 폼 → {tickers, prior}
+export function readImportForm(fd) {
+  const tickers = {};
+  const prior = {};
+  for (const [k, v] of fd.entries()) {
+    const val = String(v).trim();
+    if (!val) continue;
+    if (k.startsWith('t:')) tickers[k.slice(2)] = val;
+    if (k.startsWith('p:')) prior[k.slice(2)] = Number(val.replace(/[,$\s]/g, ''));
+  }
+  return { tickers, prior };
 }
 
 export function renderPortfolio(d, { state, pf, todos = [], fx = 0, fxSource = '', demo = false } = {}) {

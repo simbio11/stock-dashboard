@@ -1,8 +1,12 @@
-// 증권사 파일 가져오기. 토스증권·삼성증권 파일은 실제 샘플을 받아서 맞출 자리만 있다.
-// 지금은 열 이름이 맞는 CSV(티커·수량·평단)만 읽는다. 파일은 이 기기 안에서만 읽고 어디로도 보내지 않는다.
+// 증권사 파일 가져오기. 파일은 이 기기 안에서만 읽고 어디로도 보내지 않는다.
+// - 토스증권 거래내역서 PDF → 매매 기록 (js/trades.js)
+// - 열 이름이 맞는 CSV(티커·수량·평단)
+// - 삼성증권 파일은 샘플을 받으면 맞춘다
+import { pdfTextItems, toRows } from './pdftext.js';
+import { parseTossStatement, isTossStatement } from './trades.js';
 
 export const BROKERS = {
-  toss: { name: '토스증권', parse: null },
+  toss: { name: '토스증권', parse: null, pdf: true },
   samsung: { name: '삼성증권', parse: null },
 };
 
@@ -57,4 +61,19 @@ export function importFile(text, account) {
     if (b) throw new Error(`${b.name} 파일 형식은 아직 맞추지 않았어요. 샘플 파일을 받으면 바로 읽게 만들게요. (${e.message})`);
     throw e;
   }
+}
+
+// PDF 바이트 → 거래내역. 지금은 토스증권 거래내역서만 안다.
+export async function readStatementPdf(bytes, inflate) {
+  const rows = toRows(await pdfTextItems(bytes, { inflate }));
+  if (!rows.length) throw new Error('PDF에서 글자를 찾지 못했어요. 스캔한 그림 PDF는 읽을 수 없어요.');
+  if (isTossStatement(rows)) return { ...parseTossStatement(rows), account: 'toss', brokerName: '토스증권' };
+  throw new Error('아직 토스증권 거래내역서 PDF만 읽을 수 있어요.');
+}
+
+// 브라우저용 압축 풀기 (zlib 형식)
+export async function browserInflate(data) {
+  const ds = new DecompressionStream('deflate');
+  const out = new Blob([data]).stream().pipeThrough(ds);
+  return new Uint8Array(await new Response(out).arrayBuffer());
 }

@@ -5,7 +5,10 @@ import { createHub } from './live/hub.js';
 import { connectCoinbase, connectFinnhub, pollRelay } from './live/sources.js';
 import { ALL_MARKETS } from './live/markets.js';
 import { paintQuotes, paintPortfolio, paintStatus } from './live/paint.js';
-import { importFile } from './importers.js';
+import { importFile, readStatementPdf, browserInflate } from './importers.js';
+import { planTradeImport } from './store.js';
+import { renderImportPreview, readImportForm } from './render/portfolio.js';
+import { namesFrom } from './names.js';
 import { demoState } from './demo.js';
 
 export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSettings }) {
@@ -122,6 +125,21 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
     void t.offsetWidth;
     t.classList.add('show');
   };
+  // 거래내역서 미리보기 (적용 전까지 아무것도 저장하지 않는다)
+  let pendingImport = null;
+  const showImportPreview = async (statement) => {
+    pendingImport = statement;
+    const plan = planTradeImport(store.get(), statement.account, statement);
+    const { d } = await app.latest();
+    const old = document.getElementById('import-preview');
+    if (old) old.remove();
+    const box = document.createElement('div');
+    box.innerHTML = renderImportPreview(plan, statement, { names: namesFrom(d), brokerName: statement.brokerName });
+    const el = box.firstElementChild;
+    const anchor = main().querySelector('.sec-title');
+    if (anchor) anchor.after(el); else main().prepend(el);
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
   const formError = (form, msg) => {
     const p = form.querySelector('.form-err');
     if (p) { p.textContent = msg; p.hidden = false; } else toast(msg);
@@ -160,6 +178,10 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
       store.reset();
       connect();
       location.hash = '#/portfolio';
+    } else if (t.hasAttribute('data-import-cancel')) {
+      pendingImport = null;
+      const el = document.getElementById('import-preview');
+      if (el) el.remove();
     } else if (t.hasAttribute('data-reveal')) {
       const input = t.parentElement.querySelector('input');
       input.type = input.type === 'password' ? 'text' : 'password';
@@ -185,6 +207,13 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
         if (before.finnhubKey !== after.finnhubKey || before.relayUrl !== after.relayUrl) connect();
         toast('설정을 저장했어요');
         go({ keepScroll: true });
+      } else if (form.dataset.form === 'import-apply') {
+        if (!pendingImport) throw new Error('파일을 다시 골라 주세요.');
+        const r = store.applyTradeImport(pendingImport.account, pendingImport, readImportForm(fd));
+        pendingImport = null;
+        const held = r.positions.filter((p) => p.ticker && p.qty > 0).length;
+        toast(`매매 ${r.added}건을 반영했어요 · 보유 ${held}종목`);
+        go({ keepScroll: false });
       } else if (form.dataset.form === 'round') {
         store.addRound({ date: fd.get('date'), amount: fd.get('amount'), price: fd.get('price') });
         toast('회차를 기록했어요');
@@ -200,6 +229,11 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
     const file = e.target.files && e.target.files[0];
     if (!file) return;
     try {
+      if (e.target.closest('form[data-form="import"]') && (/\.pdf$/i.test(file.name) || file.type === 'application/pdf')) {
+        const statement = await readStatementPdf(new Uint8Array(await file.arrayBuffer()), browserInflate);
+        showImportPreview(statement);
+        return;
+      }
       const text = await file.text();
       if (e.target.matches('[data-backup="import"]')) {
         if (!confirm('백업 파일로 이 기기 데이터를 바꿀까요?')) return;
