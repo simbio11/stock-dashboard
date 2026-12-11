@@ -1,5 +1,5 @@
 // 서비스 워커: 앱 껍데기는 미리 저장(오프라인에서도 열림), 브리핑 데이터는 네트워크 먼저.
-const VERSION = 'v2';
+const VERSION = 'v3';
 const SHELL = `shell-${VERSION}`;
 const DATA = `data-${VERSION}`;
 const SHELL_FILES = [

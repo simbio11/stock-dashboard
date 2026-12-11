@@ -84,7 +84,7 @@ export function thermometerAndGate(d, { big = false } = {}) {
   if (big) {
     return `<div class="gauges">
       ${gauge('체온계', t.signal, t.label, t.hy_oas ? `HY OAS ${t.hy_oas}` : '')}
-      ${g ? gauge('위험 게이트', g.signal, g.label) : ''}
+      ${g ? gauge('위험 게이트', g.signal, g.label, d.regime.as_of ? `${d.regime.as_of.slice(5, 10).replace('-', '/')} ${d.regime.as_of.slice(11)} 기준` : '') : ''}
     </div>`;
   }
   return `<div class="chips">

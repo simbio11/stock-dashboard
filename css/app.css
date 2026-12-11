@@ -99,7 +99,7 @@
 
 /* ---------- 기본 ---------- */
 * { box-sizing: border-box; }
-html, body { margin: 0; background: var(--bg); color: var(--text); }
+html, body { margin: 0; background: var(--bg); color: var(--text); overflow-x: clip; }
 body {
   font-size: 15px; line-height: 1.6; letter-spacing: -0.012em;
   -webkit-text-size-adjust: 100%; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
@@ -207,7 +207,7 @@ main { max-width: 760px; margin: 0 auto; padding: 4px 14px 24px; }
 .account-ic { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; background: var(--surface-2); color: var(--accent); flex: none; }
 .account-text { display: grid; min-width: 0; }
 .account-label { font-weight: 700; font-size: 15px; }
-.account-hint { font-size: 12px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.account-hint { font-size: 12px; color: var(--sub); line-height: 1.4; }
 .account-value { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--sub); background: var(--surface-2); padding: 5px 10px; border-radius: 999px; white-space: nowrap; }
 .chev { color: var(--faint); display: grid; }
 .chev .ic { width: 18px; height: 18px; }
