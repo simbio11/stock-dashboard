@@ -1,6 +1,6 @@
 // 브라우저에서만 도는 부분: 저장소·시세 연결, 화면 이동, 버튼·폼 처리, 실시간 숫자 고치기.
 import { afterRender, setupChrome } from './motion.js';
-import { createStore } from './store.js';
+import { createStore, KEY } from './store.js';
 import { createHub } from './live/hub.js';
 import { connectCoinbase, connectFinnhub, pollRelay } from './live/sources.js';
 import { ALL_MARKETS } from './live/markets.js';
@@ -14,6 +14,12 @@ import { demoState } from './demo.js';
 export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSettings }) {
   setupChrome(document);
   const demo = new URLSearchParams(location.search).get('demo') === '1';
+  // 처음 여는 사람(이 기기에 저장된 데이터도, 안내를 본 기록도 없음)에겐 사용 안내부터 보여 준다
+  const GUIDE_KEY = 'guideSeen';
+  try {
+    const fresh = !localStorage.getItem(KEY) && !localStorage.getItem(GUIDE_KEY);
+    if (!demo && fresh && /^(#\/?(home)?)?$/.test(location.hash)) history.replaceState(null, '', '#/guide');
+  } catch (e) { /* 저장소를 못 읽으면 그냥 홈 */ }
   const store = demo ? createStore(null, demoState()) : createStore(window.localStorage);
   const hub = createHub();
 
@@ -74,6 +80,7 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
     theme,
     onRendered: (el, route) => {
       afterRender(el, route);
+      if (route.kind === 'guide') { try { localStorage.setItem(GUIDE_KEY, '1'); } catch (e) { /* 다음에 또 보임 */ } }
       const box = el.querySelector('.stock-search');
       if (box && searchText) { box.value = searchText; applySearch(el, searchText); }
       const date = el.querySelector('form[data-form="round"] input[name="date"]');

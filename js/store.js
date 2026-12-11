@@ -13,12 +13,15 @@ export const ACCOUNTS = [
 ];
 export const accountName = (id) => (ACCOUNTS.find(([k]) => k === id) || [id, id])[1];
 
-// 게이트 신호별 기본 할 일. 비오님이 설정에서 고쳐 쓸 수 있다.
-export const DEFAULT_GATE_TODO = {
-  green: 'QLD 글라이드 이번 회차 정상 집행. 추격 매수는 하지 않기.',
-  yellow: 'QLD 글라이드는 정해진 회차만 분할로. 신규 위험자산은 분할로만.',
-  red: 'QLD 매수 멈춤. 신규 위험자산 0%, SGOV로 방어.',
+// 게이트 신호별 할 일. 처음엔 비어 있고 사용자가 설정에서 적는다.
+export const DEFAULT_GATE_TODO = { green: '', yellow: '', red: '' };
+// 설정 칸의 예시 글(placeholder)과 "예시로 보기"에만 쓴다. 누군가의 실제 설정이 아니다.
+export const EXAMPLE_GATE_TODO = {
+  green: '예: 이번 회차 정상 집행. 추격 매수는 하지 않기.',
+  yellow: '예: 정해진 회차만 분할로. 신규 위험자산은 분할로만.',
+  red: '예: 매수 멈춤. 신규 위험자산은 쉬고 단기채로 방어.',
 };
+export const EXAMPLE_ACCEL = [{ dd: 20, extra: 1 }, { dd: 30, extra: 2 }];
 
 export function defaults() {
   return {
@@ -32,17 +35,14 @@ export function defaults() {
     holdings: [], // {id, ticker, account, qty, avg, stop}
     trades: [], // 증권사 파일에서 읽은 매매 기록 {account, date, side, isin, name, qty, price, fee, tax, bal, cash, currency}
     priorAvg: {}, // '계좌:ISIN' → 파일 기간 전부터 있던 수량의 평단
-    isinMap: {}, // 비오님이 적어 준 ISIN → 티커
+    isinMap: {}, // 사용자가 적어 준 ISIN → 티커
     cash: {}, // 계좌별 예수금 {usd:{amount,date}, krw:{amount,date}}
     strategy: {
       qld: {
         budget: 0, // 글라이드에 쓸 총 금액(달러)
         rounds: 0, // 몇 회로 나눌지
         every: '매주', // 집행 주기(글자 그대로 보여줌)
-        accel: [ // QQQ 고점 대비 하락 시 앞당겨 집행할 회차
-          { dd: 20, extra: 1 },
-          { dd: 30, extra: 2 },
-        ],
+        accel: [], // QQQ 고점 대비 하락 시 앞당겨 집행할 회차 {dd, extra}
         done: [], // {id, date, amount, price, note}
       },
       sgovTarget: 0, // SGOV 목표 비중(%)

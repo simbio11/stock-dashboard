@@ -785,3 +785,35 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .live-spark.empty + .spark-note .sn-flow{display:none}
 .live-spark.empty + .spark-note:not(.has-stop){display:none}
 .key-row .mini-btn{white-space:nowrap;flex:none}
+
+/* 거래내역서 미리보기 */
+.ip-sum { margin: 0 0 10px; font-size: 14px; color: var(--text-2); }
+.ip-list { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 8px; }
+.ip-row { padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-2); display: grid; gap: 6px; }
+.ip-top { display: flex; align-items: center; gap: 10px; }
+.ip-name { display: grid; min-width: 0; }
+.ip-name small { color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ip-hold { font-size: 14px; }
+.ip-ask { display: grid; gap: 4px; font-size: 13px; }
+.ip-ask small { color: var(--sub); }
+.ip-ask input { font: inherit; padding: 9px 10px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--surface); color: var(--text); }
+.badge-est, .badge-ok { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; vertical-align: 1px; }
+.badge-est { background: color-mix(in srgb, var(--amber) 16%, transparent); color: var(--amber); }
+.badge-ok { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+
+/* 사용 안내 */
+.guide-head { text-align: center; padding: 6px 4px 4px; }
+.guide-head h1 { font-size: 21px; margin: 10px 0 6px; letter-spacing: -.02em; }
+.guide-head p { margin: 0; font-size: 14px; line-height: 1.6; }
+.guide-mark { border-radius: 16px; }
+.guide-steps { list-style: none; margin: 18px 0 12px; padding: 0; display: grid; gap: 14px; }
+.guide-step { display: flex; gap: 12px; align-items: flex-start; }
+.guide-step b { font-size: 15px; }
+.guide-step small { color: var(--sub); font-weight: 500; margin-left: 4px; }
+.guide-step p { margin: 3px 0 0; font-size: 14px; line-height: 1.6; color: var(--text-2); }
+.guide-ic { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; flex: none; background: var(--surface-2); color: var(--accent); }
+.guide-sub { margin: 6px 0 0; padding-left: 18px; font-size: 14px; line-height: 1.7; color: var(--text-2); }
+.guide-note { display: flex; gap: 6px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); color: var(--text-2); line-height: 1.55; }
+.guide-note .ic { flex: none; margin-top: 2px; color: var(--sub); }
+.welcome p { margin: 0 0 12px; font-size: 14px; line-height: 1.6; color: var(--text-2); }
+.welcome .btn-row { margin: 0; }

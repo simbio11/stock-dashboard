@@ -10,6 +10,7 @@ import { createHub, seedFromBriefing } from './live/hub.js';
 import { computePortfolio, briefingLevels, usdKrw } from './portfolio.js';
 import { todayTodos } from './strategy.js';
 import { card } from './render/parts.js';
+import { renderGuide, welcomeCard } from './render/guide.js';
 import { esc, icon } from './format.js';
 
 const TABS = ['home', 'briefing', 'stocks', 'chart', 'portfolio'];
@@ -25,6 +26,7 @@ export function parseRoute(hash) {
   if (tab === 'briefing') return { tab: 'briefing', kind: 'daily', date: parts[1] || null, params };
   if (tab === 'stock') return { tab: 'stocks', kind: 'detail', ticker: decodeURIComponent(parts[1] || '').toUpperCase(), date: params.d || null, params };
   if (tab === 'chart' && parts[1]) return { tab: 'chart', kind: 'detail', symbol: decodeURIComponent(parts[1]).toUpperCase(), date: null, params };
+  if (tab === 'guide') return { tab: 'home', kind: 'guide', date: null, params };
   if (tab === 'settings') return { tab: 'portfolio', kind: 'settings', date: null, params };
   if (tab === 'portfolio' && parts[1] === 'add') return { tab: 'portfolio', kind: 'add', date: null, params };
   if (tab === 'portfolio' && parts[1] === 'edit') return { tab: 'portfolio', kind: 'edit', id: parts[2] || '', date: null, params };
@@ -68,12 +70,15 @@ export function createApp({
   const ctx = (d) => liveContext({ d, state: store.get(), quotes: hub.snapshot() });
 
   async function view(route) {
+    if (route.kind === 'guide') return renderGuide({ hasKey: !!store.get().settings.finnhubKey });
     const { idx, d } = await latest();
     if (route.tab === 'home') {
       const c = ctx(d);
       const todos = c.todos.filter((t) => t.key !== 'gate' && t.level !== 'info');
       const extra = todos.length ? card('내 전략 · 오늘 할 일', todoList(todos, { limit: 3 }), { icon: 'bolt', cls: 'home-todos' }) : '';
-      return renderHome(d, { account: accountLine(c.pf, c.fx), extra });
+      // 보유 종목이 없으면 계좌 줄 대신 첫 안내를 보여 준다
+      const account = !c.pf.rows.length && !demo ? welcomeCard() : accountLine(c.pf, c.fx);
+      return renderHome(d, { account, extra });
     }
     if (route.tab === 'briefing') {
       if (route.kind === 'weekly') {

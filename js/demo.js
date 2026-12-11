@@ -1,5 +1,5 @@
 // "예시로 보기"(주소에 ?demo=1)용 보유 종목. 화면 구경용이고 저장되지 않는다. 실제 계좌 값이 아니다.
-import { normalize } from './store.js';
+import { normalize, EXAMPLE_GATE_TODO, EXAMPLE_ACCEL } from './store.js';
 
 export function demoState() {
   return normalize({
@@ -12,7 +12,8 @@ export function demoState() {
       { id: 'd5', ticker: 'NVDA', account: 'toss', qty: 20, avg: 141.8 },
     ],
     strategy: {
-      qld: { budget: 20000, rounds: 20, every: '매주', done: [
+      gateTodo: Object.fromEntries(Object.entries(EXAMPLE_GATE_TODO).map(([k, v]) => [k, v.replace(/^예: /, '')])),
+      qld: { budget: 20000, rounds: 20, every: '매주', accel: EXAMPLE_ACCEL, done: [
         { date: '2026-11-03', amount: 1000, price: 78.1 }, { date: '2026-11-10', amount: 1000, price: 76.9 },
         { date: '2026-11-17', amount: 1000, price: 74.2 }, { date: '2026-11-24', amount: 1000, price: 72.8 },
         { date: '2026-12-01', amount: 1000, price: 70.5 }, { date: '2026-12-08', amount: 1000, price: 68.0 },

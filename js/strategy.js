@@ -57,8 +57,9 @@ export function todayTodos({ d, state, pf, quotes = {} }) {
       key: 'gate',
       level: sig === 'red' ? 'stop' : sig === 'yellow' ? 'hold' : 'go',
       title: `위험 게이트 ${gate.label || GATE_NAME[sig] || ''}`,
-      text: st.gateTodo[sig] || '',
+      text: st.gateTodo[sig] || '게이트별로 내가 할 일을 설정에 적어 두면 여기 보여요.',
       sub: d.regime.action ? `브리핑: ${d.regime.action}` : '',
+      ...(st.gateTodo[sig] ? {} : { link: '#/settings?to=gates' }),
     });
   }
   const g = glideStatus(st.qld);

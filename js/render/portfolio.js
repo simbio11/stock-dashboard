@@ -3,7 +3,7 @@ import { esc, icon, fmtDate } from '../format.js';
 import { card } from './parts.js';
 import { avatar } from './stocks.js';
 import { nameOf, namesFrom } from '../names.js';
-import { ACCOUNTS, accountName } from '../store.js';
+import { ACCOUNTS, accountName, EXAMPLE_GATE_TODO, EXAMPLE_ACCEL } from '../store.js';
 import { pfFields, usd, krw } from '../portfolio.js';
 import { glideStatus, sgovWeight, GATE_NAME } from '../strategy.js';
 import { statusRow, srcBadge } from './live-parts.js';
@@ -176,13 +176,14 @@ export function renderPortfolio(d, { state, pf, todos = [], fx = 0, fxSource = '
   const names = namesFrom(d);
   const demoBar = demo ? `<div class="notice">${icon('info')}<span>예시 보유 종목으로 보는 중이에요. 저장되지 않아요. <a href="./#/portfolio">내 데이터로 돌아가기</a></span></div>` : '';
   if (!pf.rows.length) {
-    return `<h1 class="sec-title">${icon('wallet')}포트폴리오</h1>
+    return `<h1 class="sec-title">${icon('wallet')}포트폴리오<a class="sec-act" href="#/settings" aria-label="설정">${icon('gear')}</a></h1>
       ${demoBar}
       ${card('', `<div class="empty pf-empty">${icon('wallet')}<p><b>보유 종목을 넣어 볼까요?</b></p><p class="small muted">종목·수량·평단만 넣으면 실시간 가격으로 평가금액과 오늘 손익을 계산해요.</p>
-        <div class="btn-row"><a class="btn primary" href="#/portfolio/add">${icon('plus')}종목 넣기</a><a class="btn" href="?demo=1#/portfolio">${icon('spark')}예시로 보기</a></div></div>`)}
+        <div class="btn-row"><a class="btn primary" href="#/portfolio/add">${icon('plus')}종목 넣기</a><a class="btn" href="?demo=1#/portfolio">${icon('spark')}예시로 보기</a></div>
+        <p class="small muted">토스증권을 쓰면 아래에서 거래내역서 PDF를 골라 한 번에 넣을 수 있어요.</p></div>`)}
+      ${toolsCard()}
       ${card('오늘 할 일', todoList(todos), { icon: 'bolt', sub: d ? `${fmtDate(d.date, d.weekday)} 브리핑` : '' })}
-      ${glideCard(state, pf, d)}
-      ${toolsCard()}`;
+      ${glideCard(state, pf, d)}`;
   }
   return `<h1 class="sec-title">${icon('wallet')}포트폴리오<a class="sec-act" href="#/settings" aria-label="설정">${icon('gear')}</a></h1>
     ${demoBar}
@@ -232,7 +233,7 @@ export function renderSettings(state, { status = {} } = {}) {
       ${card('실시간 시세', `
         <label><span>Finnhub API 키 <small>finnhub.io 무료 가입 후 대시보드에 보이는 키</small></span>
           <span class="key-row"><input name="finnhubKey" type="password" value="${esc(s.finnhubKey)}" autocomplete="off" spellcheck="false" placeholder="키를 붙여 넣기"><button class="mini-btn" type="button" data-reveal>보기</button></span></label>
-        <label><span>중계 서버 주소 <small>Cloudflare에 올린 뒤 받은 주소 (worker/README.md)</small></span>
+        <label><span>중계 서버 주소 <small>선택 · 지수·환율 실시간용. 없어도 돼요</small></span>
           <input name="relayUrl" type="url" value="${esc(s.relayUrl)}" placeholder="https://pythia-relay.○○.workers.dev"></label>
         <div class="form-2">
           <label><span>환율(원) <small>중계 서버 없을 때</small></span><input name="usdkrw" inputmode="decimal" value="${s.usdkrw || ''}" placeholder="브리핑 값"></label>
@@ -247,14 +248,16 @@ export function renderSettings(state, { status = {} } = {}) {
         </div>
         <label><span>주기</span><input name="every" value="${esc(q.every)}" placeholder="매주"></label>
         <fieldset class="accel"><legend>QQQ 고점 대비 하락하면 앞당겨 집행</legend>
-          ${accel.map((a, i) => `<div class="form-2"><label><span>하락(%)</span><input name="dd${i}" inputmode="decimal" value="${a.dd}"></label><label><span>추가 회차</span><input name="extra${i}" inputmode="numeric" value="${a.extra}"></label></div>`).join('')}
+          ${accel.map((a, i) => { const ex = EXAMPLE_ACCEL[i]; return `<div class="form-2"><label><span>하락(%)</span><input name="dd${i}" inputmode="decimal" value="${a.dd}"${ex ? ` placeholder="예: ${ex.dd}"` : ''}></label><label><span>추가 회차</span><input name="extra${i}" inputmode="numeric" value="${a.extra}"${ex ? ` placeholder="예: ${ex.extra}"` : ''}></label></div>`; }).join('')}
         </fieldset>
         <label><span>SGOV 목표 비중(%)</span><input name="sgovTarget" inputmode="decimal" value="${st.sgovTarget || ''}" placeholder="예: 20"></label>`, { icon: 'layers', id: 'strategy' })}
       ${card('게이트별 오늘 할 일', ['green', 'yellow', 'red'].map((k) => `
-        <label><span><span class="sig sig-${k}"><i></i>${GATE_NAME[k]}</span></span><textarea name="gate_${k}" rows="2">${esc(st.gateTodo[k])}</textarea></label>`).join(''), { icon: 'shield', sub: '브리핑 게이트에 맞춰 보여줘요' })}
+        <label><span><span class="sig sig-${k}"><i></i>${GATE_NAME[k]}</span></span><textarea name="gate_${k}" rows="2" placeholder="${esc(EXAMPLE_GATE_TODO[k])}">${esc(st.gateTodo[k])}</textarea></label>`).join(''), { icon: 'shield', sub: '브리핑 게이트에 맞춰 보여줘요', id: 'gates' })}
       <p class="form-err small" role="alert" hidden></p>
       <div class="sticky-save"><button class="btn primary wide" type="submit">${icon('check')}설정 저장</button></div>
     </form>
+    ${card('앱 정보', `<p class="small">피티아의 브리핑과 할 일은 참고용 정보이고 투자 조언이 아니에요. 투자 판단과 책임은 본인에게 있어요.</p>
+      <a class="btn" href="#/guide">${icon('info')}사용 안내 다시 보기</a>`, { icon: 'info' })}
     ${card('기기 데이터', `<p class="small muted">이 기기에 저장된 보유 종목·기록·설정을 모두 지워요.</p><button class="btn danger" type="button" data-reset>${icon('trash')}모두 지우기</button>`, { icon: 'lock' })}`;
 }
 
