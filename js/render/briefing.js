@@ -1,5 +1,6 @@
 // 브리핑 탭: 일간 전체 섹션 + 주간
 import { esc, inline, fmtDate, icon, stripEmoji } from '../format.js';
+import { nameTag } from '../names.js';
 import {
   card, fold, list, para, table, blocks, indicators, thermometerAndGate, regimeItems, action,
   schedule, scenarios, points, news, pullback, closing, sourcesBlock, breadth,
@@ -43,13 +44,13 @@ function flowsBody(f) {
 
 function popularTable(p) {
   return `<div class="table-wrap"><table><thead><tr><th>#</th><th>종목</th><th class="r">현재가</th><th class="r">등락률</th><th class="r">거래대금</th></tr></thead><tbody>
-    ${p.rows.map((r) => `<tr><td>${r.rank}</td><td><b>${esc(r.ticker)}</b> <small class="muted">${esc(r.name)}</small></td><td class="r">${esc(r.price)}</td><td class="r ${r.dir}">${esc(r.change)}</td><td class="r">${esc(r.turnover)}</td></tr>`).join('')}
+    ${p.rows.map((r) => `<tr><td>${r.rank}</td><td>${nameTag(r.ticker, { [r.ticker]: r.name }, esc)}</td><td class="r">${esc(r.price)}</td><td class="r ${r.dir}">${esc(r.change)}</td><td class="r">${esc(r.turnover)}</td></tr>`).join('')}
   </tbody></table></div>${para(p.note, 'small muted')}`;
 }
 
 function betaTable(b) {
   return `${para(b.note, 'small muted')}<div class="table-wrap"><table><thead><tr><th>종목</th>${b.columns.map((c) => `<th class="r">${esc(c)}</th>`).join('')}</tr></thead><tbody>
-    ${b.rows.map((r) => `<tr><td><b>${esc(r.ticker)}</b></td>${r.values.map((v) => `<td class="r ${/^[−-]/.test(v) ? 'down' : /^\+/.test(v) ? 'up' : ''}">${esc(v)}</td>`).join('')}</tr>`).join('')}
+    ${b.rows.map((r) => `<tr><td>${nameTag(r.ticker, {}, esc)}</td>${r.values.map((v) => `<td class="r ${/^[−-]/.test(v) ? 'down' : /^\+/.test(v) ? 'up' : ''}">${esc(v)}</td>`).join('')}</tr>`).join('')}
   </tbody></table></div>${list(b.notes)}`;
 }
 

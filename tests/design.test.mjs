@@ -74,3 +74,22 @@ test('스타일: 밝게/어둡게 두 벌, 한국식 색, 동작 줄이기', () 
 test('서비스 워커 캐시 버전이 v1이 아님 (새 디자인이 반영되도록)', () => {
   assert.doesNotMatch(read('sw.js'), /const VERSION = 'v1'/);
 });
+
+test('종목 이름: 티커 대신 한글 이름, 티커는 작게 함께', async () => {
+  const { nameOf, namesFrom } = await import('../js/names.js');
+  const { stockCard, renderStocks } = await import('../js/render/stocks.js');
+  assert.equal(nameOf('NVDA'), '엔비디아');
+  assert.equal(nameOf('ZZZZ'), 'ZZZZ');
+  assert.equal(nameOf('ZZZZ', { ZZZZ: '가상 종목' }), '가상 종목');
+  assert.deepEqual(namesFrom({ themes: [{ stocks: [{ ticker: 'AA', name: 'English Co' }, { ticker: 'BB', name: '비비' }] }] }), { BB: '비비' });
+  const html = stockCard({ ticker: 'NVDA', price: 1, support: [], resistance: [], action: 'x', action_type: 'hold', flow: '' });
+  assert.match(html, /class="nm">엔비디아</);
+  assert.match(html, /class="tk">NVDA</);
+  // 실제 브리핑의 고정 관심 종목은 모두 이름으로 보인다
+  const fs = await import('node:fs');
+  const d = JSON.parse(fs.readFileSync(new URL('../data/briefing/2026-12-11.json', import.meta.url)));
+  const out = renderStocks(d);
+  for (const r of d.master_table.rows) {
+    if (['NVDA', 'MSFT', 'AAPL', 'JPM', 'KO', 'MSTR', 'QLD'].includes(r.ticker)) assert.ok(out.includes(`class="nm">${nameOf(r.ticker)}<`), r.ticker);
+  }
+});

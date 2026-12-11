@@ -1,5 +1,6 @@
 // 여러 화면이 함께 쓰는 조각들
 import { esc, inline, cell, signalChip, IMPORTANCE, dirClass, icon, stripEmoji, countAttr, SIGNAL_LABEL } from '../format.js';
+import { nameTag } from '../names.js';
 
 function titleRow(title, { icon: ic = '', sub = '', tag = 'h2' } = {}) {
   return `<${tag} class="card-title">${ic ? `<span class="title-ic">${icon(ic)}</span>` : ''}<span class="title-text">${esc(stripEmoji(title))}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</${tag}>`;
@@ -160,7 +161,7 @@ export function news(n) {
 }
 
 export function pullback(pb) {
-  const rows = pb.rows.map((r) => `<tr><td><b>${esc(r.ticker)}</b></td><td class="r">${r.price ?? '—'}</td>
+  const rows = pb.rows.map((r) => `<tr><td>${nameTag(r.ticker, {}, esc)}</td><td class="r">${r.price ?? '—'}</td>
     <td class="r">${r.avg_cost ?? '—'}</td><td class="r ${String(r.gap).startsWith('−') || String(r.gap).startsWith('-') ? 'down' : 'up'}">${esc(r.gap)}</td>
     <td class="r">${r.val ?? '—'}</td><td class="r">${esc(r.profit_zone)}</td><td>${inline(r.verdict)}</td></tr>`).join('');
   return `${para(pb.note, 'muted small')}<div class="table-wrap"><table><thead><tr><th>종목</th><th class="r">현재가</th><th class="r">평균 코스트</th><th class="r">괴리</th><th class="r">VAL</th><th class="r">이익권</th><th>판정</th></tr></thead><tbody>${rows}</tbody></table></div>

@@ -2,6 +2,7 @@
 import { esc, inline, fmtNum, fmtDate, icon, stripEmoji, hue } from '../format.js';
 import { card, para } from './parts.js';
 import { ACTION_META } from './home.js';
+import { nameOf, namesFrom } from '../names.js';
 
 export const FILTERS = [
   ['all', '전체'],
@@ -24,10 +25,11 @@ function avatar(ticker) {
   return `<span class="avatar" style="--h:${hue(ticker)}" aria-hidden="true">${esc(String(ticker).slice(0, 2))}</span>`;
 }
 
-export function stockCard(r) {
+export function stockCard(r, extra = {}) {
+  const name = nameOf(r.ticker, extra);
   const meta = ACTION_META[r.action_type] || { label: '기타', icon: 'info' };
   return `<article class="stock at-${r.action_type}" data-type="${r.action_type}">
-    <header>${avatar(r.ticker)}<b class="tk">${esc(r.ticker)}</b>
+    <header>${avatar(r.ticker)}<span class="nm-wrap"><b class="nm">${esc(name)}</b>${name === r.ticker ? '' : `<small class="tk">${esc(r.ticker)}</small>`}</span>
       <span class="badge at-${r.action_type}">${icon(meta.icon)}${esc(meta.label)}</span>
       <span class="px"${r.price === null ? '' : ` data-count="${r.price}"`}>${fmtNum(r.price)}</span></header>
     ${levelBar(r)}
@@ -40,7 +42,7 @@ export function stockCard(r) {
 function themeStock(s) {
   const field = (label, v) => (v ? `<div class="kv"><span>${label}</span><div>${inline(v)}</div></div>` : '');
   return `<details class="tstock">
-    <summary><span class="rank rank-${s.rank}">${s.rank}</span><b>${esc(s.ticker)}</b><span class="tname">${esc(s.name)}</span>${icon('chev-d', 'tchev')}</summary>
+    <summary><span class="rank rank-${s.rank}">${s.rank}</span><b>${esc(nameOf(s.ticker, { [s.ticker]: s.name }))}</b><span class="tname">${esc(s.ticker)}</span>${icon('chev-d', 'tchev')}</summary>
     <div class="tstock-body">
     ${field('왜', s.why)}${field('수치', s.stats)}${field('수급', s.flow)}${field('애널', s.analyst)}
     ${field('실적', s.earnings)}${field('코스트', s.cost)}${field('판정', s.verdict)}
@@ -65,6 +67,7 @@ export function themeCard(t) {
 
 export function renderStocks(d, filter = 'all') {
   if (!d) return card('종목', '<div class="empty">아직 브리핑이 없어요.</div>', { icon: 'star' });
+  const extra = namesFrom(d);
   const rows = filter === 'all' ? d.master_table.rows : d.master_table.rows.filter((r) => r.action_type === filter);
   const counts = { all: d.master_table.rows.length };
   for (const r of d.master_table.rows) counts[r.action_type] = (counts[r.action_type] || 0) + 1;
@@ -72,7 +75,7 @@ export function renderStocks(d, filter = 'all') {
     `<a class="fchip${k === filter ? ' on' : ''}" href="#/stocks?f=${k}">${label}<b>${counts[k]}</b></a>`).join('');
   return `<div class="date-line">${icon('clock')}${esc(fmtDate(d.date, d.weekday))} 브리핑 기준</div>
     <div class="fchips">${chips}</div>
-    <div class="stock-grid">${rows.map(stockCard).join('') || '<div class="empty">해당 종목이 없어요.</div>'}</div>
+    <div class="stock-grid">${rows.map((r) => stockCard(r, extra)).join('') || '<div class="empty">해당 종목이 없어요.</div>'}</div>
     ${para(d.master_table.legend, 'small muted legend')}
     ${para(d.master_table.extra, 'small muted legend')}
     <h2 class="sec-title">${icon('layers')}테마 덱</h2>
