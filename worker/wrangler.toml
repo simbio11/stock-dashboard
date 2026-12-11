@@ -1,0 +1,8 @@
+# 피티아 시세 중계 서버. 배포: worker/README.md 참고
+name = "pythia-relay"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+# 앱이 열리는 주소만 허용 (쉼표로 여러 개)
+ALLOWED_ORIGINS = "https://simbio11.github.io,http://localhost:8080,http://127.0.0.1:8080"

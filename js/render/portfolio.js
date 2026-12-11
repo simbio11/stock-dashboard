@@ -1,0 +1,229 @@
+// 포트폴리오 탭: 계좌 요약, 오늘 할 일(전략), 보유 종목, QLD 글라이드, 가져오기·백업. 설정 화면도 여기.
+import { esc, icon, fmtDate } from '../format.js';
+import { card } from './parts.js';
+import { avatar } from './stocks.js';
+import { nameOf, namesFrom } from '../names.js';
+import { ACCOUNTS, accountName } from '../store.js';
+import { pfFields, usd, krw } from '../portfolio.js';
+import { glideStatus, sgovWeight, GATE_NAME } from '../strategy.js';
+import { statusRow, srcBadge } from './live-parts.js';
+
+// data-pf="이름" 칸: 처음 그릴 때 글자를 넣고, 시세가 바뀌면 js/live/paint.js가 같은 이름으로 고친다
+const pfx = (f, key, tag = 'span', extra = '') => {
+  const v = f[key] || { text: '—' };
+  return `<${tag} class="${[extra, v.cls || ''].join(' ').trim()}" data-pf="${esc(key)}">${esc(v.text)}</${tag}>`;
+};
+
+const LEVEL_ICON = { go: 'check', hold: 'clock', stop: 'alert', info: 'info' };
+
+export function todoList(todos, { limit = 0 } = {}) {
+  const list = limit ? todos.slice(0, limit) : todos;
+  if (!list.length) return '<div class="empty">오늘 따로 할 일은 없어요.</div>';
+  return `<ul class="todos">${list.map((t) => {
+    const inner = `<span class="todo-ic">${icon(LEVEL_ICON[t.level] || 'info')}</span>
+      <span class="todo-body"><b>${esc(t.title)}</b><span>${esc(t.text)}</span>${t.sub ? `<small>${esc(t.sub)}</small>` : ''}</span>
+      ${t.link ? `<span class="chev">${icon('chev-r')}</span>` : ''}`;
+    return `<li class="todo lv-${t.level}">${t.link ? `<a href="${esc(t.link)}">${inner}</a>` : `<div>${inner}</div>`}</li>`;
+  }).join('')}</ul>`;
+}
+
+// 홈 첫 줄: 내 계좌 한 줄
+export function accountLine(pf, fx) {
+  if (!pf || !pf.rows.length) {
+    return `<a class="account-line" href="#/portfolio" aria-label="내 계좌 (설정 필요)">
+    <span class="account-ic">${icon('wallet')}</span>
+    <span class="account-text"><span class="account-label">내 계좌</span><span class="account-hint">보유 종목을 넣으면 평가금액과 오늘 손익이 보여요</span></span>
+    <span class="account-value">설정 필요</span>
+    <span class="chev">${icon('chev-r')}</span>
+  </a>`;
+  }
+  const f = pfFields(pf, fx);
+  const warn = pf.alerts.length ? `<span class="acct-warn">${icon('alert')}손절선 ${pf.alerts.length}</span>` : '';
+  return `<a class="account-line live" href="#/portfolio" aria-label="내 계좌">
+    <span class="account-ic">${icon('wallet')}</span>
+    <span class="account-text"><span class="account-label">내 계좌 ${warn}</span>${pfx(f, 'total.usd', 'span', 'account-total')}${pfx(f, 'total.krw', 'span', 'account-hint')}</span>
+    ${pfx(f, 'total.dayShort', 'span', 'account-day')}
+    <span class="chev">${icon('chev-r')}</span>
+  </a>`;
+}
+
+function summary(pf, fx, fxSource) {
+  const f = pfFields(pf, fx);
+  const accs = ACCOUNTS.filter(([k]) => pf.byAccount[k]);
+  return `<section class="card pf-hero">
+    <div class="pf-label">${icon('wallet')}총 평가금액 <small>${pf.total.count}종목</small></div>
+    ${pfx(f, 'total.usd', 'div', 'pf-total')}
+    ${pfx(f, 'total.krw', 'div', 'pf-krw')}
+    <div class="pf-lines">
+      ${pfx(f, 'total.day', 'span', 'pf-chip')}
+      <span class="pf-chip-wrap"><span class="muted">총 손익</span> ${pfx(f, 'total.pl', 'span')}</span>
+    </div>
+    ${accs.length ? `<div class="acc-row">${accs.map(([k, label]) => `<div class="acc"><span>${esc(label)}</span>${pfx(f, `acc.${k}`, 'b')}${pfx(f, `acc.${k}.day`, 'small')}</div>`).join('')}</div>` : ''}
+    <p class="small muted pf-foot">${pf.total.missing ? `${pf.total.missing}종목은 가격을 몰라 산 값으로 셌어요. ` : ''}환율 ${fx ? `${fx.toLocaleString('en-US', { maximumFractionDigits: 2 })}원` : '없음'}${{ live: ' (실시간)', manual: ' (직접 입력)', briefing: ' (브리핑 기준)' }[fxSource] || ''}</p>
+  </section>`;
+}
+
+function holdingRows(pf, names) {
+  const f = pfFields(pf);
+  return `<ul class="hold-list">${pf.rows.map((r) => `
+    <li class="hold ${r.stopState ? `st-${r.stopState}` : ''}" data-q="${esc(r.ticker)}">
+      <a class="hold-main" href="#/chart/${encodeURIComponent(r.ticker)}">
+        ${avatar(r.ticker)}
+        <span class="hold-name"><b>${esc(nameOf(r.ticker, names))}</b><small>${esc(r.ticker)} · ${esc(accountName(r.account))} · ${r.qty.toLocaleString('en-US')}주 · 평단 ${usd(r.avg)}</small></span>
+        <span class="hold-num">${pfx(f, `row.${r.id}.value`, 'b')}${pfx(f, `row.${r.id}.pl`, 'small')}</span>
+      </a>
+      <div class="hold-sub">
+        ${pfx(f, `row.${r.id}.price`, 'span', 'hold-price')}
+        ${pfx(f, `row.${r.id}.day`, 'span', 'hold-day')}
+        <span class="hold-src">${r.noPrice ? '<span class="src src-off">가격 없음</span>' : srcBadge({ source: r.source, delay: r.delay })}</span>
+        ${r.stop ? `<span class="stop-chip ${r.stopState || ''}">${icon(r.stopState ? 'alert' : 'shield')}손절 ${usd(r.stop)}${r.stopState === 'below' ? ' 아래' : r.stopState === 'near' ? ' 근처' : ''}</span>` : ''}
+        <a class="mini-btn" href="#/portfolio/edit/${esc(r.id)}" aria-label="${esc(r.ticker)} 고치기">고치기</a>
+      </div>
+    </li>`).join('')}</ul>`;
+}
+
+function glideCard(state, pf, d) {
+  const qld = state.strategy.qld;
+  const g = glideStatus(qld);
+  if (!g.set) {
+    return card('QLD 글라이드', `<div class="empty">${icon('layers')}<p>총액과 회차를 정하면 회차마다 금액과 진행을 따라가요.</p><a class="btn" href="#/settings?to=strategy">${icon('target')}분할 규칙 넣기</a></div>`, { icon: 'layers' });
+  }
+  const gate = d && d.regime && d.regime.gate;
+  const s = state.strategy.sgovTarget ? sgovWeight(pf, state.strategy.sgovTarget) : null;
+  const dots = Array.from({ length: Math.min(qld.rounds, 40) }, (_, i) => `<i class="${i < g.doneCount ? 'on' : i === g.doneCount ? 'next' : ''}"></i>`).join('');
+  const rounds = qld.done.slice().reverse().slice(0, 8).map((x, i) => `<li><span class="r-no">${qld.done.length - i}회</span><span>${esc(x.date)}</span><b>${usd(x.amount, 0)}</b>${x.price ? `<small>@ ${usd(x.price)}</small>` : '<small></small>'}<button class="x-btn" type="button" data-del-round="${esc(x.id)}" aria-label="${qld.done.length - i}회차 기록 지우기">${icon('trash')}</button></li>`).join('');
+  return card('QLD 글라이드', `
+    <div class="glide-head"><b>${g.doneCount} / ${qld.rounds}회차</b><span class="muted">${esc(qld.every)} ${usd(g.perRound, 0)}씩</span></div>
+    <div class="glide-bar"><span style="width:${g.pct.toFixed(1)}%"></span></div>
+    <div class="glide-dots" aria-hidden="true">${dots}</div>
+    <div class="kv-grid">
+      <div><span>집행</span><b>${usd(g.doneAmount, 0)}</b></div>
+      <div><span>남은 금액</span><b>${usd(g.remaining, 0)}</b></div>
+      <div><span>오늘 게이트</span><b class="sig-text sig-${gate ? gate.signal : 'none'}">${esc(gate ? gate.label || GATE_NAME[gate.signal] : '—')}</b></div>
+      ${s ? `<div><span>SGOV 비중</span><b>${s.pct.toFixed(1)}% <small class="muted">목표 ${s.target}%</small></b></div>` : ''}
+    </div>
+    <form class="round-form" data-form="round">
+      <label><span>날짜</span><input name="date" type="date" required></label>
+      <label><span>금액($)</span><input name="amount" inputmode="decimal" value="${g.perRound ? g.perRound.toFixed(0) : ''}" required></label>
+      <label><span>체결가</span><input name="price" inputmode="decimal" placeholder="선택"></label>
+      <button class="btn primary" type="submit">${icon('check')}${g.nextNo}회차 기록</button>
+    </form>
+    ${rounds ? `<ul class="rounds">${rounds}</ul>` : ''}`, { icon: 'layers', sub: '분할 매수 진행' });
+}
+
+function toolsCard() {
+  return card('가져오기 · 백업', `
+    <form class="import-form" data-form="import">
+      <label><span>계좌</span><select name="account">${ACCOUNTS.map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select></label>
+      <label class="file-btn"><input name="file" type="file" accept=".csv,.tsv,.txt,text/csv"><span>${icon('upload')}증권사 파일 고르기</span></label>
+      <label class="check"><input name="replace" type="checkbox"><span>이 계좌 보유 목록을 파일로 바꾸기</span></label>
+    </form>
+    <p class="small muted">토스증권·삼성증권 파일 형식은 샘플을 받아 맞출 예정이에요. 지금은 '티커·수량·평단' 열이 있는 CSV만 읽어요.</p>
+    <div class="btn-row">
+      <button class="btn" type="button" data-backup="export">${icon('download')}기기 백업 받기</button>
+      <label class="btn file-btn"><input type="file" accept=".json,application/json" data-backup="import">${icon('upload')}백업 되살리기</label>
+    </div>
+    <p class="small muted">${icon('lock')}보유 종목과 기록은 이 기기에만 저장돼요. 공개 리포나 사이트로 올라가지 않아요. 백업 파일에는 API 키가 빠져요.</p>`, { icon: 'download' });
+}
+
+export function renderPortfolio(d, { state, pf, todos = [], fx = 0, fxSource = '', demo = false } = {}) {
+  const names = namesFrom(d);
+  const demoBar = demo ? `<div class="notice">${icon('info')}<span>예시 보유 종목으로 보는 중이에요. 저장되지 않아요. <a href="./#/portfolio">내 데이터로 돌아가기</a></span></div>` : '';
+  if (!pf.rows.length) {
+    return `<h1 class="sec-title">${icon('wallet')}포트폴리오</h1>
+      ${demoBar}
+      ${card('', `<div class="empty pf-empty">${icon('wallet')}<p><b>보유 종목을 넣어 볼까요?</b></p><p class="small muted">종목·수량·평단만 넣으면 실시간 가격으로 평가금액과 오늘 손익을 계산해요.</p>
+        <div class="btn-row"><a class="btn primary" href="#/portfolio/add">${icon('plus')}종목 넣기</a><a class="btn" href="?demo=1#/portfolio">${icon('spark')}예시로 보기</a></div></div>`)}
+      ${card('오늘 할 일', todoList(todos), { icon: 'bolt', sub: d ? `${fmtDate(d.date, d.weekday)} 브리핑` : '' })}
+      ${glideCard(state, pf, d)}
+      ${toolsCard()}`;
+  }
+  return `<h1 class="sec-title">${icon('wallet')}포트폴리오<a class="sec-act" href="#/settings" aria-label="설정">${icon('gear')}</a></h1>
+    ${demoBar}
+    ${summary(pf, fx, fxSource)}
+    ${card('오늘 할 일', todoList(todos), { icon: 'bolt', sub: d ? `${fmtDate(d.date, d.weekday)} 브리핑` : '' })}
+    ${card('보유 종목', `${holdingRows(pf, names)}<a class="btn wide" href="#/portfolio/add">${icon('plus')}종목 넣기</a>`, { icon: 'list', sub: '평가금액 큰 순' })}
+    ${glideCard(state, pf, d)}
+    ${toolsCard()}`;
+}
+
+export function renderHoldingForm(h = null, d = null) {
+  const names = namesFrom(d);
+  const isNew = !h;
+  const v = h || { id: '', ticker: '', account: 'toss', qty: '', avg: '', stop: null };
+  const tickers = d ? d.master_table.rows.map((r) => r.ticker) : [];
+  return `<a class="back-link" href="#/portfolio">${icon('back')}포트폴리오</a>
+    <section class="card">
+      <h1 class="card-title"><span class="title-ic">${icon(isNew ? 'plus' : 'edit')}</span><span class="title-text">${isNew ? '종목 넣기' : `${esc(nameOf(v.ticker, names))} 고치기`}</span></h1>
+      <form class="form" data-form="holding">
+        <input type="hidden" name="id" value="${esc(v.id)}">
+        <label><span>티커</span><input name="ticker" value="${esc(v.ticker)}" placeholder="예: QLD" autocapitalize="characters" autocomplete="off" list="tickers" required></label>
+        <datalist id="tickers">${[...tickers, 'SGOV', 'QLD'].map((t) => `<option value="${esc(t)}">${esc(nameOf(t, names))}</option>`).join('')}</datalist>
+        <label><span>계좌</span><select name="account">${ACCOUNTS.map(([k, label]) => `<option value="${k}"${k === v.account ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select></label>
+        <div class="form-2">
+          <label><span>수량(주)</span><input name="qty" inputmode="decimal" value="${esc(v.qty)}" required></label>
+          <label><span>평단($)</span><input name="avg" inputmode="decimal" value="${esc(v.avg)}" required></label>
+        </div>
+        <label><span>내 손절가($) <small>비우면 브리핑 손절가</small></span><input name="stop" inputmode="decimal" value="${esc(v.stop || '')}"></label>
+        <p class="form-err small" role="alert" hidden></p>
+        <div class="btn-row">
+          <button class="btn primary" type="submit">${icon('check')}저장</button>
+          ${isNew ? '' : `<button class="btn danger" type="button" data-del-holding="${esc(v.id)}">${icon('trash')}지우기</button>`}
+        </div>
+      </form>
+      <p class="small muted">${icon('lock')}이 기기에만 저장돼요.</p>
+    </section>`;
+}
+
+export function renderSettings(state, { status = {} } = {}) {
+  const s = state.settings;
+  const st = state.strategy;
+  const q = st.qld;
+  const accel = [0, 1, 2].map((i) => q.accel[i] || { dd: '', extra: '' });
+  return `<a class="back-link" href="#/portfolio">${icon('back')}포트폴리오</a>
+    <h1 class="sec-title">${icon('gear')}설정</h1>
+    <form class="form" data-form="settings">
+      ${card('실시간 시세', `
+        <label><span>Finnhub API 키 <small>finnhub.io 무료 가입 후 대시보드에 보이는 키</small></span>
+          <span class="key-row"><input name="finnhubKey" type="password" value="${esc(s.finnhubKey)}" autocomplete="off" spellcheck="false" placeholder="키를 붙여 넣기"><button class="mini-btn" type="button" data-reveal>보기</button></span></label>
+        <label><span>중계 서버 주소 <small>Cloudflare에 올린 뒤 받은 주소 (worker/README.md)</small></span>
+          <input name="relayUrl" type="url" value="${esc(s.relayUrl)}" placeholder="https://stock-relay.○○.workers.dev"></label>
+        <div class="form-2">
+          <label><span>환율(원) <small>중계 서버 없을 때</small></span><input name="usdkrw" inputmode="decimal" value="${s.usdkrw || ''}" placeholder="브리핑 값"></label>
+          <label><span>손절선 근처(%)</span><input name="stopNearPct" inputmode="decimal" value="${s.stopNearPct}"></label>
+        </div>
+        ${statusRow(status)}
+        <p class="small muted">${icon('lock')}키는 이 기기에만 저장되고 Finnhub에만 보내요.</p>`, { icon: 'bolt' })}
+      ${card('QLD 글라이드 규칙', `
+        <div class="form-2">
+          <label><span>총액($)</span><input name="budget" inputmode="decimal" value="${q.budget || ''}" placeholder="예: 20000"></label>
+          <label><span>회차</span><input name="rounds" inputmode="numeric" value="${q.rounds || ''}" placeholder="예: 20"></label>
+        </div>
+        <label><span>주기</span><input name="every" value="${esc(q.every)}" placeholder="매주"></label>
+        <fieldset class="accel"><legend>QQQ 고점 대비 하락하면 앞당겨 집행</legend>
+          ${accel.map((a, i) => `<div class="form-2"><label><span>하락(%)</span><input name="dd${i}" inputmode="decimal" value="${a.dd}"></label><label><span>추가 회차</span><input name="extra${i}" inputmode="numeric" value="${a.extra}"></label></div>`).join('')}
+        </fieldset>
+        <label><span>SGOV 목표 비중(%)</span><input name="sgovTarget" inputmode="decimal" value="${st.sgovTarget || ''}" placeholder="예: 20"></label>`, { icon: 'layers', id: 'strategy' })}
+      ${card('게이트별 오늘 할 일', ['green', 'yellow', 'red'].map((k) => `
+        <label><span><span class="sig sig-${k}"><i></i>${GATE_NAME[k]}</span></span><textarea name="gate_${k}" rows="2">${esc(st.gateTodo[k])}</textarea></label>`).join(''), { icon: 'shield', sub: '브리핑 게이트에 맞춰 보여줘요' })}
+      <p class="form-err small" role="alert" hidden></p>
+      <div class="sticky-save"><button class="btn primary wide" type="submit">${icon('check')}설정 저장</button></div>
+    </form>
+    ${card('기기 데이터', `<p class="small muted">이 기기에 저장된 보유 종목·기록·설정을 모두 지워요.</p><button class="btn danger" type="button" data-reset>${icon('trash')}모두 지우기</button>`, { icon: 'lock' })}`;
+}
+
+// 폼 값 → 저장할 값
+export function readSettingsForm(fd) {
+  const g = (k) => (fd.get(k) ?? '').toString();
+  const accel = [0, 1, 2].map((i) => ({ dd: Number(g(`dd${i}`)), extra: Number(g(`extra${i}`)) })).filter((a) => a.dd > 0 && a.extra > 0);
+  return {
+    settings: { finnhubKey: g('finnhubKey'), relayUrl: g('relayUrl'), usdkrw: g('usdkrw'), stopNearPct: g('stopNearPct') || 3 },
+    strategy: {
+      sgovTarget: g('sgovTarget'),
+      qld: { budget: g('budget'), rounds: g('rounds'), every: g('every') || '매주', accel },
+      gateTodo: { green: g('gate_green'), yellow: g('gate_yellow'), red: g('gate_red') },
+    },
+  };
+}
+
+export { krw };

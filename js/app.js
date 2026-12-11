@@ -3,7 +3,13 @@ import { renderHome } from './render/home.js';
 import { renderDaily, renderWeekly } from './render/briefing.js';
 import { renderStocks, applySearch } from './render/stocks.js';
 import { renderStockDetail, historyOf } from './render/stock-detail.js';
-import { renderChart, renderPortfolio } from './render/placeholders.js';
+import { renderChartList, renderChartDetail, chartSymbols } from './render/chart.js';
+import { renderPortfolio, renderHoldingForm, renderSettings, accountLine, todoList, readSettingsForm } from './render/portfolio.js';
+import { createStore } from './store.js';
+import { createHub, seedFromBriefing } from './live/hub.js';
+import { computePortfolio, briefingLevels, usdKrw } from './portfolio.js';
+import { todayTodos } from './strategy.js';
+import { card } from './render/parts.js';
 import { esc, icon } from './format.js';
 
 const TABS = ['home', 'briefing', 'stocks', 'chart', 'portfolio'];
@@ -18,6 +24,10 @@ export function parseRoute(hash) {
   if (tab === 'weekly') return { tab: 'briefing', kind: 'weekly', date: parts[1] || null, params };
   if (tab === 'briefing') return { tab: 'briefing', kind: 'daily', date: parts[1] || null, params };
   if (tab === 'stock') return { tab: 'stocks', kind: 'detail', ticker: decodeURIComponent(parts[1] || '').toUpperCase(), date: params.d || null, params };
+  if (tab === 'chart' && parts[1]) return { tab: 'chart', kind: 'detail', symbol: decodeURIComponent(parts[1]).toUpperCase(), date: null, params };
+  if (tab === 'settings') return { tab: 'portfolio', kind: 'settings', date: null, params };
+  if (tab === 'portfolio' && parts[1] === 'add') return { tab: 'portfolio', kind: 'add', date: null, params };
+  if (tab === 'portfolio' && parts[1] === 'edit') return { tab: 'portfolio', kind: 'edit', id: parts[2] || '', date: null, params };
   return { tab: TABS.includes(tab) ? tab : 'home', date: parts[1] || null, params };
 }
 
@@ -32,16 +42,38 @@ export function memoryPrefs(initial = []) {
   };
 }
 
-export function createApp({ fetchJson, root, onRendered = () => {}, prefs = memoryPrefs() }) {
+// 보유 종목 + 시세 + 브리핑 → 포트폴리오 계산과 오늘 할 일
+export function liveContext({ d, state, quotes }) {
+  const pf = computePortfolio(state.holdings, quotes, { levels: briefingLevels(d), nearPct: state.settings.stopNearPct });
+  pf.rows.sort((a, b) => b.value - a.value);
+  const fx = usdKrw(quotes, state.settings, d);
+  return { pf, fx: fx.rate, fxSource: fx.source, todos: todayTodos({ d, state, pf, quotes }) };
+}
+
+export function createApp({
+  fetchJson, root, onRendered = () => {}, prefs = memoryPrefs(), store = createStore(), hub = createHub(),
+  demo = false, theme = () => 'light',
+}) {
+  let seeded = '';
   async function load(path) {
     if (!cache.has(path)) cache.set(path, fetchJson(path).catch((e) => { cache.delete(path); throw e; }));
     return cache.get(path);
   }
+  async function latest() {
+    const idx = await load('data/index.json');
+    const d = idx.latest_daily ? await load(`data/briefing/${idx.latest_daily}.json`) : null;
+    if (d && seeded !== d.date) { seedFromBriefing(hub, d); seeded = d.date; }
+    return { idx, d };
+  }
+  const ctx = (d) => liveContext({ d, state: store.get(), quotes: hub.snapshot() });
 
   async function view(route) {
-    const idx = await load('data/index.json');
+    const { idx, d } = await latest();
     if (route.tab === 'home') {
-      return renderHome(idx.latest_daily ? await load(`data/briefing/${idx.latest_daily}.json`) : null);
+      const c = ctx(d);
+      const todos = c.todos.filter((t) => t.key !== 'gate' && t.level !== 'info');
+      const extra = todos.length ? card('내 전략 · 오늘 할 일', todoList(todos, { limit: 3 }), { icon: 'bolt', cls: 'home-todos' }) : '';
+      return renderHome(d, { account: accountLine(c.pf, c.fx), extra });
     }
     if (route.tab === 'briefing') {
       if (route.kind === 'weekly') {
@@ -54,10 +86,10 @@ export function createApp({ fetchJson, root, onRendered = () => {}, prefs = memo
     }
     if (route.tab === 'stocks' && route.kind === 'detail') {
       const date = route.date || idx.latest_daily;
-      const d = date ? await load(`data/briefing/${date}.json`) : null;
+      const dd = date ? await load(`data/briefing/${date}.json`) : null;
       const dates = (idx.daily || []).map((x) => x.date).filter((x) => !date || x <= date).slice(0, HISTORY_DAYS);
       const past = await Promise.all(dates.map((x) => load(`data/briefing/${x}.json`).catch(() => null)));
-      return renderStockDetail(d, route.ticker, {
+      return renderStockDetail(dd, route.ticker, {
         history: historyOf(past, route.ticker), fav: prefs.favs().includes(route.ticker), date: route.date || '',
       });
     }
@@ -67,8 +99,22 @@ export function createApp({ fetchJson, root, onRendered = () => {}, prefs = memo
         sort: route.params.s || 'brief', favs: prefs.favs(), date: route.date || '',
       });
     }
-    if (route.tab === 'chart') return renderChart();
-    return renderPortfolio();
+    const state = store.get();
+    if (route.tab === 'chart') {
+      const opts = { quotes: hub.snapshot(), status: hub.status, settings: state.settings, holdings: state.holdings, favs: prefs.favs(), theme: theme() };
+      if (route.kind === 'detail') {
+        const row = ctx(d).pf.rows.find((r) => r.ticker === route.symbol);
+        return renderChartDetail(d, route.symbol, { ...opts, stop: row ? row.stop : null });
+      }
+      return renderChartList(d, opts);
+    }
+    if (route.kind === 'settings') return renderSettings(state, { status: hub.status });
+    if (route.kind === 'add') return renderHoldingForm(null, d);
+    if (route.kind === 'edit') {
+      const h = state.holdings.find((x) => x.id === route.id);
+      return h ? renderHoldingForm(h, d) : `<section class="card"><div class="empty">${icon('alert')}<p>그 종목을 찾지 못했어요.</p><a class="btn" href="#/portfolio">포트폴리오로</a></div></section>`;
+    }
+    return renderPortfolio(d, { state, ...ctx(d), demo });
   }
 
   async function render(hash) {
@@ -92,69 +138,24 @@ export function createApp({ fetchJson, root, onRendered = () => {}, prefs = memo
     return route;
   }
 
-  return { render, parseRoute, prefs };
+  return { render, parseRoute, prefs, store, hub, latest, context: ctx };
+}
+
+// 지금 화면과 보유 종목에 필요한 미국 종목 기호 (QQQ는 글라이드 앞당김 계산에 늘 필요)
+export function wantedStocks(state, favs, domSymbols = []) {
+  return [...new Set([...chartSymbols({ holdings: state.holdings, favs }), 'QQQ', ...domSymbols])]
+    .filter((s) => /^[A-Z][A-Z0-9.]{0,9}$/.test(s));
+}
+
+// 설정 폼 값을 저장소에 넣는다 (브라우저·시험 공용)
+export function saveSettings(store, fd) {
+  const v = readSettingsForm(fd);
+  store.setSettings(v.settings);
+  store.setStrategy(v.strategy);
 }
 
 // 브라우저에서만 실행
 if (typeof window !== 'undefined' && document.querySelector('#view')) {
-  const { afterRender, setupChrome } = await import('./motion.js');
-  setupChrome(document);
-  const FAV_KEY = 'favs';
-  const readFavs = () => { try { return JSON.parse(localStorage.getItem(FAV_KEY)) || []; } catch (e) { return []; } };
-  const prefs = {
-    favs: readFavs,
-    toggleFav: (t) => {
-      const cur = readFavs();
-      const next = cur.includes(t) ? cur.filter((x) => x !== t) : [...cur, t];
-      try { localStorage.setItem(FAV_KEY, JSON.stringify(next)); } catch (e) { /* 저장 못 하면 이번만 */ }
-      return next.includes(t);
-    },
-  };
-  let searchText = '';
-  const app = createApp({
-    root: document,
-    prefs,
-    onRendered: (main, route) => {
-      afterRender(main, route);
-      const box = main.querySelector('.stock-search');
-      if (box && searchText) { box.value = searchText; applySearch(main, searchText); }
-    },
-    fetchJson: async (path) => {
-      const res = await fetch(new URL(path, document.baseURI), { cache: 'no-cache' });
-      if (!res.ok) throw new Error(`${path}: ${res.status}`);
-      return res.json();
-    },
-  });
-  let lastKey = null;
-  const go = ({ keepScroll = false } = {}) => {
-    const r = parseRoute(location.hash);
-    const key = r.kind === 'detail' ? `detail:${r.ticker}` : r.tab;
-    const keep = keepScroll || (key === lastKey && key === 'stocks'); // 같은 목록에서 필터·정렬만 바꿀 땐 위치 유지
-    if (key !== lastKey && key !== 'stocks') searchText = '';
-    lastKey = key;
-    return app.render(location.hash).then(() => { if (!keep) window.scrollTo(0, 0); });
-  };
-  // 별(관심 종목) 누르기, 검색, 정렬
-  document.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-fav]');
-    if (!b) return;
-    e.preventDefault();
-    const on = prefs.toggleFav(b.dataset.fav);
-    b.classList.toggle('on', on);
-    b.setAttribute('aria-pressed', String(on));
-    if (parseRoute(location.hash).kind !== 'detail') go({ keepScroll: true });
-  });
-  document.addEventListener('input', (e) => {
-    if (!e.target.matches('.stock-search')) return;
-    searchText = e.target.value;
-    applySearch(document.querySelector('#view'), searchText);
-  });
-  document.addEventListener('change', (e) => {
-    if (e.target.matches('.stock-sort')) location.hash = e.target.value;
-  });
-  window.addEventListener('hashchange', go);
-  go();
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
-  }
+  const { start } = await import('./browser.js');
+  start({ createApp, parseRoute, applySearch, wantedStocks, saveSettings });
 }

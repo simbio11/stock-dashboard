@@ -1,0 +1,240 @@
+// 브라우저에서만 도는 부분: 저장소·시세 연결, 화면 이동, 버튼·폼 처리, 실시간 숫자 고치기.
+import { afterRender, setupChrome } from './motion.js';
+import { createStore } from './store.js';
+import { createHub } from './live/hub.js';
+import { connectCoinbase, connectFinnhub, pollRelay } from './live/sources.js';
+import { ALL_MARKETS } from './live/markets.js';
+import { paintQuotes, paintPortfolio, paintStatus } from './live/paint.js';
+import { importFile } from './importers.js';
+import { demoState } from './demo.js';
+
+export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSettings }) {
+  setupChrome(document);
+  const demo = new URLSearchParams(location.search).get('demo') === '1';
+  const store = demo ? createStore(null, demoState()) : createStore(window.localStorage);
+  const hub = createHub();
+
+  const FAV_KEY = 'favs';
+  const readFavs = () => { try { return JSON.parse(localStorage.getItem(FAV_KEY)) || []; } catch (e) { return []; } };
+  const prefs = {
+    favs: readFavs,
+    toggleFav: (t) => {
+      const cur = readFavs();
+      const next = cur.includes(t) ? cur.filter((x) => x !== t) : [...cur, t];
+      try { localStorage.setItem(FAV_KEY, JSON.stringify(next)); } catch (e) { /* 저장 못 하면 이번만 */ }
+      return next.includes(t);
+    },
+  };
+  const theme = () => {
+    const t = document.documentElement.dataset.theme;
+    if (t === 'light' || t === 'dark') return t;
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  };
+
+  // ---- 시세 연결 ----
+  let conn = {};
+  const connect = () => {
+    Object.values(conn).forEach((c) => c && c.close && c.close());
+    const s = store.get().settings;
+    conn = {
+      coinbase: connectCoinbase(hub),
+      finnhub: connectFinnhub(hub, { key: s.finnhubKey }),
+      relay: pollRelay(hub, { url: s.relayUrl }),
+    };
+    subscribe();
+  };
+  const domSymbols = () => [...document.querySelectorAll('#view [data-q]')].map((el) => el.dataset.q);
+  function subscribe() {
+    const st = store.get();
+    const stocks = wantedStocks(st, prefs.favs(), domSymbols());
+    conn.finnhub.subscribe(stocks);
+    // 지수·환율은 늘, 종목은 Finnhub 키가 없을 때만 중계 서버(지연)로 받는다
+    conn.relay.setSymbols([...ALL_MARKETS.filter((m) => !m.sym.endsWith('-USD')).map((m) => m.sym), ...(st.settings.finnhubKey ? [] : stocks)]);
+  }
+
+  // ---- 화면 ----
+  let searchText = '';
+  let app;
+  const main = () => document.querySelector('#view');
+  const repaintPortfolio = async () => {
+    if (!main().querySelector('[data-pf]')) return;
+    const { d } = await app.latest();
+    const c = app.context(d);
+    paintPortfolio(main(), c.pf, c.fx);
+  };
+  app = createApp({
+    root: document,
+    prefs,
+    store,
+    hub,
+    demo,
+    theme,
+    onRendered: (el, route) => {
+      afterRender(el, route);
+      const box = el.querySelector('.stock-search');
+      if (box && searchText) { box.value = searchText; applySearch(el, searchText); }
+      const date = el.querySelector('form[data-form="round"] input[name="date"]');
+      if (date && !date.value) date.value = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+      paintQuotes(el, hub);
+      if (conn.finnhub) subscribe();
+    },
+    fetchJson: async (path) => {
+      const res = await fetch(new URL(path, document.baseURI), { cache: 'no-cache' });
+      if (!res.ok) throw new Error(`${path}: ${res.status}`);
+      return res.json();
+    },
+  });
+
+  // 시세가 들어오면 한 화면 그리기마다 한 번만 숫자를 고친다
+  let pending = new Set();
+  let scheduled = false;
+  hub.on((sym) => {
+    if (sym) pending.add(sym);
+    if (scheduled) return;
+    scheduled = true;
+    requestAnimationFrame(() => {
+      scheduled = false;
+      const changed = pending;
+      pending = new Set();
+      paintQuotes(main(), hub, changed.size ? changed : null);
+      paintStatus(main(), hub.status);
+      repaintPortfolio();
+    });
+  });
+
+  let lastKey = null;
+  const go = ({ keepScroll = false } = {}) => {
+    const r = parseRoute(location.hash);
+    const key = r.kind === 'detail' ? `detail:${r.ticker || r.symbol}` : `${r.tab}:${r.kind || ''}`;
+    const keep = keepScroll || (key === lastKey && key === 'stocks:');
+    if (key !== lastKey && key !== 'stocks:') searchText = '';
+    lastKey = key;
+    return app.render(location.hash).then(() => {
+      if (!keep) window.scrollTo(0, 0);
+      if (r.params.to) document.getElementById(r.params.to)?.scrollIntoView();
+    });
+  };
+  const toast = (msg) => {
+    let t = document.querySelector('.toast');
+    if (!t) { t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); document.body.append(t); }
+    t.textContent = msg;
+    t.classList.remove('show');
+    void t.offsetWidth;
+    t.classList.add('show');
+  };
+  const formError = (form, msg) => {
+    const p = form.querySelector('.form-err');
+    if (p) { p.textContent = msg; p.hidden = false; } else toast(msg);
+  };
+
+  // ---- 버튼 ----
+  document.addEventListener('click', (e) => {
+    const fav = e.target.closest('[data-fav]');
+    if (fav) {
+      e.preventDefault();
+      const on = prefs.toggleFav(fav.dataset.fav);
+      fav.classList.toggle('on', on);
+      fav.setAttribute('aria-pressed', String(on));
+      if (parseRoute(location.hash).kind !== 'detail') go({ keepScroll: true });
+      return;
+    }
+    const t = e.target.closest('[data-del-holding],[data-del-round],[data-backup="export"],[data-reset],[data-reveal]');
+    if (!t) return;
+    if (t.dataset.delHolding) {
+      if (!confirm('이 종목을 지울까요?')) return;
+      store.removeHolding(t.dataset.delHolding);
+      location.hash = '#/portfolio';
+    } else if (t.dataset.delRound) {
+      if (!confirm('이 회차 기록을 지울까요?')) return;
+      store.removeRound(t.dataset.delRound);
+      go({ keepScroll: true });
+    } else if (t.dataset.backup === 'export') {
+      const blob = new Blob([store.exportJson()], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `pythia-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    } else if (t.hasAttribute('data-reset')) {
+      if (!confirm('이 기기에 저장된 보유 종목·기록·설정을 모두 지울까요?')) return;
+      store.reset();
+      connect();
+      location.hash = '#/portfolio';
+    } else if (t.hasAttribute('data-reveal')) {
+      const input = t.parentElement.querySelector('input');
+      input.type = input.type === 'password' ? 'text' : 'password';
+      t.textContent = input.type === 'password' ? '보기' : '숨기기';
+    }
+  });
+
+  // ---- 폼 ----
+  document.addEventListener('submit', (e) => {
+    const form = e.target.closest('form[data-form]');
+    if (!form) return;
+    e.preventDefault();
+    const fd = new FormData(form);
+    try {
+      if (form.dataset.form === 'holding') {
+        store.upsertHolding({ id: fd.get('id') || undefined, ticker: fd.get('ticker'), account: fd.get('account'), qty: fd.get('qty'), avg: fd.get('avg'), stop: fd.get('stop') });
+        toast('저장했어요');
+        location.hash = '#/portfolio';
+      } else if (form.dataset.form === 'settings') {
+        const before = store.get().settings;
+        saveSettings(store, fd);
+        const after = store.get().settings;
+        if (before.finnhubKey !== after.finnhubKey || before.relayUrl !== after.relayUrl) connect();
+        toast('설정을 저장했어요');
+        go({ keepScroll: true });
+      } else if (form.dataset.form === 'round') {
+        store.addRound({ date: fd.get('date'), amount: fd.get('amount'), price: fd.get('price') });
+        toast('회차를 기록했어요');
+        go({ keepScroll: true });
+      }
+    } catch (err) {
+      formError(form, err.message);
+    }
+  });
+
+  document.addEventListener('change', async (e) => {
+    if (e.target.matches('.stock-sort')) { location.hash = e.target.value; return; }
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      if (e.target.matches('[data-backup="import"]')) {
+        if (!confirm('백업 파일로 이 기기 데이터를 바꿀까요?')) return;
+        store.importJson(text);
+        toast('백업을 되살렸어요');
+      } else if (e.target.closest('form[data-form="import"]')) {
+        const form = e.target.closest('form');
+        const account = form.account.value;
+        const list = importFile(text, account);
+        store.mergeHoldings(list, { replaceAccount: form.replace.checked ? account : '' });
+        toast(`${list.length}종목을 가져왔어요`);
+      } else return;
+      go({ keepScroll: true });
+    } catch (err) {
+      toast(err.message);
+    } finally {
+      e.target.value = '';
+    }
+  });
+
+  document.addEventListener('input', (e) => {
+    if (!e.target.matches('.stock-search')) return;
+    searchText = e.target.value;
+    applySearch(main(), searchText);
+  });
+  // 밝기를 바꾸면 차트(TradingView)도 다시 그린다
+  new MutationObserver(() => { if (parseRoute(location.hash).kind === 'detail' && parseRoute(location.hash).tab === 'chart') go({ keepScroll: true }); })
+    .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+  window.addEventListener('hashchange', () => go());
+  go().then(connect);
+  // 화면이 다시 보이면 끊긴 연결을 새로 잇는다 (폰에서 앱을 껐다 켰을 때)
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') conn.relay && conn.relay.refresh(); });
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+}

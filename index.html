@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f3f4f6" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0b0e13" media="(prefers-color-scheme: dark)">
-  <meta name="description" content="매일 아침 주식 브리핑을 앱으로 보기">
-  <title>주식 대시보드</title>
+  <meta name="description" content="피티아 · 매일 아침 주식 브리핑과 실시간 시세, 내 포트폴리오">
+  <title>피티아 · Pythia</title>
   <script>
     // 저장된 테마를 그리기 전에 먼저 적용 (깜빡임 방지)
     try { const t = new URLSearchParams(location.search).get('theme') || localStorage.getItem('theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
@@ -15,10 +15,11 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <link rel="icon" href="./icons/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="주식 대시보드">
+  <meta name="apple-mobile-web-app-title" content="피티아">
   <link rel="stylesheet" href="./css/app.css">
 </head>
 <body>
@@ -63,15 +64,22 @@
       <symbol id="i-search" viewBox="0 0 24 24"><path d="M10.5 17.5a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM15.6 15.6 20.5 20.5"/></symbol>
       <symbol id="i-sort" viewBox="0 0 24 24"><path d="M7 4.5v15M7 19.5l-3-3M7 19.5l3-3M17 19.5v-15M17 4.5l-3 3M17 4.5l3 3"/></symbol>
       <symbol id="i-history" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.7M4 4.5v4.2h4.2M12 8v4.5l3 2"/></symbol>
+      <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M21.2 12h-2.4M5.2 12H2.8M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7M18.5 18.5l-1.7-1.7M7.2 7.2 5.5 5.5"/><circle cx="12" cy="12" r="6.6"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="i-edit" viewBox="0 0 24 24"><path d="M15.5 4.5l4 4L8.5 19.5H4.5v-4z"/><path d="M13 7l4 4"/></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l.9 12.2a1.5 1.5 0 0 0 1.5 1.3h6.2a1.5 1.5 0 0 0 1.5-1.3L17.5 7M10 11v6M14 11v6"/></symbol>
+      <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15.5V4M7.5 8.5 12 4l4.5 4.5M4.5 15v3a2.5 2.5 0 0 0 2.5 2.5h10a2.5 2.5 0 0 0 2.5-2.5v-3"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11.5M7.5 11 12 15.5l4.5-4.5M4.5 15v3a2.5 2.5 0 0 0 2.5 2.5h10a2.5 2.5 0 0 0 2.5-2.5v-3"/></symbol>
       <symbol id="i-back" viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5"/></symbol>
     </defs>
   </svg>
 
   <header class="topbar">
-    <a class="brand" href="#/home" aria-label="주식 대시보드 홈">
+    <a class="brand" href="#/home" aria-label="피티아 홈">
       <img class="brand-mark" src="./icons/icon.svg" alt="" width="28" height="28">
-      <span class="brand-name">주식 대시보드</span>
+      <span class="brand-name">피티아<small>Pythia</small></span>
     </a>
+    <a class="icon-btn topbar-set" href="#/settings" aria-label="설정"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg></a>
     <button class="icon-btn" type="button" data-theme-toggle aria-label="밝기 바꾸기">
       <svg class="ic ic-sun" aria-hidden="true"><use href="#i-sun"/></svg>
       <svg class="ic ic-moon" aria-hidden="true"><use href="#i-moon"/></svg>

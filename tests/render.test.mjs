@@ -6,7 +6,6 @@ import { inline, plain, cell } from '../js/format.js';
 import { renderHome } from '../js/render/home.js';
 import { renderDaily, renderWeekly } from '../js/render/briefing.js';
 import { renderStocks } from '../js/render/stocks.js';
-import { renderChart, renderPortfolio } from '../js/render/placeholders.js';
 
 const idx = readJson('data/index.json');
 // 태그 경계의 빈칸 차이는 무시하고 글자가 들어 있는지 본다
@@ -89,9 +88,7 @@ for (const file of listJson('data/weekly')) {
   });
 }
 
-test('빈 상태와 준비 중 탭', () => {
+test('빈 상태', () => {
   check(renderHome(null));
   check(renderStocks(null));
-  assert.match(textOf(renderChart()), /다음 단계/);
-  assert.match(textOf(renderPortfolio()), /설정 전/);
 });

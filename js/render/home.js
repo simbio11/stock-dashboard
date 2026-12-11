@@ -45,15 +45,16 @@ function actionTiles(d) {
     </a>`).join('')}</div>`;
 }
 
-export function renderHome(d) {
+export function renderHome(d, { account = renderAccountLine(), extra = '' } = {}) {
   if (!d) {
-    return `${renderAccountLine()}${card('오늘의 브리핑', '<div class="empty">아직 브리핑이 없어요.</div>', { icon: 'briefing' })}`;
+    return `${account}${extra}${card('오늘의 브리핑', '<div class="empty">아직 브리핑이 없어요.</div>', { icon: 'briefing' })}`;
   }
   const keyInd = d.indicators.slice(0, 8);
   const b = d.flows && d.flows.breadth;
   return `
     <div class="date-line">${icon('clock')}${esc(fmtDate(d.date, d.weekday))} 브리핑${d.regime.as_of ? ` · 장세 기준 ${esc(d.regime.as_of.slice(11))}` : ''}</div>
-    ${renderAccountLine()}
+    ${account}
+    ${extra}
     ${hero(d)}
     ${card('주요 지표', `${indicators(keyInd, { compact: true })}${b ? breadth(b) : ''}`, { icon: 'pulse', sub: '직전 마감 기준' })}
     ${card('체온계 · 위험 게이트', `${action(d.regime)}${actionTiles(d)}`, { icon: 'shield', sub: '오늘 할 행동' })}

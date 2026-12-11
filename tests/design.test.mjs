@@ -30,9 +30,11 @@ test('화면이 쓰는 아이콘이 모두 index.html 아이콘 묶음에 있음
   const html = read('index.html');
   const defined = new Set([...html.matchAll(/<symbol id="i-([a-z-]+)"/g)].map((m) => m[1]));
   const used = new Set();
-  for (const f of ['js/render/home.js', 'js/render/briefing.js', 'js/render/stocks.js', 'js/render/parts.js', 'js/render/placeholders.js', 'js/app.js', 'index.html']) {
+  for (const f of ['js/render/home.js', 'js/render/briefing.js', 'js/render/stocks.js', 'js/render/parts.js', 'js/render/chart.js', 'js/render/portfolio.js', 'js/render/live-parts.js', 'js/app.js', 'index.html']) {
     const src = read(f);
     for (const m of src.matchAll(/icon\('([a-z-]+)'/g)) used.add(m[1]);
+    for (const m of src.matchAll(/icon: '([a-z-]+)'/g)) used.add(m[1]);
+    for (const m of src.matchAll(/icon\([^()]*\? '([a-z-]+)' : '([a-z-]+)'\)/g)) { used.add(m[1]); used.add(m[2]); }
     for (const m of src.matchAll(/#i-([a-z-]+)/g)) used.add(m[1]);
   }
   const rendered = renderHome(d) + renderDaily(d, idx) + renderStocks(d);

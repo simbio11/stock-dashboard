@@ -43,7 +43,7 @@ test('홈은 최신 일간 브리핑을 그리고 탭 표시', async () => {
   assert.equal(root.tabs[0].attrs['aria-current'], 'page');
 });
 
-test('브리핑 날짜 이동·주간 탭·종목·준비 중 탭', async () => {
+test('브리핑 날짜 이동·주간 탭·종목·차트·포트폴리오 탭', async () => {
   const { root, app } = setup();
   await app.render('#/briefing/2026-12-09');
   assert.match(textOf(root.view.innerHTML), /12월 9일 \(수\)/);
@@ -53,7 +53,7 @@ test('브리핑 날짜 이동·주간 탭·종목·준비 중 탭', async () => 
   await app.render('#/stocks?f=take_profit');
   assert.match(root.view.innerHTML, /class="fchip on" href="#\/stocks\?f=take_profit"/);
   await app.render('#/chart');
-  assert.match(textOf(root.view.innerHTML), /실시간 차트/);
+  assert.match(textOf(root.view.innerHTML), /실시간 시세/);
   await app.render('#/portfolio');
   assert.ok(root.tabs[4].cls.has('on'));
 });
