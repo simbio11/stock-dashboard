@@ -64,7 +64,7 @@ export function renderChartDetail(d, sym, { quotes = {}, holdings = [], theme = 
       <div class="qh-price q-price">${price}</div>
       <div class="qh-chg q-chg">${chg.dir === 'flat' ? '' : icon(chg.dir === 'up' ? 'up' : 'down')}<span>${chg.text}</span></div>
       <svg class="live-spark empty" viewBox="0 0 300 80" preserveAspectRatio="none" aria-hidden="true"><path data-spark="${esc(sym)}" d=""/></svg>
-      <p class="small muted spark-note">앱을 연 뒤 들어온 가격 흐름${stop ? ` · 손절가 ${usd(stop)}` : ''}</p>
+      <p class="small muted spark-note${stop ? ' has-stop' : ''}"><span class="sn-flow">앱을 연 뒤 들어온 가격 흐름${stop ? ' · ' : ''}</span>${stop ? `손절가 ${usd(stop)}` : ''}</p>
       ${pos}
     </section>
     <section class="card tv-card">

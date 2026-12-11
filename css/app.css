@@ -782,3 +782,5 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .quote-hero .qh-price { color: var(--c); }
 .qt.up .qt-price { color: var(--up); }
 .qt.down .qt-price { color: var(--down); }
+.live-spark.empty + .spark-note .sn-flow{display:none}
+.live-spark.empty + .spark-note:not(.has-stop){display:none}
