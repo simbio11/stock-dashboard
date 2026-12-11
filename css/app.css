@@ -536,3 +536,78 @@ main.enter > * { animation: rise .5s var(--ease) both; animation-delay: var(--d,
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
   .art-line { stroke-dashoffset: 0; }
 }
+
+/* ───────── 종목 탭: 검색·정렬·관심·손절 ───────── */
+.stock-tools { display: flex; gap: 8px; margin: 12px 0 0; }
+.search-box, .sort-box { display: flex; align-items: center; gap: 6px; background: var(--surface); border-radius: 14px; box-shadow: var(--shadow); padding: 0 12px; height: 42px; }
+.search-box { flex: 1; min-width: 0; }
+.search-box .ic, .sort-box .ic { width: 17px; height: 17px; color: var(--faint); flex: none; }
+.stock-search { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: 15px; }
+.stock-search::placeholder { color: var(--faint); }
+.search-box:focus-within { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent), var(--shadow); }
+.sort-box { flex: none; max-width: 46%; }
+.stock-sort { border: 0; outline: 0; background: transparent; color: var(--text-2); font: inherit; font-size: 14px; font-weight: 600; min-width: 0; appearance: none; -webkit-appearance: none; padding-right: 2px; }
+.fchip-ic { width: 14px; height: 14px; color: var(--amber); }
+.fchip.on .fchip-ic { color: inherit; }
+.grid-label { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--sub); margin: 8px 4px -2px; }
+.grid-label .ic { width: 14px; height: 14px; color: var(--amber); }
+.stock { position: relative; }
+.stock .stretch { position: absolute; inset: 0; border-radius: inherit; z-index: 1; }
+.stock .stretch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.stock .act a, .stock .flow a { position: relative; z-index: 2; }
+.stock:active { transform: scale(.985); }
+.fav-btn { position: relative; z-index: 2; flex: none; width: 34px; height: 34px; margin: -6px -8px -6px -2px; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--line-2); cursor: pointer; transition: transform .25s var(--spring), color .2s; }
+.fav-btn .ic { width: 20px; height: 20px; fill: transparent; stroke: currentColor; transition: fill .2s; }
+.fav-btn.on { color: var(--amber); }
+.fav-btn.on .ic { fill: currentColor; animation: pop .35s var(--spring); }
+.fav-btn:active { transform: scale(.85); }
+@keyframes pop { 0% { transform: scale(.6); } 60% { transform: scale(1.2); } 100% { transform: scale(1); } }
+.chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.stop-chip, .dist-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; padding: 3px 9px 3px 7px; border-radius: 8px; font-variant-numeric: tabular-nums; }
+.stop-chip { color: var(--down); background: color-mix(in srgb, var(--down) 10%, transparent); }
+.stop-chip b { font-weight: 800; }
+.stop-chip small { font-weight: 600; opacity: .75; }
+.stop-chip .ic { width: 13px; height: 13px; }
+.dist-chip { color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.small-link { font-size: 13px; margin-top: 8px; padding: 8px 12px; }
+
+/* ───────── 종목 상세 ───────── */
+.back-link { display: inline-flex; align-items: center; gap: 2px; margin: 12px 0 0 -4px; padding: 6px 8px; font-size: 14px; font-weight: 600; color: var(--sub); border-radius: 10px; }
+.back-link .ic { width: 18px; height: 18px; }
+.back-link:active { background: var(--surface-3); }
+.detail-top { display: flex; align-items: center; gap: 10px; }
+.detail-top .avatar { width: 44px; height: 44px; font-size: 14px; border-radius: 14px; }
+.detail-top .nm-wrap { flex: 1; }
+.nm.big { font-size: 22px; }
+.detail-top .fav-btn { margin: 0; width: 40px; height: 40px; background: var(--surface-2); }
+.detail-px { display: flex; align-items: center; gap: 10px; margin: 14px 0 0; }
+.detail-px > b { font-size: 30px; font-weight: 800; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.dstats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0 4px; }
+.dstats.four { grid-template-columns: repeat(2, 1fr); }
+@media (min-width: 420px) { .dstats.four { grid-template-columns: repeat(4, 1fr); } }
+.dstat { background: var(--surface-2); border-radius: 12px; padding: 9px 10px; display: grid; gap: 2px; min-width: 0; }
+.dstat span { font-size: 11px; color: var(--faint); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dstat b { font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.dstat.stop b, .dstat.down b { color: var(--down); }
+.dstat.up b { color: var(--up); }
+.date-line.inset { margin: 12px 0 0; font-size: 12px; }
+.spark { margin: 4px 0 12px; }
+.spark svg { width: 100%; height: 72px; display: block; overflow: visible; }
+.spark-line { fill: none; stroke: var(--c); stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; stroke-dasharray: 1200; stroke-dashoffset: 1200; animation: draw 1.1s .1s var(--ease) forwards; }
+.spark-area { fill: color-mix(in srgb, var(--c) 10%, transparent); stroke: none; }
+.spark-dot { fill: var(--c); stroke: var(--surface); stroke-width: 2; }
+.spark.up { --c: var(--up); }
+.spark.down { --c: var(--down); }
+.spark figcaption { display: flex; justify-content: space-between; font-size: 11px; color: var(--faint); font-variant-numeric: tabular-nums; margin-top: 4px; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+.hist { list-style: none; margin: 0; padding: 0 0 0 14px; border-left: 2px solid var(--line); display: grid; gap: 12px; }
+.hist li { position: relative; }
+.hist li::before { content: ''; position: absolute; left: -20px; top: 6px; width: 10px; height: 10px; border-radius: 50%; background: var(--surface); border: 2px solid var(--line-2); }
+.hist li.changed::before { border-color: var(--accent); background: var(--accent); }
+.hist-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.hist-date { font-size: 13px; font-weight: 700; }
+.hist-new { font-size: 11px; font-weight: 700; color: var(--accent); }
+.hist-px { margin-left: auto; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.hist-px small { font-weight: 600; }
+.hist-act { font-size: 13px; color: var(--text-2); margin: 4px 0 0; }
+@media (prefers-reduced-motion: reduce) { .spark-line { animation: none; stroke-dashoffset: 0; } .fav-btn.on .ic { animation: none; } }

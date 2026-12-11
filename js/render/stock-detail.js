@@ -1,0 +1,117 @@
+// 종목 상세: 카드를 누르면 열리는 한 종목 화면
+// 오늘 판정·지지/저항·손절 + 애널 목표·실적 + 테마 + 눌림·베타·인기 + 날짜별 판정 흐름
+import { esc, inline, fmtNum, fmtDate, icon, stripEmoji } from '../format.js';
+import { card } from './parts.js';
+import { ACTION_META } from './home.js';
+import { nameOf, namesFrom } from '../names.js';
+import { avatar, favButton, levelBar, stopOf, distances } from './stocks.js';
+
+// master_table.extra 의 "`MSFT` 목표 636.55 (+44.1%) · 실적 01/26–02/01 D-46 · `AAPL` …" 에서 한 종목 몫만
+export function analystFor(extra, ticker) {
+  const re = /`([A-Z][A-Z0-9.\-]*)`\s*([^`]*)/g;
+  let m;
+  while ((m = re.exec(String(extra || '')))) {
+    if (m[1] === ticker) return m[2].replace(/[\s·]+$/, '').trim();
+  }
+  return '';
+}
+
+// 지난 브리핑들에서 이 종목의 기록 (최신 먼저)
+export function historyOf(briefings, ticker) {
+  return briefings
+    .filter(Boolean)
+    .map((b) => ({ b, r: b.master_table.rows.find((x) => x.ticker === ticker) }))
+    .filter((x) => x.r)
+    .sort((a, b) => (a.b.date < b.b.date ? 1 : -1))
+    .map(({ b, r }) => ({ date: b.date, weekday: b.weekday, price: r.price, type: r.action_type, action: r.action, stop: stopOf(r) }));
+}
+
+// 가격 꺾은선 (오래된 → 최신)
+export function sparkline(points) {
+  const pts = points.filter((p) => typeof p.price === 'number').slice().reverse();
+  if (pts.length < 2) return '';
+  const w = 300; const h = 64; const pad = 6;
+  const ys = pts.map((p) => p.price);
+  const lo = Math.min(...ys); const hi = Math.max(...ys);
+  const span = hi - lo || 1;
+  const xy = pts.map((p, i) => [pad + (i * (w - pad * 2)) / (pts.length - 1), h - pad - ((p.price - lo) / span) * (h - pad * 2)]);
+  const line = xy.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+  const dir = ys[ys.length - 1] >= ys[0] ? 'up' : 'down';
+  const [lx, ly] = xy[xy.length - 1];
+  return `<figure class="spark ${dir}">
+    <svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="브리핑 날짜별 가격 흐름">
+      <polyline class="spark-area" points="${pad},${h} ${line} ${w - pad},${h}"/>
+      <polyline class="spark-line" points="${line}"/>
+      <circle class="spark-dot" cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="3.5"/>
+    </svg>
+    <figcaption><span>${esc(pts[0].date.slice(5).replace('-', '/'))} ${fmtNum(pts[0].price)}</span><span>${esc(pts[pts.length - 1].date.slice(5).replace('-', '/'))} ${fmtNum(pts[pts.length - 1].price)}</span></figcaption>
+  </figure>`;
+}
+
+function badge(type) {
+  const meta = ACTION_META[type] || { label: '기타', icon: 'info' };
+  return `<span class="badge at-${type}">${icon(meta.icon)}${esc(meta.label)}</span>`;
+}
+
+function historyList(hist) {
+  if (!hist.length) return '';
+  return `<ol class="hist">${hist.map((h, i) => {
+    const prev = hist[i + 1];
+    const changed = prev && prev.type !== h.type;
+    const chg = prev && typeof prev.price === 'number' && typeof h.price === 'number' && prev.price
+      ? ((h.price - prev.price) / prev.price) * 100 : null;
+    return `<li class="${changed ? 'changed' : ''}">
+      <div class="hist-head"><span class="hist-date">${esc(fmtDate(h.date, h.weekday))}</span>${badge(h.type)}${changed ? '<small class="hist-new">판정 바뀜</small>' : ''}
+        <span class="hist-px">${fmtNum(h.price)}${chg === null ? '' : ` <small class="${chg >= 0 ? 'up' : 'down'}">${chg >= 0 ? '+' : '−'}${Math.abs(chg).toFixed(1)}%</small>`}</span></div>
+      <p class="hist-act">${inline(stripEmoji(h.action))}</p>
+    </li>`;
+  }).join('')}</ol>`;
+}
+
+const field = (label, v) => (v ? `<div class="kv"><span>${label}</span><div>${inline(v)}</div></div>` : '');
+
+export function renderStockDetail(d, ticker, { history = [], fav = false, date = '' } = {}) {
+  const back = `<a class="back-link" href="${date ? `#/stocks/${date}` : '#/stocks'}">${icon('back')}종목 목록</a>`;
+  const r = d && d.master_table.rows.find((x) => x.ticker === ticker);
+  if (!r) return `${back}${card('종목', `<div class="empty">${icon('info')}<p>${esc(ticker)}은(는) 이 날 브리핑 종목표에 없어요.</p></div>`, { icon: 'star' })}`;
+  const names = namesFrom(d);
+  const name = nameOf(ticker, names);
+  const stop = stopOf(r);
+  const dist = distances(r);
+  const analyst = analystFor(d.master_table.extra, ticker);
+  const themes = (d.themes || []).flatMap((t) => t.stocks.filter((s) => s.ticker === ticker).map((s) => ({ t, s })));
+  const pb = d.pullback_candidates && d.pullback_candidates.rows.find((x) => x.ticker === ticker);
+  const beta = d.beta && d.beta.rows.find((x) => x.ticker === ticker);
+  const pop = d.popular && d.popular.rows.find((x) => x.ticker === ticker);
+  const stat = (label, value, cls = '') => `<div class="dstat ${cls}"><span>${label}</span><b>${value}</b></div>`;
+
+  const head = `<section class="card detail-head at-${r.action_type}">
+    <div class="detail-top">${avatar(ticker)}<span class="nm-wrap"><b class="nm big">${esc(name)}</b>${name === ticker ? '' : `<small class="tk">${esc(ticker)}</small>`}</span>${favButton(ticker, fav)}</div>
+    <div class="detail-px"><b${typeof r.price === 'number' ? ` data-count="${r.price}"` : ''}>${fmtNum(r.price)}</b>${badge(r.action_type)}</div>
+    <p class="act">${inline(stripEmoji(r.action))}</p>
+    ${levelBar(r)}
+    <div class="lv-row"><span class="down">지지 ${r.support.map(fmtNum).join(' · ') || '—'}</span><span class="up">저항 ${r.resistance.map(fmtNum).join(' · ') || '—'}</span></div>
+    <div class="dstats">
+      ${stat('손절가', stop === null ? '—' : fmtNum(stop), stop === null ? '' : 'stop')}
+      ${stat('지지선까지', dist.support === null ? '—' : `${dist.support.toFixed(1)}%`)}
+      ${stat('저항선까지', dist.resist === null ? '—' : `${dist.resist.toFixed(1)}%`)}
+    </div>
+    ${r.flow ? `<p class="flow">${icon('waves')}<span>${inline(r.flow)}</span></p>` : ''}
+    <div class="date-line inset">${icon('clock')}${esc(fmtDate(d.date, d.weekday))} 브리핑 기준</div>
+  </section>`;
+
+  const analystCard = analyst ? card('애널 목표 · 실적', `<p class="small">${inline(analyst)}</p>`, { icon: 'target' }) : '';
+  const themeCards = themes.map(({ t, s }) => card(`${t.name}`, `
+    ${field('순위', `${t.kind === 'lead' ? '주도' : '변동'} 테마 ${t.rank}위 안 ${s.rank}번`)}
+    ${field('왜', s.why)}${field('수치', s.stats)}${field('수급', s.flow)}${field('애널', s.analyst)}
+    ${field('실적', s.earnings)}${field('코스트', s.cost)}${field('판정', s.verdict)}${field('뉴스', s.news)}`, { icon: 'layers', sub: '테마 덱' })).join('');
+  const pbCard = pb ? card('눌림 매수 판정', `
+    <div class="dstats">${stat('평균 코스트', fmtNum(pb.avg_cost))}${stat('괴리', esc(pb.gap), /^[−-]/.test(pb.gap) ? 'down' : 'up')}${stat('VAL', fmtNum(pb.val))}</div>
+    ${field('이익권', pb.profit_zone)}${field('1개월', pb.m1)}${field('변동성', pb.volatility)}${field('판정', pb.verdict)}`, { icon: 'dip' }) : '';
+  const betaCard = beta ? card('시장 민감도', `<div class="dstats four">${d.beta.columns.map((c, i) => stat(esc(c), esc(beta.values[i]), /^[−-]/.test(beta.values[i]) ? 'down' : /^\+/.test(beta.values[i]) ? 'up' : '')).join('')}</div>
+    <p class="small muted">시장 지표가 위 숫자만큼 움직일 때 이 종목이 평균적으로 움직인 정도예요.</p>`, { icon: 'pulse', sub: '베타' }) : '';
+  const popCard = pop ? card('실시간 인기', `<div class="dstats">${stat('순위', `${pop.rank}위`)}${stat('등락률', esc(pop.change), pop.dir === 'up' ? 'up' : pop.dir === 'down' ? 'down' : '')}${stat('거래대금', esc(pop.turnover))}</div>`, { icon: 'flame' }) : '';
+  const histCard = history.length ? card('날짜별 판정 흐름', `${sparkline(history)}${historyList(history)}`, { icon: 'history', sub: `브리핑 ${history.length}회` }) : '';
+
+  return `${back}${head}${analystCard}${themeCards}${pbCard}${betaCard}${popCard}${histCard}`;
+}
