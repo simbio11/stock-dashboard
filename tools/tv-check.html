@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TradingView 기호 확인</title>
+<style>body{font:14px sans-serif;margin:8px}iframe{width:100%;height:180px;border:1px solid #ccc}h3{margin:10px 0 2px;font-size:13px}</style></head>
+<body>
+<p>개발용: 무료 위젯에서 보이는 기호인지 한 화면에서 확인 (?s=A,B,C 로 바꿀 수 있음)</p>
+<div id="list"></div>
+<script>
+const def = 'FOREXCOM:NSXUSD,FOREXCOM:DJI,FOREXCOM:US2000,NASDAQ:SOXX,CAPITALCOM:VIX,TVC:VIX,TVC:US10Y,FX_IDC:USDKRW,TVC:GOLD,TVC:USOIL,COINBASE:BTCUSD,TVC:SPX,TVC:NDX,TVC:DJI,TVC:IXIC,TVC:SOX,TVC:KOSPI,TVC:KOSDAQ';
+const syms = (new URLSearchParams(location.search).get('s') || def).split(',');
+document.getElementById('list').innerHTML = syms.map((s, i) => `<h3>${i + 1}. ${s}</h3><iframe title="${s}" src="https://s.tradingview.com/widgetembed/?symbol=${encodeURIComponent(s)}&interval=D&theme=light&locale=kr&hide_top_toolbar=1"></iframe>`).join('');
+</script>
+</body></html>
