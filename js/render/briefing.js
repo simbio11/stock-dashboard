@@ -1,8 +1,8 @@
 // 브리핑 탭: 일간 전체 섹션 + 주간
-import { esc, inline, fmtDate } from '../format.js';
+import { esc, inline, fmtDate, icon, stripEmoji } from '../format.js';
 import {
   card, fold, list, para, table, blocks, indicators, thermometerAndGate, regimeItems, action,
-  schedule, scenarios, points, news, pullback, closing, sourcesBlock,
+  schedule, scenarios, points, news, pullback, closing, sourcesBlock, breadth,
 } from './parts.js';
 
 export function renderPager(kind, list, current) {
@@ -12,30 +12,33 @@ export function renderPager(kind, list, current) {
   const newer = i > 0 ? dates[i - 1] : null;
   const entry = list[i];
   const link = (date, label, cls) => date
-    ? `<a class="pg ${cls}" href="#/${kind}/${esc(date)}" aria-label="${label}">${cls === 'prev' ? '‹' : '›'}</a>`
-    : `<span class="pg ${cls} off" aria-hidden="true">${cls === 'prev' ? '‹' : '›'}</span>`;
+    ? `<a class="pg ${cls}" href="#/${kind}/${esc(date)}" aria-label="${label}">${icon(cls === 'prev' ? 'chev-l' : 'chev-r')}</a>`
+    : `<span class="pg ${cls} off" aria-hidden="true">${icon(cls === 'prev' ? 'chev-l' : 'chev-r')}</span>`;
+  const pos = i >= 0 ? `<span class="pager-pos">${list.length - i} / ${list.length}</span>` : '';
   return `<div class="pager">
-    <div class="seg" role="tablist">
+    <div class="seg" role="tablist" data-active="${kind === 'weekly' ? 1 : 0}">
+      <span class="seg-thumb" aria-hidden="true"></span>
       <a role="tab" class="${kind === 'briefing' ? 'on' : ''}" href="#/briefing">일간</a>
       <a role="tab" class="${kind === 'weekly' ? 'on' : ''}" href="#/weekly">주간</a>
     </div>
     <div class="pager-row">
       ${link(older, '이전 날짜', 'prev')}
-      <span class="pager-date">${entry ? esc(fmtDate(entry.date, entry.weekday)) : esc(current)}</span>
+      <span class="pager-date"><b>${entry ? esc(fmtDate(entry.date, entry.weekday)) : esc(current)}</b>${pos}</span>
       ${link(newer, '다음 날짜', 'next')}
     </div>
   </div>`;
 }
 
+// 섹션 바로가기 띠 (해시 주소를 건드리지 않도록 버튼으로)
+function jumpNav(items) {
+  return `<nav class="jump" aria-label="섹션 바로가기">${items.filter(Boolean).map(([id, label]) =>
+    `<button type="button" data-jump="${esc(id)}">${esc(label)}</button>`).join('')}</nav>`;
+}
+
 function flowsBody(f) {
   if (!f) return '';
-  const b = f.breadth;
-  const bar = b ? `<div class="breadth" aria-label="상승 ${b.up} 하락 ${b.down}">
-      <div class="breadth-bar"><span class="up-bg" style="width:${(b.up / b.total * 100).toFixed(1)}%"></span><span class="down-bg" style="width:${(b.down / b.total * 100).toFixed(1)}%"></span></div>
-      <div class="breadth-num"><span class="up">상승 ${b.up.toLocaleString()}</span><span>상승비율 <b>${b.up_ratio}%</b></span><span class="down">하락 ${b.down.toLocaleString()}</span></div>
-    </div>` : '';
-  return `${bar}${list(f.marketmap)}${list(f.market_lines)}
-    ${f.options ? `<h3>${esc(f.options.title)}</h3>${table(f.options.table)}${list(f.options.notes)}` : ''}`;
+  return `${breadth(f.breadth)}${list(f.marketmap)}${list(f.market_lines)}
+    ${f.options ? `<h3 class="sub-h">${esc(stripEmoji(f.options.title))}</h3>${table(f.options.table)}${list(f.options.notes)}` : ''}`;
 }
 
 function popularTable(p) {
@@ -52,56 +55,73 @@ function betaTable(b) {
 
 function themeRanking(d) {
   if (!d.theme_ranking || !d.theme_ranking.length) return '';
-  const rows = d.theme_ranking.map((t) => `<tr><td>${t.pick === 'lead' ? '🎯 ' : t.pick === 'volatile' ? '⚡ ' : ''}${esc(t.name)}</td>
+  const rows = d.theme_ranking.map((t) => `<tr><td>${t.pick === 'lead' ? `<span class="pick pick-lead">주도</span>` : t.pick === 'volatile' ? `<span class="pick pick-vol">변동</span>` : ''}${esc(t.name)}</td>
     <td class="r ${/^[−-]/.test(t.change) ? 'down' : 'up'}">${esc(t.change)}</td><td class="r">${t.lead_score ?? '—'}</td><td class="r">${t.volatile_score ?? '—'}</td><td class="r">${t.size}</td></tr>`).join('');
   return `<div class="table-wrap"><table><thead><tr><th>테마</th><th class="r">당일</th><th class="r">주도</th><th class="r">변동</th><th class="r">구성</th></tr></thead><tbody>${rows}</tbody></table></div>
     ${d.theme_neglected ? `<p class="small">${inline(d.theme_neglected)}</p>` : ''}
-    ${d.theme_promotion && d.theme_promotion.length ? `<h3>승격 후보</h3>${list(d.theme_promotion)}` : ''}`;
+    ${d.theme_promotion && d.theme_promotion.length ? `<h3 class="sub-h">승격 후보</h3>${list(d.theme_promotion)}` : ''}`;
 }
 
+function summaryCard(title, d) {
+  return `<section class="card hero sig-${d.thermometer.signal || 'none'}">
+    <div class="hero-top"><span class="eyebrow">${icon('spark')}${esc(title)}</span></div>
+    ${thermometerAndGate(d, { big: true })}
+    <p class="summary">${inline(d.summary)}</p>
+  </section>`;
+}
+
+const ROUND = '①②③④⑤⑥⑦⑧⑨';
+
 export function renderDaily(d, idx) {
+  const nav = jumpNav([
+    ['indicators', '지표'], ['regime', '체온계'], ['us-review', '미장 리뷰'], ['schedule', '일정'],
+    ['scenarios', '시나리오'], ['stocks', '종목·테마'], d.flows && ['flows', '수급'], d.popular && ['popular', '인기'],
+    ['news', '뉴스'], d.beta && ['beta', '베타'], ['pullback', '눌림'], d.korea && d.korea.length && ['korea', '국장'],
+    ['points', '투자 포인트'],
+  ]);
   return `${renderPager('briefing', idx.daily, d.date)}
-    ${card('☀️ 오늘의 한 줄', `<p class="summary">${inline(d.summary)}</p>`, { cls: 'hero' })}
-    ${fold('📊 시장 지표', `${indicators(d.indicators)}
-      ${d.indicators_extra ? `<details class="sub"><summary>추가 지표 (선물·채권·크레딧·실물)</summary><p class="small">${inline(d.indicators_extra)}</p></details>` : ''}
-      ${para(d.meta.data_notes, 'small muted')}`, { open: true, id: 'indicators' })}
-    ${fold('🌡️ 체온계 · 장세 온도계', `${thermometerAndGate(d)}<p class="small">${inline(d.thermometer.text)}</p>
-      ${regimeItems(d.regime)}${action(d.regime)}`, { open: true, id: 'regime' })}
-    ${fold('🇺🇸 미장 리뷰', d.us_review.map((s) => `<h3>${s.no ? `${'①②③④⑤⑥⑦'[s.no - 1]} ` : ''}${esc(s.title)}</h3>${blocks(s.blocks)}`).join(''), { id: 'us-review' })}
-    ${fold('📅 오늘 밤 미장 일정', `${para(d.schedule.note, 'small muted')}${schedule(d.schedule, { showDate: true })}${list(d.schedule.notes)}`, { open: true, id: 'schedule' })}
-    ${fold('🔫 오늘 밤 시나리오', scenarios(d.scenarios), { open: true, id: 'scenarios' })}
-    ${fold('⭐ 관심 종목 & 테마', `<p><a class="btn" href="#/stocks">종목 탭에서 카드로 보기 ›</a></p>${para(d.master_table.note, 'small muted')}
-      <h3>테마 랭킹</h3>${themeRanking(d)}`, { id: 'stocks' })}
-    ${d.flows ? fold(`🌊 ${d.flows.title || '시장 수급'}`.replace('🌊 🌊', '🌊'), flowsBody(d.flows), { id: 'flows' }) : ''}
-    ${d.popular ? fold('🔥 실시간 인기', popularTable(d.popular), { id: 'popular' }) : ''}
-    ${fold('📰 오늘의 시장 뉴스', news(d.news), { id: 'news' })}
-    ${d.beta ? fold('🎯 매크로 민감도(Beta)', betaTable(d.beta), { id: 'beta' }) : ''}
-    ${fold('🎯 눌림 매수 후보', pullback(d.pullback_candidates), { id: 'pullback' })}
-    ${d.korea && d.korea.length ? fold('🇰🇷 국장 한 줄', list(d.korea), { id: 'korea' }) : ''}
-    ${fold('💡 오늘의 투자 포인트', points(d.points), { open: true, id: 'points' })}
+    ${nav}
+    ${summaryCard('오늘의 한 줄', d)}
+    ${fold('시장 지표', `${indicators(d.indicators)}
+      ${d.indicators_extra ? `<details class="sub"><summary>추가 지표 (선물·채권·크레딧·실물)${icon('chev-d')}</summary><p class="small">${inline(d.indicators_extra)}</p></details>` : ''}
+      ${para(d.meta.data_notes, 'small muted')}`, { open: true, id: 'indicators', icon: 'pulse' })}
+    ${fold('체온계 · 장세 온도계', `${thermometerAndGate(d)}<p class="small">${inline(d.thermometer.text)}</p>
+      ${regimeItems(d.regime)}${action(d.regime)}`, { open: true, id: 'regime', icon: 'thermo' })}
+    ${fold('미장 리뷰', d.us_review.map((s) => `<h3 class="sub-h">${s.no ? `<span class="sub-no">${ROUND[s.no - 1] || s.no}</span>` : ''}${esc(s.title)}</h3>${blocks(s.blocks)}`).join(''), { id: 'us-review', icon: 'globe' })}
+    ${fold('오늘 밤 미장 일정', `${para(d.schedule.note, 'small muted')}${schedule(d.schedule, { showDate: true, base: d.date })}${list(d.schedule.notes)}`, { open: true, id: 'schedule', icon: 'calendar' })}
+    ${fold('오늘 밤 시나리오', scenarios(d.scenarios), { open: true, id: 'scenarios', icon: 'branch' })}
+    ${fold('관심 종목 & 테마', `<a class="btn" href="#/stocks">${icon('star')}종목 탭에서 카드로 보기${icon('chev-r')}</a>${para(d.master_table.note, 'small muted')}
+      <h3 class="sub-h">테마 랭킹</h3>${themeRanking(d)}`, { id: 'stocks', icon: 'layers' })}
+    ${d.flows ? fold(d.flows.title || '시장 수급', flowsBody(d.flows), { id: 'flows', icon: 'waves' }) : ''}
+    ${d.popular ? fold('실시간 인기', popularTable(d.popular), { id: 'popular', icon: 'flame' }) : ''}
+    ${fold('오늘의 시장 뉴스', news(d.news), { id: 'news', icon: 'news' })}
+    ${d.beta ? fold('매크로 민감도(Beta)', betaTable(d.beta), { id: 'beta', icon: 'target' }) : ''}
+    ${fold('눌림 매수 후보', pullback(d.pullback_candidates), { id: 'pullback', icon: 'dip' })}
+    ${d.korea && d.korea.length ? fold('국장 한 줄', list(d.korea), { id: 'korea', icon: 'flag' }) : ''}
+    ${fold('오늘의 투자 포인트', points(d.points), { open: true, id: 'points', icon: 'bulb' })}
     ${closing(d.closing_line)}
-    ${fold('출처 · 수집 상태', sourcesBlock(d.meta), { id: 'sources' })}`;
+    ${fold('출처 · 수집 상태', sourcesBlock(d.meta), { id: 'sources', icon: 'list' })}`;
 }
 
 export function renderWeekly(w, idx) {
   const r = w.regime;
-  const hist = r.history && r.history.length ? `<h3>📋 장세 이력</h3><div class="table-wrap"><table><thead><tr><th>날짜</th><th class="r">점수</th><th class="r">200일선</th><th>장세</th><th class="r">HY OAS</th><th class="r">VIX</th><th class="r">SPY 고점대비</th><th class="r">QQQ</th></tr></thead><tbody>
+  const hist = r.history && r.history.length ? `<h3 class="sub-h">장세 이력</h3><div class="table-wrap"><table><thead><tr><th>날짜</th><th class="r">점수</th><th class="r">200일선</th><th>장세</th><th class="r">HY OAS</th><th class="r">VIX</th><th class="r">SPY 고점대비</th><th class="r">QQQ</th></tr></thead><tbody>
     ${r.history.map((h) => `<tr><td>${esc(h.date.slice(5))}</td><td class="r">${esc(h.score)}</td><td class="r">${esc(h.ma200)}</td><td><i class="dot sig-${h.signal || 'none'}"></i></td><td class="r">${esc(h.hy_oas)}</td><td class="r">${esc(h.vix)}</td><td class="r">${esc(h.spy_from_high)}</td><td class="r">${esc(h.qqq)}</td></tr>`).join('')}
   </tbody></table></div>${para(r.history_note, 'small muted')}` : '';
-  const tt = (x) => (x ? fold(x.title, `${table(x.table)}${list(x.notes)}`) : '');
+  const tt = (x, ic) => (x ? fold(x.title, `${table(x.table)}${list(x.notes)}`, { icon: ic }) : '');
   return `${renderPager('weekly', idx.weekly, w.date)}
-    ${card('🌙 이번 주 미장 한 줄', `<p class="summary">${inline(w.summary)}</p>`, { cls: 'hero' })}
-    ${fold('📊 마감 지표', `${indicators(w.indicators)}${para(w.meta.data_notes, 'small muted')}`, { open: true })}
-    ${fold('🌡️ 장세 온도계 주간 리뷰', `${thermometerAndGate(w)}<p class="small">${inline(w.thermometer.text)}</p>
-      ${r.transition ? `<div class="notice">${inline(r.transition)}</div>` : ''}
-      ${regimeItems(r)}${action(r)}${hist}${(r.commentary || []).map((c) => para(c)).join('')}`, { open: true })}
-    ${w.friday_review ? fold(w.friday_review.title, list(w.friday_review.items)) : ''}
-    ${tt(w.weekly_snapshot)}${tt(w.sectors)}${tt(w.watchlist)}
-    ${fold('📅 다음 주 미장 일정', `${schedule(w.schedule, { showDate: true })}${para(w.schedule.note, 'small muted')}`, { open: true })}
-    ${fold('🔫 다음 주 시나리오', scenarios(w.scenarios), { open: true })}
-    ${fold('🎯 눌림 매수 후보', pullback(w.pullback_candidates))}
-    ${fold('📰 주말에 읽을 뉴스', news(w.news))}
-    ${fold('💡 다음 주 관점', points(w.outlook), { open: true })}
+    ${summaryCard('이번 주 미장 한 줄', w)}
+    ${fold('마감 지표', `${indicators(w.indicators)}${para(w.meta.data_notes, 'small muted')}`, { open: true, icon: 'pulse' })}
+    ${fold('장세 온도계 주간 리뷰', `${thermometerAndGate(w)}<p class="small">${inline(w.thermometer.text)}</p>
+      ${r.transition ? `<div class="notice">${icon('info')}<div>${inline(r.transition)}</div></div>` : ''}
+      ${regimeItems(r)}${action(r)}${hist}${(r.commentary || []).map((c) => para(c)).join('')}`, { open: true, icon: 'thermo' })}
+    ${w.friday_review ? fold(w.friday_review.title, list(w.friday_review.items), { icon: 'check' }) : ''}
+    ${tt(w.weekly_snapshot, 'chart')}${tt(w.sectors, 'layers')}${tt(w.watchlist, 'star')}
+    ${fold('다음 주 미장 일정', `${schedule(w.schedule, { showDate: true })}${para(w.schedule.note, 'small muted')}`, { open: true, icon: 'calendar' })}
+    ${fold('다음 주 시나리오', scenarios(w.scenarios), { open: true, icon: 'branch' })}
+    ${fold('눌림 매수 후보', pullback(w.pullback_candidates), { icon: 'dip' })}
+    ${fold('주말에 읽을 뉴스', news(w.news), { icon: 'news' })}
+    ${fold('다음 주 관점', points(w.outlook), { open: true, icon: 'bulb' })}
     ${closing(w.closing_line)}
-    ${fold('출처', sourcesBlock(w.meta))}`;
+    ${fold('출처', sourcesBlock(w.meta), { icon: 'list' })}`;
 }

@@ -1,36 +1,63 @@
 // 홈: 내 계좌 한 줄 + 오늘 브리핑 요약
-import { esc, inline, fmtDate } from '../format.js';
-import { card, indicators, thermometerAndGate, action, schedule, scenarios } from './parts.js';
+import { esc, inline, fmtDate, icon } from '../format.js';
+import { card, indicators, thermometerAndGate, action, schedule, scenarios, breadth } from './parts.js';
 
-const ACTION_LABEL = { take_profit: '🔥 익절 검토', alert: '🚨 VAL 이탈', wait: '⏳ 대기' };
+export const ACTION_META = {
+  take_profit: { label: '익절 검토', icon: 'up' },
+  alert: { label: 'VAL 이탈', icon: 'alert' },
+  wait: { label: '대기', icon: 'clock' },
+  hold: { label: '보유', icon: 'lock' },
+};
 
 export function renderAccountLine() {
   return `<a class="account-line" href="#/portfolio" aria-label="내 계좌 (설정 필요)">
-    <span class="account-label">내 계좌</span>
-    <span class="account-value muted">설정 필요</span>
-    <span class="chev" aria-hidden="true">›</span>
+    <span class="account-ic">${icon('wallet')}</span>
+    <span class="account-text"><span class="account-label">내 계좌</span><span class="account-hint">매매 기록을 넣으면 수익률이 보여요</span></span>
+    <span class="account-value">설정 필요</span>
+    <span class="chev">${icon('chev-r')}</span>
   </a>`;
+}
+
+// 15초 요약: 체온계·게이트 + 한 줄 요약(길면 접어 둠)
+function hero(d) {
+  return `<section class="card hero sig-${d.thermometer.signal || 'none'}">
+    <div class="hero-top">
+      <span class="eyebrow">${icon('spark')}오늘의 한 줄</span>
+      <span class="hero-date">${esc(fmtDate(d.date, d.weekday))}</span>
+    </div>
+    ${thermometerAndGate(d, { big: true })}
+    <div class="clamp" data-clamp>
+      <p class="summary">${inline(d.summary)}</p>
+    </div>
+    <button class="more-btn" type="button" data-expand aria-expanded="false"><span class="when-closed">더 보기</span><span class="when-open">접기</span>${icon('chev-d')}</button>
+  </section>`;
+}
+
+function actionTiles(d) {
+  const counts = {};
+  for (const r of d.master_table.rows) counts[r.action_type] = (counts[r.action_type] || 0) + 1;
+  const keys = ['take_profit', 'alert', 'wait'].filter((k) => counts[k]);
+  if (!keys.length) return '';
+  return `<div class="stat-row">${keys.map((k) => `<a class="stat at-${k}" href="#/stocks?f=${k}">
+      <span class="stat-ic">${icon(ACTION_META[k].icon)}</span>
+      <b class="stat-num" data-count="${counts[k]}">${counts[k]}</b>
+      <span class="stat-label">${ACTION_META[k].label}</span>
+    </a>`).join('')}</div>`;
 }
 
 export function renderHome(d) {
   if (!d) {
-    return `${renderAccountLine()}${card('오늘의 브리핑', '<p class="muted">아직 브리핑이 없어요.</p>')}`;
+    return `${renderAccountLine()}${card('오늘의 브리핑', '<div class="empty">아직 브리핑이 없어요.</div>', { icon: 'briefing' })}`;
   }
-  const counts = {};
-  for (const r of d.master_table.rows) counts[r.action_type] = (counts[r.action_type] || 0) + 1;
-  const countChips = Object.keys(ACTION_LABEL)
-    .filter((k) => counts[k])
-    .map((k) => `<a class="count-chip at-${k}" href="#/stocks?f=${k}">${ACTION_LABEL[k]} <b>${counts[k]}</b></a>`)
-    .join('');
-  const keyInd = d.indicators.slice(0, 6);
+  const keyInd = d.indicators.slice(0, 8);
+  const b = d.flows && d.flows.breadth;
   return `
+    <div class="date-line">${icon('clock')}${esc(fmtDate(d.date, d.weekday))} 브리핑${d.regime.as_of ? ` · 장세 기준 ${esc(d.regime.as_of.slice(11))}` : ''}</div>
     ${renderAccountLine()}
-    <div class="date-line">${esc(fmtDate(d.date, d.weekday))} 브리핑${d.regime.as_of ? ` · 장세 기준 ${esc(d.regime.as_of.slice(11))}` : ''}</div>
-    ${card('☀️ 오늘의 한 줄', `<p class="summary">${inline(d.summary)}</p>`, { cls: 'hero' })}
-    ${card('🧭 체온계 · 위험 게이트', `${thermometerAndGate(d)}${action(d.regime)}
-      ${countChips ? `<div class="count-row">${countChips}</div>` : ''}`)}
-    ${card('📊 주요 지표', indicators(keyInd, { compact: true }), { sub: '직전 마감 기준' })}
-    ${card('📅 오늘 밤 일정', schedule(d.schedule, { showDate: true }), { sub: 'KST' })}
-    ${card('🔫 오늘 밤 시나리오', scenarios(d.scenarios))}
-    <a class="more-link" href="#/briefing/${esc(d.date)}">전체 브리핑 보기 ›</a>`;
+    ${hero(d)}
+    ${card('주요 지표', `${indicators(keyInd, { compact: true })}${b ? breadth(b) : ''}`, { icon: 'pulse', sub: '직전 마감 기준' })}
+    ${card('체온계 · 위험 게이트', `${action(d.regime)}${actionTiles(d)}`, { icon: 'shield', sub: '오늘 할 행동' })}
+    ${card('오늘 밤 일정', schedule(d.schedule, { showDate: true, base: d.date }), { icon: 'calendar', sub: 'KST' })}
+    ${card('오늘 밤 시나리오', scenarios(d.scenarios), { icon: 'branch' })}
+    <a class="more-link" href="#/briefing/${esc(d.date)}">전체 브리핑 보기${icon('chev-r')}</a>`;
 }

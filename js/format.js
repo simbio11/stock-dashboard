@@ -62,3 +62,28 @@ export function fmtDate(date, weekday) {
 }
 
 export const IMPORTANCE = { 1: '낮음', 2: '보통', 3: '높음' };
+
+// 아이콘: index.html 안의 아이콘 묶음(#i-이름)에서 꺼낸다
+export function icon(name, cls = '') {
+  return `<svg class="ic${cls ? ` ${cls}` : ''}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+}
+
+// 제목 앞의 이모지를 걷어낸다 (아이콘으로 바꿔 보여주므로)
+const LEAD_EMOJI = /^(?:[\p{Extended_Pictographic}\p{Regional_Indicator}‍️⃣]+\s*)+/u;
+export function stripEmoji(value) {
+  return String(value ?? '').replace(LEAD_EMOJI, '');
+}
+
+// "5,133.45" · "$3,820.10" · "4.929%" 같은 숫자 글자 → 숫자가 올라가는 효과용 속성
+export function countAttr(value) {
+  const m = String(value ?? '').match(/^([^\d−+-]*)(\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+(?:\.\d+)?)([^\d]*)$/);
+  if (!m) return '';
+  return ` data-count="${m[2].replace(/,/g, '')}"`;
+}
+
+// 티커 첫 글자 동그라미 색: 같은 티커는 늘 같은 색
+export function hue(text) {
+  let h = 0;
+  for (const ch of String(text)) h = (h * 31 + ch.codePointAt(0)) % 360;
+  return h;
+}

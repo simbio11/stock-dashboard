@@ -1,10 +1,10 @@
 // 서비스 워커: 앱 껍데기는 미리 저장(오프라인에서도 열림), 브리핑 데이터는 네트워크 먼저.
-const VERSION = 'v1';
+const VERSION = 'v2';
 const SHELL = `shell-${VERSION}`;
 const DATA = `data-${VERSION}`;
 const SHELL_FILES = [
   './', './index.html', './css/app.css', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png',
-  './js/app.js', './js/format.js', './js/render/parts.js', './js/render/home.js',
+  './js/app.js', './js/format.js', './js/motion.js', './icons/icon-512.png', './js/render/parts.js', './js/render/home.js',
   './js/render/briefing.js', './js/render/stocks.js', './js/render/placeholders.js',
 ];
 

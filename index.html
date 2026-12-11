@@ -3,27 +3,93 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f4f5f7">
+  <meta name="theme-color" content="#f3f4f6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0b0e13" media="(prefers-color-scheme: dark)">
   <meta name="description" content="매일 아침 주식 브리핑을 앱으로 보기">
   <title>주식 대시보드</title>
+  <script>
+    // 저장된 테마를 그리기 전에 먼저 적용 (깜빡임 방지)
+    try { const t = new URLSearchParams(location.search).get('theme') || localStorage.getItem('theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="주식 대시보드">
   <link rel="stylesheet" href="./css/app.css">
 </head>
 <body>
+  <!-- 아이콘 묶음: 화면 함수가 <use href="#i-이름">으로 꺼내 쓴다 -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.5 10.5 12 3.5l8.5 7"/><path d="M5.5 9.2V19a1.5 1.5 0 0 0 1.5 1.5h3.2v-5.2h3.6v5.2H17a1.5 1.5 0 0 0 1.5-1.5V9.2"/></symbol>
+      <symbol id="i-briefing" viewBox="0 0 24 24"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h9A1.5 1.5 0 0 1 16 5.5V18a2.5 2.5 0 0 0 2.5 2.5h-13A1.5 1.5 0 0 1 4 19z"/><path d="M16 9h2.5a1.5 1.5 0 0 1 1.5 1.5V18a2.5 2.5 0 0 1-2.5 2.5"/><path d="M7.5 8.5h5M7.5 12h5M7.5 15.5h3"/></symbol>
+      <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></symbol>
+      <symbol id="i-chart" viewBox="0 0 24 24"><path d="M7 3.5v3.5M7 15v5.5M17 3v4M17 14v7"/><rect x="4.8" y="7" width="4.4" height="8" rx="1.2"/><rect x="14.8" y="7" width="4.4" height="7" rx="1.2"/></symbol>
+      <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M18.5 7.5V5.8a1.3 1.3 0 0 0-1.3-1.3H6a2.5 2.5 0 0 0 0 5"/><path d="M3.5 7v11A2.5 2.5 0 0 0 6 20.5h12.5a1.5 1.5 0 0 0 1.5-1.5v-8a1.5 1.5 0 0 0-1.5-1.5H6"/><circle cx="16" cy="15" r="1.2"/></symbol>
+      <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M2.5 12h2M19.5 12h2M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.6A8.2 8.2 0 1 1 9.4 4a6.6 6.6 0 0 0 10.6 10.6z"/></symbol>
+      <symbol id="i-chev-r" viewBox="0 0 24 24"><path d="m9 5.5 6.5 6.5L9 18.5"/></symbol>
+      <symbol id="i-chev-l" viewBox="0 0 24 24"><path d="M15 5.5 8.5 12l6.5 6.5"/></symbol>
+      <symbol id="i-chev-d" viewBox="0 0 24 24"><path d="m5.5 9 6.5 6.5L18.5 9"/></symbol>
+      <symbol id="i-spark" viewBox="0 0 24 24"><path d="M11 3.5 12.9 9l5.6 2-5.6 2L11 18.5 9.1 13 3.5 11l5.6-2z"/><path d="M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></symbol>
+      <symbol id="i-thermo" viewBox="0 0 24 24"><path d="M14 14.6V5.5a2 2 0 0 0-4 0v9.1a4 4 0 1 0 4 0z"/><path d="M12 10.5v6"/></symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.2 4.5 6v5.8c0 4.4 3.1 7.8 7.5 9 4.4-1.2 7.5-4.6 7.5-9V6z"/><path d="m9 12.2 2.1 2.1 4-4.2"/></symbol>
+      <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M3 12h3.8l2.6-6.5 5 13 2.6-6.5H21"/></symbol>
+      <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.3 3.6 5.2 3.6 8.5s-1.2 6.2-3.6 8.5c-2.4-2.3-3.6-5.2-3.6-8.5s1.2-6.2 3.6-8.5z"/></symbol>
+      <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+      <symbol id="i-branch" viewBox="0 0 24 24"><circle cx="6.5" cy="18" r="2.5"/><circle cx="6.5" cy="6" r="2.5"/><circle cx="17.5" cy="8" r="2.5"/><path d="M6.5 8.5v7M17.5 10.5c0 4-4 5-11 5"/></symbol>
+      <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3.5 8.5 4.5-8.5 4.5L3.5 8z"/><path d="m3.5 12.5 8.5 4.5 8.5-4.5M3.5 16.5 12 21l8.5-4.5"/></symbol>
+      <symbol id="i-waves" viewBox="0 0 24 24"><path d="M2.5 8c1.6 0 1.6-1.6 3.2-1.6S7.3 8 8.9 8s1.6-1.6 3.1-1.6S13.6 8 15.2 8s1.6-1.6 3.1-1.6S19.9 8 21.5 8"/><path d="M2.5 13c1.6 0 1.6-1.6 3.2-1.6S7.3 13 8.9 13s1.6-1.6 3.1-1.6 1.6 1.6 3.2 1.6 1.6-1.6 3.1-1.6 1.6 1.6 3.2 1.6"/><path d="M2.5 18c1.6 0 1.6-1.6 3.2-1.6S7.3 18 8.9 18s1.6-1.6 3.1-1.6 1.6 1.6 3.2 1.6 1.6-1.6 3.1-1.6 1.6 1.6 3.2 1.6"/></symbol>
+      <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 3c.8 3.4 5.5 5.6 5.5 10.3a5.5 5.5 0 0 1-11 0c0-2.2 1-3.8 2.3-4.9.2 1.7 1.1 2.7 2 2.7-.9-3 .1-5.9 1.2-8.1z"/></symbol>
+      <symbol id="i-news" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M7.5 8.5h9M7.5 12h9M7.5 15.5h5"/></symbol>
+      <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.8"/><circle cx="12" cy="12" r="1.2"/></symbol>
+      <symbol id="i-dip" viewBox="0 0 24 24"><path d="M3.5 6.5 9.5 13l3.5-3.5 7.5 7.5"/><path d="M14.5 17h6v-6"/></symbol>
+      <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5.5 21V4M5.5 4.5h11.2l-2.2 4 2.2 4H5.5"/></symbol>
+      <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9.5 18h5M10.5 21h3"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></symbol>
+      <symbol id="i-quote" viewBox="0 0 24 24"><path d="M4.5 11.5h5v6h-5zM4.5 11.5c0-3 1.4-5 4-6M14.5 11.5h5v6h-5zM14.5 11.5c0-3 1.4-5 4-6"/></symbol>
+      <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8v.2"/></symbol>
+      <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.4 4.6 3 17.8a1.8 1.8 0 0 0 1.6 2.7h14.8a1.8 1.8 0 0 0 1.6-2.7L13.6 4.6a1.8 1.8 0 0 0-3.2 0z"/><path d="M12 9.5v4M12 16.8v.2"/></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+      <symbol id="i-up" viewBox="0 0 24 24"><path d="m3.5 16.5 5.5-5.5 4 4 7.5-7.5"/><path d="M14.5 7.5h6v6"/></symbol>
+      <symbol id="i-down" viewBox="0 0 24 24"><path d="m3.5 7.5 5.5 5.5 4-4 7.5 7.5"/><path d="M14.5 16.5h6v-6"/></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/></symbol>
+      <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6.5h11M9 12h11M9 17.5h11M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+      <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3 5 13.5h6l-1 7.5 8-10.5h-6z"/></symbol>
+    </defs>
+  </svg>
+
   <header class="topbar">
-    <a class="brand" href="#/home">주식 대시보드</a>
+    <a class="brand" href="#/home" aria-label="주식 대시보드 홈">
+      <img class="brand-mark" src="./icons/icon.svg" alt="" width="28" height="28">
+      <span class="brand-name">주식 대시보드</span>
+    </a>
+    <button class="icon-btn" type="button" data-theme-toggle aria-label="밝기 바꾸기">
+      <svg class="ic ic-sun" aria-hidden="true"><use href="#i-sun"/></svg>
+      <svg class="ic ic-moon" aria-hidden="true"><use href="#i-moon"/></svg>
+    </button>
   </header>
-  <main id="view" aria-live="polite"><p class="muted loading">불러오는 중…</p></main>
+
+  <main id="view" aria-live="polite">
+    <div class="skeleton" aria-label="불러오는 중">
+      <div class="sk sk-line"></div>
+      <div class="sk sk-card sk-tall"></div>
+      <div class="sk-row"><div class="sk sk-tile"></div><div class="sk sk-tile"></div><div class="sk sk-tile"></div></div>
+      <div class="sk sk-card"></div>
+    </div>
+  </main>
+
   <nav class="tabbar" aria-label="탭">
-    <a href="#/home" data-tab="home"><span aria-hidden="true">🏠</span>홈</a>
-    <a href="#/briefing" data-tab="briefing"><span aria-hidden="true">📰</span>브리핑</a>
-    <a href="#/stocks" data-tab="stocks"><span aria-hidden="true">⭐</span>종목</a>
-    <a href="#/chart" data-tab="chart"><span aria-hidden="true">📈</span>차트</a>
-    <a href="#/portfolio" data-tab="portfolio"><span aria-hidden="true">💼</span>포트폴리오</a>
+    <span class="tab-ink" aria-hidden="true"></span>
+    <a href="#/home" data-tab="home"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg><span>홈</span></a>
+    <a href="#/briefing" data-tab="briefing"><svg class="ic" aria-hidden="true"><use href="#i-briefing"/></svg><span>브리핑</span></a>
+    <a href="#/stocks" data-tab="stocks"><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg><span>종목</span></a>
+    <a href="#/chart" data-tab="chart"><svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg><span>차트</span></a>
+    <a href="#/portfolio" data-tab="portfolio"><svg class="ic" aria-hidden="true"><use href="#i-wallet"/></svg><span>포트폴리오</span></a>
   </nav>
   <script type="module" src="./js/app.js"></script>
 </body>
