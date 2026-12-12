@@ -830,11 +830,11 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .tv-quote { height: 74px; margin: 6px -6px 0; }
 
 /* 오늘 할 일: 내 계좌 기준 행동 한 줄 */
-.plan { --c: var(--accent); border: 1px solid color-mix(in srgb, var(--c) 30%, var(--line, transparent)); background: linear-gradient(180deg, color-mix(in srgb, var(--c) 9%, var(--surface)) 0%, var(--surface) 70%); }
-.plan.lv-go { --c: var(--sig-green); }
-.plan.lv-hold { --c: var(--amber); }
-.plan.lv-stop { --c: var(--sig-red); }
-.plan.lv-setup { --c: var(--sub); }
+.today-plan { --c: var(--accent); border: 1px solid color-mix(in srgb, var(--c) 30%, var(--line, transparent)); background: linear-gradient(180deg, color-mix(in srgb, var(--c) 9%, var(--surface)) 0%, var(--surface) 70%); }
+.today-plan.lv-go { --c: var(--sig-green); }
+.today-plan.lv-hold { --c: var(--amber); }
+.today-plan.lv-stop { --c: var(--sig-red); }
+.today-plan.lv-setup { --c: var(--sub); }
 .plan-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 .plan-tag { font-size: 12px; font-weight: 700; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); padding: 3px 9px; border-radius: 99px; white-space: nowrap; }
 .plan-head { display: flex; align-items: flex-start; gap: 12px; }
@@ -851,6 +851,6 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 a.plan-fact { outline: 1px dashed color-mix(in srgb, var(--accent) 45%, transparent); }
 .plan-warn { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0 0; padding: 10px 12px; border-radius: var(--r); background: color-mix(in srgb, var(--amber) 12%, var(--surface-2)); font-size: 13px; line-height: 1.5; color: var(--text); }
 .plan-warn .ic { width: 16px; height: 16px; color: var(--amber); flex: none; margin-top: 2px; }
-.plan .todos { margin-top: 12px; }
+.today-plan .todos { margin-top: 12px; }
 .plan-foot { margin: 12px 0 0; font-size: 11.5px; color: var(--sub); display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .plan-foot .ic { width: 13px; height: 13px; }

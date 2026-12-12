@@ -21,7 +21,7 @@ function fact(f) {
 export function planCard(plan, { todos = [], limit = 3, title = '오늘 할 일' } = {}) {
   const m = LEVEL[plan.level] || LEVEL.info;
   const setupLink = plan.level === 'setup' || /설정에 넣으면/.test(plan.detail);
-  return `<section class="card plan lv-${esc(plan.level)}" aria-label="${esc(title)}">
+  return `<section class="card today-plan lv-${esc(plan.level)}" aria-label="${esc(title)}">
     <div class="plan-top"><span class="eyebrow">${icon('bolt')}${esc(title)} · 내 계좌 기준</span>${m.tag ? `<span class="plan-tag">${esc(m.tag)}</span>` : ''}</div>
     <div class="plan-head"><span class="plan-ic">${icon(m.icon)}</span><p class="plan-line">${esc(plan.headline)}</p></div>
     ${plan.detail ? `<p class="plan-detail">${esc(plan.detail)}</p>` : ''}
