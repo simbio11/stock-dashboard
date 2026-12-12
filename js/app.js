@@ -13,6 +13,7 @@ import { todayPlan } from './today.js';
 import { riskSummary } from './risk.js';
 import { scoreSignals, tickerSignals } from './signals.js';
 import { renderSignals } from './render/signals.js';
+import { briefingChecks, checksFor } from './checks.js';
 import { planCard } from './render/today.js';
 import { card } from './render/parts.js';
 import { renderGuide, welcomeCard } from './render/guide.js';
@@ -77,6 +78,11 @@ export function createApp({
     if (d && seeded !== d.date) { seedFromBriefing(hub, d); seeded = d.date; }
     return { idx, d };
   }
+  // 날짜 바로 앞 브리핑 (가격이 갱신됐는지 보려고)
+  async function prevOf(idx, date) {
+    const ds = (idx.daily || []).map((x) => x.date).filter((x) => x < date).sort();
+    return ds.length ? load(`data/briefing/${ds[ds.length - 1]}.json`).catch(() => null) : null;
+  }
   const ctx = (d) => liveContext({ d, state: store.get(), quotes: hub.snapshot() });
 
   async function view(route) {
@@ -94,7 +100,8 @@ export function createApp({
       const t = now();
       const today = new Date(t + 9 * 3600 * 1000).toISOString().slice(0, 10);
       const weekly = idx.latest_weekly && d && idx.latest_weekly > d.date ? idx.latest_weekly : '';
-      return renderHome(d, { account, extra, today, now: t, weekly });
+      const checks = d ? briefingChecks(d, await prevOf(idx, d.date)) : [];
+      return renderHome(d, { account, extra, today, now: t, weekly, checks });
     }
     if (route.tab === 'briefing') {
       if (route.kind === 'signals') {
@@ -108,7 +115,8 @@ export function createApp({
         return renderWeekly(await load(`data/weekly/${date}.json`), idx);
       }
       const date = route.date || idx.latest_daily;
-      return renderDaily(await load(`data/briefing/${date}.json`), idx);
+      const day = await load(`data/briefing/${date}.json`);
+      return renderDaily(day, idx, { checks: briefingChecks(day, await prevOf(idx, day.date)), openChecks: route.params.checks === '1' });
     }
     if (route.tab === 'stocks' && route.kind === 'detail') {
       const date = route.date || idx.latest_daily;
@@ -119,6 +127,7 @@ export function createApp({
         history: historyOf(past, route.ticker), fav: prefs.favs().includes(route.ticker), date: route.date || '',
         mine: ctx(d).pf.rows.filter((x) => x.ticker === route.ticker),
         scores: tickerSignals(scoreSignals(past), route.ticker),
+        checks: dd ? checksFor(briefingChecks(dd, past.find((b) => b && b.date < dd.date) || null), route.ticker) : [],
       });
     }
     if (route.tab === 'stocks') {

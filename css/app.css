@@ -920,3 +920,14 @@ a.plan-fact { outline: 1px dashed color-mix(in srgb, var(--accent) 45%, transpar
 .sc-res.miss { color: var(--muted); }
 .sc-mini { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
 .sc-mini ul { margin: 4px 0 6px; padding-left: 18px; font-size: 13px; }
+
+/* 브리핑 점검 */
+.checks { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 8px; }
+.ck { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.5; }
+.ck .ic { flex: none; width: 16px; height: 16px; margin-top: 2px; }
+.ck-warn .ic { color: var(--orange); }
+.ck-info .ic { color: var(--muted); }
+.ck a { font-weight: 700; color: var(--accent); white-space: nowrap; }
+.checks-line { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 11px 14px; border-radius: 14px; background: color-mix(in srgb, var(--orange) 10%, var(--surface)); color: var(--text); font-size: 13px; font-weight: 600; text-decoration: none; }
+.checks-line .ic { flex: none; width: 16px; height: 16px; color: var(--orange); }
+.checks-line span { flex: 1; }

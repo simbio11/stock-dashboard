@@ -37,7 +37,8 @@ test('주소 해석', () => {
 test('홈은 최신 일간 브리핑을 그리고 탭 표시', async () => {
   const { root, app, fetched } = setup();
   await app.render('#/home');
-  assert.deepEqual(fetched, ['data/index.json', 'data/briefing/2026-12-11.json']);
+  // 직전 브리핑은 가격이 갱신됐는지 점검하려고 같이 읽는다
+  assert.deepEqual(fetched, ['data/index.json', 'data/briefing/2026-12-11.json', 'data/briefing/2026-12-10.json']);
   assert.match(textOf(root.view.innerHTML), /12월 11일 \(금\) 브리핑/);
   assert.ok(root.tabs[0].cls.has('on'));
   assert.equal(root.tabs[0].attrs['aria-current'], 'page');

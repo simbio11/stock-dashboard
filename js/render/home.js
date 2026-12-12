@@ -47,7 +47,15 @@ function actionTiles(d) {
 
 const md = (date) => `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`;
 
-export function renderHome(d, { account = renderAccountLine(), extra = '', today = '', now = 0, weekly = '' } = {}) {
+// 홈: 브리핑 안에서 엇갈리는 곳이 있으면 한 줄
+export function checksLine(checks, date) {
+  const warn = checks.filter((c) => c.level === 'warn');
+  if (!warn.length) return '';
+  const tk = [...new Set(warn.map((c) => c.ticker).filter(Boolean))];
+  return `<a class="checks-line" href="#/briefing/${esc(date)}?checks=1">${icon('alert')}<span>이 브리핑에 엇갈리거나 갱신 안 된 곳이 ${warn.length}개 있어요${tk.length ? ` (${esc(tk.slice(0, 4).join(', '))}${tk.length > 4 ? ' 등' : ''})` : ''}.</span>${icon('chev-r')}</a>`;
+}
+
+export function renderHome(d, { account = renderAccountLine(), extra = '', today = '', now = 0, weekly = '', checks = [] } = {}) {
   if (!d) {
     return `${account}${extra}${card('오늘의 브리핑', '<div class="empty">아직 브리핑이 없어요.</div>', { icon: 'briefing' })}`;
   }
@@ -63,6 +71,7 @@ export function renderHome(d, { account = renderAccountLine(), extra = '', today
     ${account}
     ${extra}
     ${hero(d)}
+    ${checksLine(checks, d.date)}
     ${card('주요 지표', `${indicators(keyInd, { compact: true })}${b ? breadth(b) : ''}<a class="more-link" href="#/chart">실시간 시세는 차트 탭에서${icon('chev-r')}</a>`, { icon: 'pulse', sub: `브리핑 ${Number(d.date.slice(5, 7))}/${Number(d.date.slice(8, 10))} · 직전 마감` })}
     ${card('체온계 · 위험 게이트', `${action(d.regime)}${actionTiles(d)}`, { icon: 'shield', sub: '오늘 할 행동' })}
     ${card(`${night} 일정`, schedule(d.schedule, { showDate: true, base: stale ? today : d.date, now }), { icon: 'calendar', sub: stale ? 'KST · 지난 일정' : 'KST' })}

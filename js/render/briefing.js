@@ -1,6 +1,7 @@
 // 브리핑 탭: 일간 전체 섹션 + 주간
 import { esc, inline, fmtDate, icon, stripEmoji } from '../format.js';
 import { nameTag } from '../names.js';
+import { checksList } from './checks.js';
 import {
   card, fold, list, para, table, blocks, indicators, thermometerAndGate, regimeItems, action,
   schedule, scenarios, points, news, pullback, closing, sourcesBlock, breadth,
@@ -80,9 +81,9 @@ function summaryCard(title, d) {
 
 const ROUND = '①②③④⑤⑥⑦⑧⑨';
 
-export function renderDaily(d, idx) {
+export function renderDaily(d, idx, { checks = [], openChecks = false } = {}) {
   const nav = jumpNav([
-    ['indicators', '지표'], ['regime', '체온계'], ['us-review', '미장 리뷰'], ['schedule', '일정'],
+    checks.length && ['checks', '점검'], ['indicators', '지표'], ['regime', '체온계'], ['us-review', '미장 리뷰'], ['schedule', '일정'],
     ['scenarios', '시나리오'], ['stocks', '종목·테마'], d.flows && ['flows', '수급'], d.popular && ['popular', '인기'],
     ['news', '뉴스'], d.beta && ['beta', '베타'], ['pullback', '눌림'], d.korea && d.korea.length && ['korea', '국장'],
     ['points', '투자 포인트'],
@@ -90,6 +91,7 @@ export function renderDaily(d, idx) {
   return `${renderPager('briefing', idx.daily, d.date)}
     ${nav}
     ${summaryCard('오늘의 한 줄', d)}
+    ${checks.length ? fold('브리핑 점검', `${checksList(checks)}<p class="small muted">같은 브리핑 안에서 표끼리 다르게 말하거나, 가격이 갱신 안 된 것 같은 곳이에요. 브리핑을 만드는 쪽에서 고칠 부분이고, 앱은 안전장치로 알려 줘요.</p>`, { id: 'checks', icon: 'alert', sub: `${checks.filter((c) => c.level === 'warn').length}곳 확인`, open: openChecks }) : ''}
     ${fold('시장 지표', `${indicators(d.indicators)}
       ${d.indicators_extra ? `<details class="sub"><summary>추가 지표 (선물·채권·크레딧·실물)${icon('chev-d')}</summary><p class="small">${inline(d.indicators_extra)}</p></details>` : ''}
       ${para(d.meta.data_notes, 'small muted')}`, { open: true, id: 'indicators', icon: 'pulse' })}

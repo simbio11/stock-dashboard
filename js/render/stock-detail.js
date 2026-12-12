@@ -8,6 +8,7 @@ import { avatar, favButton, levelBar, stopOf, distances } from './stocks.js';
 import { usd, usdSigned, pct, dirOf, stopWhose } from '../portfolio.js';
 import { accountName } from '../store.js';
 import { tickerScoreLines } from './signals.js';
+import { checksList } from './checks.js';
 
 // 내 보유: 수량·평단·손익과 내 기준 손절가. 브리핑 손절가와 따로 보여 준다.
 export function mineCard(rows = []) {
@@ -96,7 +97,7 @@ function historyList(hist) {
 
 const field = (label, v) => (v ? `<div class="kv"><span>${label}</span><div>${inline(v)}</div></div>` : '');
 
-export function renderStockDetail(d, ticker, { history = [], fav = false, date = '', mine = [], scores = [] } = {}) {
+export function renderStockDetail(d, ticker, { history = [], fav = false, date = '', mine = [], scores = [], checks = [] } = {}) {
   const back = `<a class="back-link" href="${date ? `#/stocks/${date}` : '#/stocks'}">${icon('back')}종목 목록</a>`;
   const r = d && d.master_table.rows.find((x) => x.ticker === ticker);
   if (!r) return `${back}${mineCard(mine)}${card('종목', `<div class="empty">${icon('info')}<p>${esc(ticker)}은(는) 이 날 브리핑 종목표에 없어요.</p></div>`, { icon: 'star' })}`;
@@ -147,5 +148,8 @@ export function renderStockDetail(d, ticker, { history = [], fav = false, date =
   const popCard = pop ? card('실시간 인기', `<div class="dstats">${stat('순위', `${pop.rank}위`)}${stat('등락률', esc(pop.change), pop.dir === 'up' ? 'up' : pop.dir === 'down' ? 'down' : '')}${stat('거래대금', esc(pop.turnover))}</div>`, { icon: 'flame' }) : '';
   const histCard = history.length ? card('날짜별 판정 흐름', `${sparkline(history)}${historyList(history)}${tickerScoreLines(scores)}`, { icon: 'history', sub: `브리핑 ${history.length}회` }) : '';
 
-  return `${back}${head}${mineCard(mine)}${analystCard}${themeCards}${pbCard}${betaCard}${popCard}${histCard}`;
+  // 판정 엇갈림 말고 이 종목의 다른 점검(VAL·가격 차이, 갱신 안 된 가격)은 위쪽 카드로
+  const other = checks.filter((c) => !(pbConflict && (c.kind === 'verdict' || c.kind === 'val')));
+  const checkCard = other.length ? card('브리핑 점검', `${checksList(other)}<p class="small muted">브리핑을 만드는 쪽에서 고쳐야 할 부분이에요. 그 전까지는 더 조심스러운 쪽을 기준으로 보세요.</p>`, { icon: 'alert', sub: '이 종목' }) : '';
+  return `${back}${head}${checkCard}${mineCard(mine)}${analystCard}${themeCards}${pbCard}${betaCard}${popCard}${histCard}`;
 }
