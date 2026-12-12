@@ -17,17 +17,24 @@ export function renderPager(kind, list, current) {
     : `<span class="pg ${cls} off" aria-hidden="true">${icon(cls === 'prev' ? 'chev-l' : 'chev-r')}</span>`;
   const pos = i >= 0 ? `<span class="pager-pos">${list.length - i} / ${list.length}</span>` : '';
   return `<div class="pager">
-    <div class="seg" role="tablist" data-active="${kind === 'weekly' ? 1 : 0}">
-      <span class="seg-thumb" aria-hidden="true"></span>
-      <a role="tab" class="${kind === 'briefing' ? 'on' : ''}" href="#/briefing">일간</a>
-      <a role="tab" class="${kind === 'weekly' ? 'on' : ''}" href="#/weekly">주간</a>
-    </div>
+    ${segNav(kind)}
     <div class="pager-row">
       ${link(older, '이전 날짜', 'prev')}
       <span class="pager-date"><b>${entry ? esc(fmtDate(entry.date, entry.weekday)) : esc(current)}</b>${pos}</span>
       ${link(newer, '다음 날짜', 'next')}
     </div>
   </div>`;
+}
+
+// 브리핑 탭 위 일간·주간·채점 전환
+export function segNav(kind) {
+  const i = { briefing: 0, weekly: 1, signals: 2 }[kind] ?? 0;
+  return `<div class="seg seg3" role="tablist" data-active="${i}">
+      <span class="seg-thumb" aria-hidden="true"></span>
+      <a role="tab" class="${i === 0 ? 'on' : ''}" href="#/briefing">일간</a>
+      <a role="tab" class="${i === 1 ? 'on' : ''}" href="#/weekly">주간</a>
+      <a role="tab" class="${i === 2 ? 'on' : ''}" href="#/signals">채점</a>
+    </div>`;
 }
 
 // 섹션 바로가기 띠 (해시 주소를 건드리지 않도록 버튼으로)

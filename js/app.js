@@ -11,6 +11,8 @@ import { computePortfolio, briefingLevels, usdKrw } from './portfolio.js';
 import { todayTodos } from './strategy.js';
 import { todayPlan } from './today.js';
 import { riskSummary } from './risk.js';
+import { scoreSignals, tickerSignals } from './signals.js';
+import { renderSignals } from './render/signals.js';
 import { planCard } from './render/today.js';
 import { card } from './render/parts.js';
 import { renderGuide, welcomeCard } from './render/guide.js';
@@ -19,6 +21,7 @@ import { esc, icon } from './format.js';
 const TABS = ['home', 'briefing', 'stocks', 'chart', 'portfolio'];
 const cache = new Map();
 const HISTORY_DAYS = 30; // 판정 흐름에 쓸 최근 브리핑 수
+const SIGNAL_DAYS = 120; // 신호 채점에 쓸 최근 브리핑 수
 
 export function parseRoute(hash) {
   const [path, query = ''] = String(hash || '').replace(/^#\/?/, '').split('?');
@@ -29,6 +32,7 @@ export function parseRoute(hash) {
   if (tab === 'briefing') return { tab: 'briefing', kind: 'daily', date: parts[1] || null, params };
   if (tab === 'stock') return { tab: 'stocks', kind: 'detail', ticker: decodeURIComponent(parts[1] || '').toUpperCase(), date: params.d || null, params };
   if (tab === 'chart' && parts[1]) return { tab: 'chart', kind: 'detail', symbol: decodeURIComponent(parts[1]).toUpperCase(), date: null, params };
+  if (tab === 'signals') return { tab: 'briefing', kind: 'signals', date: null, params };
   if (tab === 'guide') return { tab: 'home', kind: 'guide', date: null, params };
   if (tab === 'settings') return { tab: 'portfolio', kind: 'settings', date: null, params };
   if (tab === 'portfolio' && parts[1] === 'add') return { tab: 'portfolio', kind: 'add', date: null, params };
@@ -93,6 +97,11 @@ export function createApp({
       return renderHome(d, { account, extra, today, now: t, weekly });
     }
     if (route.tab === 'briefing') {
+      if (route.kind === 'signals') {
+        const dates = (idx.daily || []).map((x) => x.date).slice(0, SIGNAL_DAYS);
+        const all = await Promise.all(dates.map((x) => load(`data/briefing/${x}.json`).catch(() => null)));
+        return renderSignals(scoreSignals(all));
+      }
       if (route.kind === 'weekly') {
         const date = route.date || idx.latest_weekly;
         if (!date) return '<p class="muted">주간 브리핑이 아직 없어요.</p>';
@@ -109,6 +118,7 @@ export function createApp({
       return renderStockDetail(dd, route.ticker, {
         history: historyOf(past, route.ticker), fav: prefs.favs().includes(route.ticker), date: route.date || '',
         mine: ctx(d).pf.rows.filter((x) => x.ticker === route.ticker),
+        scores: tickerSignals(scoreSignals(past), route.ticker),
       });
     }
     if (route.tab === 'stocks') {

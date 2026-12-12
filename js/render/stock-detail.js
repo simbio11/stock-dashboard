@@ -7,6 +7,7 @@ import { nameOf, namesFrom } from '../names.js';
 import { avatar, favButton, levelBar, stopOf, distances } from './stocks.js';
 import { usd, usdSigned, pct, dirOf, stopWhose } from '../portfolio.js';
 import { accountName } from '../store.js';
+import { tickerScoreLines } from './signals.js';
 
 // 내 보유: 수량·평단·손익과 내 기준 손절가. 브리핑 손절가와 따로 보여 준다.
 export function mineCard(rows = []) {
@@ -95,7 +96,7 @@ function historyList(hist) {
 
 const field = (label, v) => (v ? `<div class="kv"><span>${label}</span><div>${inline(v)}</div></div>` : '');
 
-export function renderStockDetail(d, ticker, { history = [], fav = false, date = '', mine = [] } = {}) {
+export function renderStockDetail(d, ticker, { history = [], fav = false, date = '', mine = [], scores = [] } = {}) {
   const back = `<a class="back-link" href="${date ? `#/stocks/${date}` : '#/stocks'}">${icon('back')}종목 목록</a>`;
   const r = d && d.master_table.rows.find((x) => x.ticker === ticker);
   if (!r) return `${back}${mineCard(mine)}${card('종목', `<div class="empty">${icon('info')}<p>${esc(ticker)}은(는) 이 날 브리핑 종목표에 없어요.</p></div>`, { icon: 'star' })}`;
@@ -144,7 +145,7 @@ export function renderStockDetail(d, ticker, { history = [], fav = false, date =
   const betaCard = beta ? card('시장 민감도', `<div class="dstats four">${d.beta.columns.map((c, i) => stat(esc(c), esc(beta.values[i]), /^[−-]/.test(beta.values[i]) ? 'down' : /^\+/.test(beta.values[i]) ? 'up' : '')).join('')}</div>
     <p class="small muted">시장 지표가 위 숫자만큼 움직일 때 이 종목이 평균적으로 움직인 정도예요.</p>`, { icon: 'pulse', sub: '베타' }) : '';
   const popCard = pop ? card('실시간 인기', `<div class="dstats">${stat('순위', `${pop.rank}위`)}${stat('등락률', esc(pop.change), pop.dir === 'up' ? 'up' : pop.dir === 'down' ? 'down' : '')}${stat('거래대금', esc(pop.turnover))}</div>`, { icon: 'flame' }) : '';
-  const histCard = history.length ? card('날짜별 판정 흐름', `${sparkline(history)}${historyList(history)}`, { icon: 'history', sub: `브리핑 ${history.length}회` }) : '';
+  const histCard = history.length ? card('날짜별 판정 흐름', `${sparkline(history)}${historyList(history)}${tickerScoreLines(scores)}`, { icon: 'history', sub: `브리핑 ${history.length}회` }) : '';
 
   return `${back}${head}${mineCard(mine)}${analystCard}${themeCards}${pbCard}${betaCard}${popCard}${histCard}`;
 }

@@ -1,0 +1,100 @@
+// 신호 기록과 채점 (순수 계산): 지난 브리핑이 낸 판정이 그 뒤 가격으로 맞았는지 센다.
+// 가격은 각 브리핑 종목표에 적힌 값(직전 마감)이다. 기간이 "브리핑 n번 뒤"라 날짜 간격은 일정하지 않다.
+// 투자 성과가 아니라 "판정이 가리킨 방향과 그 뒤 가격 방향이 같았는지"만 본다.
+
+// 신호 종류: 가격이 오르면 맞는 쪽(up)과 내리면 맞는 쪽(down)
+export const KINDS = {
+  buy: { name: '눌림 매수 가능', want: 'up', from: '눌림 표 "분할매수 가능"' },
+  take_profit: { name: '익절 검토', want: 'down', from: '종목표 🔥 익절' },
+  alert: { name: 'VAL 이탈·신규 보류', want: 'down', from: '종목표 🚨 이탈' },
+  gate_go: { name: '게이트 통과·매수기회', want: 'up', from: '위험 게이트 (QQQ로 봄)' },
+  gate_red: { name: '게이트 위험', want: 'down', from: '위험 게이트 (QQQ로 봄)' },
+};
+export const HORIZONS = [1, 3];
+const SAME_SHARE = 0.8; // 직전 브리핑과 종목 가격이 80% 넘게 똑같으면 가격이 안 바뀐 브리핑으로 본다
+
+const priceMap = (d) => {
+  const m = {};
+  for (const r of (d.master_table && d.master_table.rows) || []) if (typeof r.price === 'number') m[r.ticker] = r.price;
+  for (const r of (d.pullback_candidates && d.pullback_candidates.rows) || []) if (typeof r.price === 'number' && m[r.ticker] === undefined) m[r.ticker] = r.price;
+  return m;
+};
+
+// 가격이 직전 브리핑과 거의 다 같은 날(복사된 표)을 찾는다
+export function stalePriceDates(days) {
+  const out = new Set();
+  for (let i = 1; i < days.length; i++) {
+    const a = days[i - 1].prices;
+    const b = days[i].prices;
+    const common = Object.keys(b).filter((t) => a[t] !== undefined);
+    if (common.length >= 5 && common.filter((t) => a[t] === b[t]).length / common.length >= SAME_SHARE) out.add(days[i].date);
+  }
+  return out;
+}
+
+// briefings: 날짜 순서 상관없는 브리핑 JSON 목록
+export function scoreSignals(briefings) {
+  const days = briefings.filter(Boolean).slice().sort((a, b) => a.date.localeCompare(b.date)).map((d) => ({ date: d.date, d, prices: priceMap(d) }));
+  const stale = stalePriceDates(days);
+  const usable = days.filter((x) => !stale.has(x.date));
+  // 종목 하나만 직전 브리핑과 가격이 똑같은 경우도 있다(고정 관심 종목 가격이 갱신 안 된 날). 그 값은 쓰지 않는다.
+  const same = (i, t) => i > 0 && usable[i].prices[t] !== undefined && usable[i].prices[t] === usable[i - 1].prices[t];
+  const sameCount = {};
+  usable.forEach((day, i) => { for (const t of Object.keys(day.prices)) if (same(i, t)) (sameCount[t] = sameCount[t] || []).push(day.date); });
+  const signals = [];
+  let skipped = 0;
+  usable.forEach((day, i) => {
+    const d = day.d;
+    const add = (kind, ticker, note = '') => {
+      const p0 = day.prices[ticker];
+      if (!(p0 > 0)) return;
+      if (same(i, ticker)) { skipped += 1; return; }
+      const fwd = {};
+      for (const h of HORIZONS) {
+        const j = i + h;
+        const later = usable[j];
+        const p1 = later && !same(j, ticker) ? later.prices[ticker] : undefined;
+        fwd[h] = p1 > 0 ? { date: later.date, price: p1, ret: ((p1 - p0) / p0) * 100 } : null;
+      }
+      const want = KINDS[kind].want;
+      const hit = (h) => (fwd[h] ? (want === 'up' ? fwd[h].ret > 0 : fwd[h].ret < 0) : null);
+      signals.push({ kind, ticker, date: day.date, price: p0, note, fwd, hit: Object.fromEntries(HORIZONS.map((h) => [h, hit(h)])) });
+    };
+    for (const r of (d.master_table && d.master_table.rows) || []) {
+      if (r.action_type === 'take_profit' || r.action_type === 'alert') add(r.action_type, r.ticker);
+    }
+    for (const r of (d.pullback_candidates && d.pullback_candidates.rows) || []) {
+      if (/분할\s*매수\s*가능|매수\s*가능/.test(String(r.verdict || ''))) add('buy', r.ticker);
+    }
+    const sig = d.regime && d.regime.gate ? d.regime.gate.signal : null;
+    if (sig === 'green' || sig === 'yellow') add('gate_go', 'QQQ', d.regime.gate.label || '');
+    if (sig === 'red') add('gate_red', 'QQQ', d.regime.gate.label || '');
+  });
+
+  const summary = Object.keys(KINDS).map((kind) => {
+    const list = signals.filter((s) => s.kind === kind);
+    const by = Object.fromEntries(HORIZONS.map((h) => {
+      const done = list.filter((s) => s.fwd[h]);
+      const hits = done.filter((s) => s.hit[h]).length;
+      const avg = done.length ? done.reduce((a, s) => a + s.fwd[h].ret, 0) / done.length : null;
+      return [h, { n: done.length, hits, rate: done.length ? (hits / done.length) * 100 : null, avg }];
+    }));
+    return { kind, ...KINDS[kind], count: list.length, waiting: list.filter((s) => !s.fwd[HORIZONS[0]]).length, by };
+  }).filter((x) => x.count);
+
+  return {
+    signals,
+    summary,
+    from: usable.length ? usable[0].date : null,
+    to: usable.length ? usable[usable.length - 1].date : null,
+    days: usable.length,
+    stale: [...stale],
+    sameCount,
+    skipped,
+  };
+}
+
+// 한 종목의 신호만
+export function tickerSignals(scored, ticker) {
+  return scored.signals.filter((s) => s.ticker === ticker && !s.kind.startsWith('gate'));
+}
