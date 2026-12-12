@@ -105,7 +105,15 @@ export function renderStockDetail(d, ticker, { history = [], fav = false, date =
     ${field('순위', `${t.kind === 'lead' ? '주도' : '변동'} 테마 ${t.rank}위 안 ${s.rank}번`)}
     ${field('왜', s.why)}${field('수치', s.stats)}${field('수급', s.flow)}${field('애널', s.analyst)}
     ${field('실적', s.earnings)}${field('코스트', s.cost)}${field('판정', s.verdict)}${field('뉴스', s.news)}`, { icon: 'layers', sub: '테마 덱' })).join('');
-  const pbCard = pb ? card('눌림 매수 판정', `
+  // 같은 브리핑 안에서 종목표(신규 보류)와 눌림 표(매수 가능)가 엇갈리면 알린다
+  const pbBuy = pb && /매수\s*가능|분할매수\s*가능/.test(String(pb.verdict || ''));
+  const mtHold = r.action_type === 'alert' || /보류|금지|손절/.test(String(r.action || ''));
+  const mtValM = String(r.action || '').match(/VAL\s*([\d,]+(?:\.\d+)?)/);
+  const mtVal = mtValM ? Number(mtValM[1].replace(/,/g, '')) : null;
+  const valGap = pb && typeof pb.val === 'number' && mtVal && Math.abs(pb.val - mtVal) / mtVal > 0.02;
+  const pbConflict = pbBuy && mtHold
+    ? `<p class="plan-warn conflict-note">${icon('alert')}<span>같은 브리핑의 종목표는 ${esc(stripEmoji(r.action || '').split('—')[0].trim() || '신규 보류')}로 보는데, 눌림 표는 매수 가능이라고 해요.${valGap ? ` 두 표의 VAL도 달라요(종목표 ${fmtNum(mtVal)} · 눌림 표 ${fmtNum(pb.val)}).` : ''} 브리핑을 만드는 쪽에서 고쳐야 할 부분이라, 지금은 더 조심스러운 쪽을 기준으로 보세요.</span></p>` : '';
+  const pbCard = pb ? card('눌림 매수 판정', `${pbConflict}
     <div class="dstats">${stat('평균 코스트', fmtNum(pb.avg_cost))}${stat('괴리', esc(pb.gap), /^[−-]/.test(pb.gap) ? 'down' : 'up')}${stat('VAL', fmtNum(pb.val))}</div>
     ${field('이익권', pb.profit_zone)}${field('1개월', pb.m1)}${field('변동성', pb.volatility)}${field('판정', pb.verdict)}`, { icon: 'dip' }) : '';
   const betaCard = beta ? card('시장 민감도', `<div class="dstats four">${d.beta.columns.map((c, i) => stat(esc(c), esc(beta.values[i]), /^[−-]/.test(beta.values[i]) ? 'down' : /^\+/.test(beta.values[i]) ? 'up' : '')).join('')}</div>

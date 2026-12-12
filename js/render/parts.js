@@ -112,6 +112,9 @@ export function action(regime) {
   </div>`;
 }
 
+// 일정 시각(KST) → ms. 시각을 모르면 0
+const evTime = (e) => (e.date && /^\d{1,2}:\d{2}$/.test(e.time || '') ? Date.parse(`${e.date}T${e.time.padStart(5, '0')}:00+09:00`) || 0 : 0);
+
 // 브리핑 날짜 기준 '오늘'·'내일' 이름표
 export function dayLabel(date, base) {
   if (!date) return '';
@@ -124,16 +127,16 @@ export function dayLabel(date, base) {
   return short;
 }
 
-export function schedule(sch, { limit = 0, showDate = false, base = '' } = {}) {
+export function schedule(sch, { limit = 0, showDate = false, base = '', now = 0 } = {}) {
   const events = limit ? sch.events.slice(0, limit) : sch.events;
   const first = base || (events[0] && events[0].date) || '';
   let last = null;
   const rows = events.map((e) => {
     const head = showDate && e.date && e.date !== last
-      ? `<li class="ev-day"><span>${esc(dayLabel(e.date, first))}</span><small>${esc(e.date.slice(5).replace('-', '/'))}</small></li>` : '';
+      ? (() => { const lab = dayLabel(e.date, first); const short = e.date.slice(5).replace('-', '/'); return `<li class="ev-day"><span>${esc(lab)}</span>${lab === short ? '' : `<small>${esc(short)}</small>`}</li>`; })() : '';
     last = e.date || last;
     return `${head}
-    <li class="ev imp-${e.importance}">
+    <li class="ev imp-${e.importance}${now && evTime(e) && evTime(e) < now ? ' past' : ''}">
       <span class="ev-time">${esc(e.time || e.when)}</span>
       <span class="ev-dot" aria-hidden="true"></span>
       <span class="ev-body">${inline(e.title)}${e.expected && e.expected !== '—' ? `<small>${inline(e.expected)}</small>` : ''}</span>

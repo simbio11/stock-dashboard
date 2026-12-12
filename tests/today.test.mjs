@@ -54,7 +54,7 @@ test('게이트와 본문이 다르면 기본은 "정해야 해요" + 경고', (
   const cash = p.facts.find((f) => f.key === 'cash');
   // 현금 1000 + SGOV 1000 = 2000 / (보유 2100 + 현금 1000) = 65%
   assert.equal(cash.label, '현금·SGOV');
-  assert.equal(cash.value, '65%');
+  assert.equal(cash.value, '64.5%');
   assert.match(cash.note, /2회분/);
   assert.match(p.marketNote, /12\/14\(월\) 밤 11:30/);
   assert.ok(p.facts.some((f) => f.key === 'gate' && f.src === '12/11 브리핑'));

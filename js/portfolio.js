@@ -114,9 +114,9 @@ export function pfFields(pf, fx = 0) {
     f[`acc.${acc}.day`] = { text: a.dayPl === null ? '—' : pct(a.dayPct), cls: a.dayPl === null ? 'flat' : dirOf(a.dayPl) };
   }
   for (const r of pf.rows) {
-    f[`row.${r.id}.price`] = { text: r.price ? usd(r.price) : '가격 없음' };
+    f[`row.${r.id}.price`] = { text: r.price ? usd(r.price) : '현재가 —' };
     f[`row.${r.id}.value`] = { text: usd(r.value) };
-    f[`row.${r.id}.pl`] = { text: `${usdSigned(r.pl)} (${pct(r.plPct)})`, cls: dirOf(r.pl) };
+    f[`row.${r.id}.pl`] = r.noPrice ? { text: '산 값으로 셈', cls: 'flat' } : { text: `${usdSigned(r.pl)} (${pct(r.plPct)})`, cls: dirOf(r.pl) };
     f[`row.${r.id}.day`] = { text: r.dayPl === null ? '오늘 —' : `오늘 ${pct(r.dayPct)}`, cls: r.dayPl === null ? 'flat' : dirOf(r.dayPl) };
     f[`row.${r.id}.weight`] = { text: `${r.weight.toFixed(1)}%` };
   }

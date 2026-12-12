@@ -45,20 +45,27 @@ function actionTiles(d) {
     </a>`).join('')}</div>`;
 }
 
-export function renderHome(d, { account = renderAccountLine(), extra = '' } = {}) {
+const md = (date) => `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`;
+
+export function renderHome(d, { account = renderAccountLine(), extra = '', today = '', now = 0, weekly = '' } = {}) {
   if (!d) {
     return `${account}${extra}${card('오늘의 브리핑', '<div class="empty">아직 브리핑이 없어요.</div>', { icon: 'briefing' })}`;
   }
   const keyInd = d.indicators.slice(0, 8);
   const b = d.flows && d.flows.breadth;
+  // 오늘(한국 시각)보다 오래된 브리핑이면 '오늘 밤' 대신 그 날짜로 부르고, 지난 일정은 흐리게
+  const stale = !!today && d.date < today;
+  const night = stale ? `${md(d.date)}(${esc(d.weekday || '')}) 밤` : '오늘 밤';
+  const staleNote = stale ? `<div class="stale-note">${icon('info')}<span>${md(d.date)} 브리핑이 가장 최근이에요.${weekly ? ` <a href="#/weekly/${esc(weekly)}">${md(weekly)} 주간 마감 보기</a>` : ''}</span></div>` : '';
   return `
     <div class="date-line">${icon('clock')}${esc(fmtDate(d.date, d.weekday))} 브리핑${d.regime.as_of ? ` · 장세 기준 ${esc(d.regime.as_of.slice(11))}` : ''}</div>
+    ${staleNote}
     ${account}
     ${extra}
     ${hero(d)}
     ${card('주요 지표', `${indicators(keyInd, { compact: true })}${b ? breadth(b) : ''}<a class="more-link" href="#/chart">실시간 시세는 차트 탭에서${icon('chev-r')}</a>`, { icon: 'pulse', sub: `브리핑 ${Number(d.date.slice(5, 7))}/${Number(d.date.slice(8, 10))} · 직전 마감` })}
     ${card('체온계 · 위험 게이트', `${action(d.regime)}${actionTiles(d)}`, { icon: 'shield', sub: '오늘 할 행동' })}
-    ${card('오늘 밤 일정', schedule(d.schedule, { showDate: true, base: d.date }), { icon: 'calendar', sub: 'KST' })}
-    ${card('오늘 밤 시나리오', scenarios(d.scenarios), { icon: 'branch' })}
+    ${card(`${night} 일정`, schedule(d.schedule, { showDate: true, base: stale ? today : d.date, now }), { icon: 'calendar', sub: stale ? 'KST · 지난 일정' : 'KST' })}
+    ${card(`${night} 시나리오`, scenarios(d.scenarios), { icon: 'branch' })}
     <a class="more-link" href="#/briefing/${esc(d.date)}">전체 브리핑 보기${icon('chev-r')}</a>`;
 }

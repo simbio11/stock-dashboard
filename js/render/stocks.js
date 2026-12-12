@@ -66,8 +66,11 @@ export function favButton(ticker, on) {
 export function stopChip(r) {
   const s = stopOf(r);
   if (s === null) return '';
-  const gap = typeof r.price === 'number' && r.price ? ((s - r.price) / r.price) * 100 : null;
-  return `<span class="stop-chip">${icon('flag')}손절 <b>${fmtNum(s)}</b>${gap === null ? '' : `<small>${gap >= 0 ? '+' : '−'}${Math.abs(gap).toFixed(1)}%</small>`}</span>`;
+  // 현재가가 손절가 아래면 "이미 n% 아래", 위면 "n% 남음" (손절가까지 떨어질 여유)
+  const has = typeof r.price === 'number' && r.price > 0;
+  const below = has && r.price < s;
+  const gap = has ? (below ? ((s - r.price) / s) * 100 : ((r.price - s) / r.price) * 100) : null;
+  return `<span class="stop-chip${below ? ' below' : ''}">${icon('flag')}손절 <b>${fmtNum(s)}</b>${gap === null ? '' : `<small>${below ? `이미 ${gap.toFixed(1)}% 아래` : `${gap.toFixed(1)}% 남음`}</small>`}</span>`;
 }
 
 export function stockLink(ticker, date = '') {

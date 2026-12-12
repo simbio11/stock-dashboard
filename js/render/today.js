@@ -26,7 +26,7 @@ export function planCard(plan, { todos = [], limit = 3, title = '오늘 할 일'
     <div class="plan-head"><span class="plan-ic">${icon(m.icon)}</span><p class="plan-line">${esc(plan.headline)}</p></div>
     ${plan.detail ? `<p class="plan-detail">${esc(plan.detail)}</p>` : ''}
     ${plan.facts.length ? `<div class="plan-facts">${plan.facts.map(fact).join('')}</div>` : ''}
-    ${plan.warnings.map((w) => `<p class="plan-warn">${icon('alert')}<span>${esc(w.text)}${w.link ? ` <a href="${esc(w.link)}">정하기</a>` : ''}</span></p>`).join('')}
+    ${plan.warnings.map((w) => `<p class="plan-warn">${icon('alert')}<span>${esc(w.text)}${w.link ? ` <a href="${esc(w.link)}">${esc(w.linkText || '정하기')}</a>` : ''}</span></p>`).join('')}
     ${todos.length ? todoList(todos, { limit }) : ''}
     <p class="plan-foot">${plan.marketNote ? `${icon('clock')}${esc(plan.marketNote)} · ` : ''}내가 설정에 적은 규칙으로 계산해요. 투자 조언이 아니에요.${setupLink ? ` <a href="#/settings?to=strategy">설정하기</a>` : ''}</p>
   </section>`;

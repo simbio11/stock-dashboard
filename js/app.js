@@ -58,7 +58,7 @@ export function liveContext({ d, state, quotes }) {
 
 export function createApp({
   fetchJson, root, onRendered = () => {}, prefs = memoryPrefs(), store = createStore(), hub = createHub(),
-  demo = false, theme = () => 'light',
+  demo = false, theme = () => 'light', now = () => Date.now(),
 }) {
   let seeded = '';
   async function load(path) {
@@ -85,7 +85,10 @@ export function createApp({
       const extra = mine ? planCard(c.plan, { todos, limit: 3 }) : '';
       // 보유 종목이 없으면 계좌 줄 대신 첫 안내를 보여 준다
       const account = !c.pf.rows.length && !demo ? welcomeCard() : accountLine(c.pf, c.fx);
-      return renderHome(d, { account, extra });
+      const t = now();
+      const today = new Date(t + 9 * 3600 * 1000).toISOString().slice(0, 10);
+      const weekly = idx.latest_weekly && d && idx.latest_weekly > d.date ? idx.latest_weekly : '';
+      return renderHome(d, { account, extra, today, now: t, weekly });
     }
     if (route.tab === 'briefing') {
       if (route.kind === 'weekly') {

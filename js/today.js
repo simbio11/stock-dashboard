@@ -62,7 +62,7 @@ export function todayPlan({ d, state, pf, quotes = {}, fx = 0, now = Date.now() 
     const rounds = g.set && g.perRound > 0 ? Math.floor(wait / g.perRound) : null;
     facts.push({
       key: 'cash', label,
-      value: total > 0 ? `${((wait / total) * 100).toFixed(0)}%` : usd(wait, 0),
+      value: total > 0 ? `${((wait / total) * 100).toFixed(1)}%` : usd(wait, 0),
       note: [usd(wait, 0), rounds !== null ? `${rounds}회분` : '', cash.known ? '' : '현금 모름'].filter(Boolean).join(' · '),
       src: cash.note || '',
     });
@@ -123,6 +123,19 @@ export function todayPlan({ d, state, pf, quotes = {}, fx = 0, now = Date.now() 
       if (extraN) detail = `QQQ가 고점 대비 −${dd.dd.toFixed(1)}%라 ${extraN}회분을 앞당기는 내 기준(−${hit.dd}%)에 닿았어요.`;
     }
     if (last && level !== 'info') facts.push({ key: 'last', label: '지난 회차', value: md(last), note: st.qld.every });
+    // 사려는 QLD 자체가 손절선 근처·아래이거나 브리핑이 신규 보류로 보면 같이 알린다
+    if (level === 'go' || level === 'hold') {
+      const q = pf.rows.find((r) => r.ticker === 'QLD' && r.stopState);
+      const mr = d && d.master_table ? d.master_table.rows.find((r) => r.ticker === 'QLD') : null;
+      const parts = [];
+      if (q) {
+        const gap = Math.abs((q.price - q.stop) / q.stop) * 100;
+        const whose = q.stopFrom === 'mine' ? '내 손절가' : '브리핑 손절가';
+        parts.push(`QLD가 ${whose} ${usd(q.stop)} ${q.stopState === 'below' ? `아래(${gap.toFixed(1)}%)` : `근처(${gap.toFixed(1)}%)`}예요`);
+      }
+      if (mr && mr.action_type === 'alert') parts.push('브리핑 종목표는 QLD를 VAL 이탈·신규 보류로 봐요');
+      if (parts.length) warnings.push({ key: 'qld', text: `${parts.join('. ')}. 분할매수 규칙과 손절 기준이 부딪히니 회차 전에 확인해요.`, link: '#/stock/QLD', linkText: 'QLD 보기' });
+    }
     if ((level === 'go' || level === 'hold') && (cash.known || sgov > 0) && wait < amount) {
       warnings.push({ key: 'short', text: `현금${sgov > 0 ? '·SGOV' : ''}(${usd(wait, 0)})가 이번 회차 금액보다 적어요.` });
     }
