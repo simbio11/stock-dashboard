@@ -95,3 +95,11 @@ test('종목 이름: 티커 대신 한글 이름, 티커는 작게 함께', asyn
     if (['NVDA', 'MSFT', 'AAPL', 'JPM', 'KO', 'MSTR', 'QLD'].includes(r.ticker)) assert.ok(out.includes(`class="nm">${nameOf(r.ticker)}<`), r.ticker);
   }
 });
+
+test('애니메이션 이름이 겹치지 않음 (나중 것이 앞 것을 덮어 화면이 밀리지 않게)', () => {
+  const css = readFileSync(join(ROOT, 'css/app.css'), 'utf8');
+  const names = [...css.matchAll(/@keyframes\s+([\w-]+)/g)].map((m) => m[1]);
+  const dup = names.filter((n, i) => names.indexOf(n) !== i);
+  assert.deepEqual(dup, []);
+  assert.match(css, /\[hidden\]\s*\{\s*display:\s*none\s*!important/, 'hidden 속성이 display 규칙보다 이김');
+});
