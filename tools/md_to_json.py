@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
 """브리핑 마크다운(구글 문서에서 내보낸 것) → briefing JSON 변환기.
 
-샘플 데이터를 원문에서 그대로 옮기기 위한 임시 도구다. 최종적으로는 PC의 브리핑
-스크립트가 docs/SCHEMA.md 형식의 JSON을 직접 내보내는 것이 목표다.
+PC의 브리핑 스크립트가 구글 드라이브에 올리는 문서("주식 브리핑-날짜",
+"미장 주간 마감-날짜")를 마크다운(text/markdown)으로 내보내 그대로 넣으면 된다.
+드라이브 내보내기에 생기는 역슬래시 이스케이프(\\+ \\~ 등)와 ~~ 는 unescape()가 되돌린다.
 
 사용:
   python3 tools/md_to_json.py daily  <md 파일> <출력 json>
   python3 tools/md_to_json.py weekly <md 파일> <출력 json>
+  python3 tools/md_to_json.py auto   <md 파일> <출력 json>   (제목으로 일간·주간 구분)
+
+새 브리핑을 앱에 올릴 때는 tools/publish.py 를 쓴다(변환·검사·목록 갱신을 한 번에).
 """
 from __future__ import annotations
 
@@ -618,6 +622,18 @@ def daily(md: str) -> dict:
 
 
 # ---------------------------------------------------------------- 주간
+def week_gate_note(rg_lines: list[str]) -> str | None:
+    """주중 게이트 안내 상자. 게이트가 바뀐 주는 [!important], 유지된 주는 [!info] 로 나온다."""
+    for ln in rg_lines:
+        u = unescape(ln)
+        for tag in ("[!important]", "[!info]"):
+            if tag in u:
+                rest = clean(u.split(tag, 1)[1])
+                if tag == "[!important]" or rest.startswith("주중"):
+                    return rest
+    return None
+
+
 def weekly(md: str) -> dict:
     lines = md.split("\n")
     title_line = next(ln for ln in lines if ln.startswith("# "))
@@ -640,7 +656,7 @@ def weekly(md: str) -> dict:
     therm = parse_thermometer(next(ln for ln in ind_lines if ln.startswith("🧭 체온계")))
 
     rg_t, rg_lines = find("🌡️ 장세 온도계")
-    transition = next((clean(unescape(ln).split("[!important]", 1)[1]) for ln in rg_lines if "[!important]" in unescape(ln)), None)
+    transition = week_gate_note(rg_lines)
     body_line = next(ln for ln in rg_lines if ln.startswith("**①"))
     items = parse_regime_items(clean(body_line))
     action_line = next((clean(ln) for ln in rg_lines if ln.startswith("→ **행동**")), None)
@@ -726,11 +742,29 @@ def weekly(md: str) -> dict:
     }
 
 
+def detect_kind(md: str) -> str:
+    """제목 줄로 일간·주간을 가린다. 드라이브 문서 이름과 같은 규칙이다."""
+    title = next((ln for ln in md.split("\n") if ln.startswith("# ")), "")
+    if "주간 마감" in title:
+        return "weekly"
+    if "브리핑" in title:
+        return "daily"
+    raise ValueError(f"브리핑 제목을 찾지 못했습니다: {title[:60]!r}")
+
+
+def convert(md: str, kind: str = "auto") -> dict:
+    """구글 드라이브에서 마크다운으로 내보낸 브리핑 문서를 JSON으로 바꾼다."""
+    md = md.lstrip("\ufeff").replace("\r\n", "\n")
+    if kind == "auto":
+        kind = detect_kind(md)
+    return daily(md) if kind == "daily" else weekly(md)
+
+
 def main() -> None:
     kind, src, dst = sys.argv[1], sys.argv[2], sys.argv[3]
     with open(src, encoding="utf-8") as f:
         md = f.read()
-    data = daily(md) if kind == "daily" else weekly(md)
+    data = convert(md, kind)
     with open(dst, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
         f.write("\n")

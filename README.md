@@ -54,13 +54,15 @@ data/weekly/YYYY-MM-DD.json
 npm install
 npm test                    # 스키마 검사 + 화면 그리기 + 실시간·포트폴리오·중계 서버 테스트
 python3 tools/validate.py   # 파이썬으로 스키마 검사 (pip install jsonschema)
+python3 -m unittest discover -s tests/py   # 드라이브 문서 변환 시험
 ```
 
 푸시할 때마다 GitHub Actions가 같은 테스트를 돌립니다.
 
 ## 도구
 
-- `tools/md_to_json.py` — 브리핑 md를 JSON으로 바꾸는 임시 변환기
+- `tools/publish.py` — 드라이브에서 받은 브리핑 md를 변환·검사해 `data/`에 넣고 목록 갱신 ([docs/DRIVE-IMPORT.md](docs/DRIVE-IMPORT.md))
+- `tools/md_to_json.py` — 브리핑 md(드라이브 마크다운 내보내기)를 JSON으로 바꾸는 변환기
 - `tools/build_index.py` — `data/index.json` 다시 만들기
 - `tools/validate.py` — 스키마 검사
 - `worker/` — 시세 중계 서버 (Cloudflare Workers)

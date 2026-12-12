@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "latest_daily": "2026-12-11",
-  "latest_weekly": "2026-12-05",
+  "latest_weekly": "2026-12-12",
   "daily": [
     {
       "date": "2026-12-11",
@@ -61,6 +61,14 @@
     }
   ],
   "weekly": [
+    {
+      "date": "2026-12-12",
+      "weekday": "토",
+      "path": "weekly/2026-12-12.json",
+      "summary": "12월 FOMC(+25bp 인상·2027년 50bp+ 추가 인상 시사)와 AI 데이터센터 자금난(Nscale 부지 매각 검토·ERCOT 18건 지연)이 겹치며 주간 기준 S&P 500 −2.66%·나스닥 −1.39%",
+      "thermometer": "yellow",
+      "gate": "매수기회"
+    },
     {
       "date": "2026-12-05",
       "weekday": "토",

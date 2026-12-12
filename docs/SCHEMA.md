@@ -68,7 +68,11 @@
 
 직접 쓰지 않아도 됩니다. `python3 tools/build_index.py` 가 `data/` 를 훑어 다시 만듭니다.
 
-## PC 스크립트가 할 일 (2단계)
+## 지금 쓰는 방식: 드라이브 문서에서 가져오기
+
+PC 스크립트는 그대로 두고, 스크립트가 구글 드라이브에 올리는 문서를 매일 아침 가져와 바꿉니다. 자세한 내용은 [DRIVE-IMPORT.md](DRIVE-IMPORT.md).
+
+## (선택) PC 스크립트가 JSON을 직접 내보내는 방법
 
 1. 브리핑 md를 쓰는 단계에서, 같은 내용을 위 형식의 JSON으로도 저장: `data/briefing/<날짜>.json` (토요일은 `data/weekly/<날짜>.json`).
    - 이미 스크립트 안에 있는 값(`regime_daily.py` 장세 점수, `pick_theme_cards.py` 테마 카드, 지표 표, 일정 등)은 **md로 바꾸기 전 값 그대로** 넣는 것이 가장 정확합니다.
