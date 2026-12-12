@@ -10,6 +10,7 @@ import { createHub, seedFromBriefing } from './live/hub.js';
 import { computePortfolio, briefingLevels, usdKrw } from './portfolio.js';
 import { todayTodos } from './strategy.js';
 import { todayPlan } from './today.js';
+import { riskSummary } from './risk.js';
 import { planCard } from './render/today.js';
 import { card } from './render/parts.js';
 import { renderGuide, welcomeCard } from './render/guide.js';
@@ -53,7 +54,8 @@ export function liveContext({ d, state, quotes }) {
   const fx = usdKrw(quotes, state.settings, d);
   const todos = todayTodos({ d, state, pf, quotes });
   const plan = todayPlan({ d, state, pf, quotes, fx: fx.rate });
-  return { pf, fx: fx.rate, fxSource: fx.source, todos, plan };
+  const risk = riskSummary(pf, d);
+  return { pf, fx: fx.rate, fxSource: fx.source, todos, plan, risk };
 }
 
 export function createApp({

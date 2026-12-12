@@ -9,6 +9,35 @@ import { pfFields, usd, usdSigned, krw, stopWhose } from '../portfolio.js';
 import { glideStatus, sgovWeight, GATE_NAME } from '../strategy.js';
 import { statusRow, srcBadge } from './live-parts.js';
 import { planCard } from './today.js';
+import { LEVERAGE, TECH_GROUPS } from '../risk.js';
+
+// 위험 요약 카드: 실제 노출, 묶음별 쏠림, S&P 하락 시나리오, 손절가까지 남은 손실
+export function riskCard(rk) {
+  if (!rk) return '';
+  const minus = (n) => (n < 0 ? '−' : n > 0 ? '+' : '') + usd(Math.abs(n), 0);
+  const scen = rk.scenarios.map((s) => `<div><span>S&amp;P ${s.spx > 0 ? '+' : '−'}${Math.abs(s.spx)}%면</span><b class="${s.amount < 0 ? 'down' : 'up'}">${minus(s.amount)} <small>(${s.pct >= 0 ? '+' : '−'}${Math.abs(s.pct).toFixed(1)}%)</small></b></div>`).join('');
+  const bars = rk.groups.map((g) => `<li class="${TECH_GROUPS.has(g.name) ? 'tech' : ''}${g.name === '단기채·현금' ? ' cash' : ''}">
+      <span class="rg-name">${esc(g.name)}<small>${esc(g.tickers.join(' · '))}</small></span>
+      <span class="rg-bar"><i style="width:${Math.min(100, g.pct).toFixed(1)}%"></i></span>
+      <b>${g.pct.toFixed(1)}%</b></li>`).join('');
+  const warn = rk.warnings.map((w) => `<p class="plan-warn">${icon('alert')}<span>${esc(w.text)}</span></p>`).join('');
+  const lev = rk.levRows.length ? ` · ${rk.levRows.map((x) => `${x.ticker} ${x.lev}배`).join(', ')}` : '';
+  const notes = [
+    rk.estimated.length ? `${rk.estimated.join(', ')}은(는) 브리핑에 베타가 없어 ${rk.estimated.some((t) => LEVERAGE[t]) ? '레버리지 배수나 ' : ''}1로 어림했어요.` : '',
+    rk.noStop.length ? `손절가가 없는 종목(${rk.noStop.join(', ')})은 손절 손실에서 빠졌어요.` : '',
+    rk.stopFromBrief ? '일부 손절가는 브리핑 값이에요. 설정 > 손절 기준에서 평단 기준으로 바꿀 수 있어요.' : '',
+  ].filter(Boolean).join(' ');
+  return card('위험 요약', `
+    ${warn}
+    <div class="kv-grid">
+      <div><span>실제 주식 노출</span><b>${usd(rk.exposure, 0)} <small>(계좌의 ${rk.exposurePct.toFixed(0)}%)</small></b></div>
+      <div><span>단기채·현금</span><b>${((rk.cash / rk.total) * 100).toFixed(1)}%</b></div>
+      ${scen}
+      <div><span>손절가까지 다 내려가면</span><b class="${rk.toStop > 0 ? 'down' : ''}">${rk.stopCount ? minus(-rk.toStop) : '—'} <small>${rk.stopCount ? `${rk.stopCount}종목 기준` : ''}</small></b></div>
+    </div>
+    <ul class="risk-groups">${bars}</ul>
+    <p class="small muted">노출은 레버리지 배수를 곱한 값이에요${esc(lev)}. 시나리오는 브리핑 베타(S&amp;P +1%일 때 종목 등락)로 어림한 값이라 실제와 달라요. ${esc(notes)}</p>`, { icon: 'shield', sub: '어림', id: 'risk' });
+}
 
 // data-pf="이름" 칸: 처음 그릴 때 글자를 넣고, 시세가 바뀌면 js/live/paint.js가 같은 이름으로 고친다
 const pfx = (f, key, tag = 'span', extra = '') => {
@@ -181,7 +210,7 @@ export function readImportForm(fd) {
   return { tickers, prior };
 }
 
-export function renderPortfolio(d, { state, pf, todos = [], plan = null, fx = 0, fxSource = '', demo = false } = {}) {
+export function renderPortfolio(d, { state, pf, todos = [], plan = null, risk = null, fx = 0, fxSource = '', demo = false } = {}) {
   const names = namesFrom(d);
   const demoBar = demo ? `<div class="notice">${icon('info')}<span>예시 보유 종목으로 보는 중이에요. 저장되지 않아요. <a href="./#/portfolio">내 데이터로 돌아가기</a></span></div>` : '';
   if (!pf.rows.length) {
@@ -198,6 +227,7 @@ export function renderPortfolio(d, { state, pf, todos = [], plan = null, fx = 0,
     ${demoBar}
     ${summary(pf, fx, fxSource)}
     ${plan ? planCard(plan, { todos: todos.filter((t) => t.key !== 'gate' && t.key !== 'glide') }) : card('오늘 할 일', todoList(todos), { icon: 'bolt', sub: d ? `${fmtDate(d.date, d.weekday)} 브리핑` : '' })}
+    ${riskCard(risk)}
     ${card('보유 종목', `${holdingRows(pf, names)}<a class="btn wide" href="#/portfolio/add">${icon('plus')}종목 넣기</a>`, { icon: 'list', sub: '평가금액 큰 순' })}
     ${glideCard(state, pf, d)}
     ${toolsCard()}`;
