@@ -48,7 +48,7 @@ export function memoryPrefs(initial = []) {
 
 // 보유 종목 + 시세 + 브리핑 → 포트폴리오 계산과 오늘 할 일
 export function liveContext({ d, state, quotes }) {
-  const pf = computePortfolio(state.holdings, quotes, { levels: briefingLevels(d), nearPct: state.settings.stopNearPct });
+  const pf = computePortfolio(state.holdings, quotes, { levels: briefingLevels(d), nearPct: state.settings.stopNearPct, myStopPct: state.settings.myStopPct });
   pf.rows.sort((a, b) => b.value - a.value);
   const fx = usdKrw(quotes, state.settings, d);
   const todos = todayTodos({ d, state, pf, quotes });
@@ -106,6 +106,7 @@ export function createApp({
       const past = await Promise.all(dates.map((x) => load(`data/briefing/${x}.json`).catch(() => null)));
       return renderStockDetail(dd, route.ticker, {
         history: historyOf(past, route.ticker), fav: prefs.favs().includes(route.ticker), date: route.date || '',
+        mine: ctx(d).pf.rows.filter((x) => x.ticker === route.ticker),
       });
     }
     if (route.tab === 'stocks') {
@@ -124,10 +125,11 @@ export function createApp({
       return renderChartList(d, opts);
     }
     if (route.kind === 'settings') return renderSettings(state, { status: hub.status });
-    if (route.kind === 'add') return renderHoldingForm(null, d);
+    const formOpts = { myStopPct: state.settings.myStopPct, levels: briefingLevels(d) };
+    if (route.kind === 'add') return renderHoldingForm(null, d, formOpts);
     if (route.kind === 'edit') {
       const h = state.holdings.find((x) => x.id === route.id);
-      return h ? renderHoldingForm(h, d) : `<section class="card"><div class="empty">${icon('alert')}<p>그 종목을 찾지 못했어요.</p><a class="btn" href="#/portfolio">포트폴리오로</a></div></section>`;
+      return h ? renderHoldingForm(h, d, formOpts) : `<section class="card"><div class="empty">${icon('alert')}<p>그 종목을 찾지 못했어요.</p><a class="btn" href="#/portfolio">포트폴리오로</a></div></section>`;
     }
     return renderPortfolio(d, { state, ...ctx(d), demo });
   }

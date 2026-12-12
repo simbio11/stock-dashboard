@@ -164,6 +164,16 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
       if (parseRoute(location.hash).kind !== 'detail') go({ keepScroll: true });
       return;
     }
+    // 종목 고치기: 손절가 도움 버튼
+    const fill = e.target.closest('[data-fill-stop],[data-fill-stop-pct]');
+    if (fill) {
+      const form = fill.closest('form');
+      const avg = Number(String(form.elements.avg.value).replace(/[,$\s]/g, ''));
+      const v = fill.hasAttribute('data-fill-stop-pct') ? (avg > 0 ? (avg * (1 - Number(fill.dataset.fillStopPct) / 100)).toFixed(2) : '') : fill.dataset.fillStop;
+      if (fill.hasAttribute('data-fill-stop-pct') && !(avg > 0)) { formError(form, '평단을 먼저 넣어 주세요.'); return; }
+      form.elements.stop.value = v;
+      return;
+    }
     const t = e.target.closest('[data-del-holding],[data-del-round],[data-backup="export"],[data-reset],[data-reveal]');
     if (!t) return;
     if (t.dataset.delHolding) {
@@ -263,6 +273,14 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
   });
 
   document.addEventListener('input', (e) => {
+    // 평단을 바꾸면 손절가 도움 버튼의 값도 바꾼다
+    if (e.target.name === 'avg' && e.target.closest('form[data-form="holding"]')) {
+      const avg = Number(String(e.target.value).replace(/[,$\s]/g, ''));
+      e.target.form.querySelectorAll('[data-stop-preview]').forEach((b) => {
+        b.textContent = avg > 0 ? '$' + (avg * (1 - Number(b.dataset.stopPreview) / 100)).toFixed(2) : '';
+      });
+      return;
+    }
     if (!e.target.matches('.stock-search')) return;
     searchText = e.target.value;
     applySearch(main(), searchText);

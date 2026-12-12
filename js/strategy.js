@@ -1,5 +1,5 @@
 // 전략 추적 (순수 계산): QLD 글라이드 회차, SGOV 비중, 위험 게이트별 오늘 할 일.
-import { usd } from './portfolio.js';
+import { usd, usdSigned, stopWhose } from './portfolio.js';
 
 export const GATE_NAME = { green: '통과', yellow: '매수기회', red: '위험' };
 
@@ -94,9 +94,11 @@ export function todayTodos({ d, state, pf, quotes = {} }) {
   }
   for (const r of pf.rows) {
     // 브리핑 손절가는 시장 거래량 분포(VAL×0.97) 기준이라 내 평단과 상관없다. 이미 지나간 값이면 참고로만 보여 준다.
-    if (r.stopState === 'below' && r.stopFrom === 'briefing') out.push({ key: `stop-${r.id}`, ticker: r.ticker, level: 'hold', title: `${r.ticker} 브리핑 손절선 아래 ${(((r.stop - r.price) / r.stop) * 100).toFixed(1)}%`, text: `브리핑 손절가 ${usd(r.stop)}는 시장 거래량 기준이라 내 평단과 무관해요. 내 손절가를 정해 두면 그걸로 봐요.`, link: `#/portfolio/edit/${r.id}` });
-    else if (r.stopState === 'below') out.push({ key: `stop-${r.id}`, ticker: r.ticker, level: 'stop', title: `${r.ticker} 내 손절선 아래`, text: `현재 ${usd(r.price)} · 내 손절가 ${usd(r.stop)}` });
-    else if (r.stopState === 'near') out.push({ key: `stop-${r.id}`, ticker: r.ticker, level: 'hold', title: `${r.ticker} 손절선 근처`, text: `현재 ${usd(r.price)} · ${r.stopFrom === 'briefing' ? '브리핑 손절가(시장 거래량 기준)' : '내 손절가'} ${usd(r.stop)}까지 ${(((r.price - r.stop) / r.stop) * 100).toFixed(1)}%` });
+    const gapBelow = r.stop ? (((r.stop - r.price) / r.stop) * 100).toFixed(1) : '';
+    const atStop = Number.isFinite(r.atStop) ? ` · 그 값에 팔면 ${usdSigned(r.atStop)}` : '';
+    if (r.stopState === 'below' && r.stopFrom === 'briefing') out.push({ key: `stop-${r.id}`, ticker: r.ticker, level: 'hold', title: `${r.ticker} 브리핑 손절선 아래 ${gapBelow}%`, text: `브리핑 손절가 ${usd(r.stop)}는 시장 거래량 기준이라 내 평단과 무관해요. 설정에서 평단 기준 손절을 켜거나 이 종목 손절가를 정해 두면 그걸로 봐요.`, link: `#/portfolio/edit/${r.id}` });
+    else if (r.stopState === 'below') out.push({ key: `stop-${r.id}`, ticker: r.ticker, level: 'stop', title: `${r.ticker} 내 손절선 아래 ${gapBelow}%`, text: `현재 ${usd(r.price)} · ${stopWhose(r)} ${usd(r.stop)}${atStop}`, link: `#/stock/${r.ticker}` });
+    else if (r.stopState === 'near') out.push({ key: `stop-${r.id}`, ticker: r.ticker, level: 'hold', title: `${r.ticker} 손절선 근처`, text: `현재 ${usd(r.price)} · ${r.stopFrom === 'briefing' ? '브리핑 손절가(시장 거래량 기준)' : stopWhose(r)} ${usd(r.stop)}까지 ${(((r.price - r.stop) / r.stop) * 100).toFixed(1)}%${r.stopFrom === 'briefing' ? '' : atStop}` });
   }
   const seen = new Set();
   for (const r of pf.rows) {

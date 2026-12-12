@@ -2,7 +2,7 @@
 // 브리핑의 위험 게이트 + 내 QLD 글라이드 회차 + 내 현금·SGOV 비중을 합쳐 행동 하나로 정리한다.
 // 판단 규칙은 사용자가 설정에 적은 것만 쓴다. 투자 조언이 아니라 내 규칙을 따라가는 도우미.
 import { glideStatus, qqqDrawdown, accelHit, GATE_NAME } from './strategy.js';
-import { usd } from './portfolio.js';
+import { usd, stopWhose } from './portfolio.js';
 import { accountName } from './store.js';
 import { usMarket, nextUsOpen, seoulWhen } from './live/markets.js';
 
@@ -130,7 +130,7 @@ export function todayPlan({ d, state, pf, quotes = {}, fx = 0, now = Date.now() 
       const parts = [];
       if (q) {
         const gap = Math.abs((q.price - q.stop) / q.stop) * 100;
-        const whose = q.stopFrom === 'mine' ? '내 손절가' : '브리핑 손절가';
+        const whose = stopWhose(q);
         parts.push(`QLD가 ${whose} ${usd(q.stop)} ${q.stopState === 'below' ? `아래(${gap.toFixed(1)}%)` : `근처(${gap.toFixed(1)}%)`}예요`);
       }
       if (mr && mr.action_type === 'alert') parts.push('브리핑 종목표는 QLD를 VAL 이탈·신규 보류로 봐요');

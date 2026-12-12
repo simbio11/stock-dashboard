@@ -5,7 +5,7 @@ import { card } from './parts.js';
 import { avatar } from './stocks.js';
 import { nameOf, namesFrom } from '../names.js';
 import { ACCOUNTS, accountName, EXAMPLE_GATE_TODO, EXAMPLE_ACCEL } from '../store.js';
-import { pfFields, usd, krw } from '../portfolio.js';
+import { pfFields, usd, usdSigned, krw, stopWhose } from '../portfolio.js';
 import { glideStatus, sgovWeight, GATE_NAME } from '../strategy.js';
 import { statusRow, srcBadge } from './live-parts.js';
 import { planCard } from './today.js';
@@ -84,9 +84,10 @@ function holdingRows(pf, names) {
         ${pfx(f, `row.${r.id}.price`, 'span', 'hold-price')}
         ${pfx(f, `row.${r.id}.day`, 'span', 'hold-day')}
         <span class="hold-src">${r.noPrice ? '<span class="src src-off">가격 없음</span>' : srcBadge({ source: r.source, delay: r.delay })}</span>
-        ${r.stop ? `<span class="stop-chip ${r.stopState || ''}">${icon(r.stopState ? 'alert' : 'shield')}손절 ${usd(r.stop)}${r.stopState === 'below' ? ' 아래' : r.stopState === 'near' ? ' 근처' : ''}</span>` : ''}
+        ${r.stop ? `<span class="stop-chip ${r.stopState || ''}" title="${esc(stopWhose(r))}">${icon(r.stopState ? 'alert' : 'shield')}손절 ${usd(r.stop)}${r.stopState === 'below' ? ' 아래' : r.stopState === 'near' ? ' 근처' : ''}<small>${esc(stopWhose(r, true))}</small></span>` : ''}
         <a class="mini-btn" href="#/portfolio/edit/${esc(r.id)}" aria-label="${esc(r.ticker)} 고치기">고치기</a>
       </div>
+      ${r.stop && r.stopFrom !== 'briefing' && Number.isFinite(r.atStop) ? `<p class="hold-stop small muted">손절가에 팔면 산 값 대비 <b class="${r.atStop >= 0 ? 'up' : 'down'}">${usdSigned(r.atStop)}</b>${r.briefStop ? ` · 브리핑 손절가 ${usd(r.briefStop)}` : ''}</p>` : ''}
     </li>`).join('')}</ul>`;
 }
 
@@ -202,7 +203,7 @@ export function renderPortfolio(d, { state, pf, todos = [], plan = null, fx = 0,
     ${toolsCard()}`;
 }
 
-export function renderHoldingForm(h = null, d = null) {
+export function renderHoldingForm(h = null, d = null, { myStopPct = 0, levels = {} } = {}) {
   const names = namesFrom(d);
   const isNew = !h;
   const v = h || { id: '', ticker: '', account: 'toss', qty: '', avg: '', stop: null };
@@ -219,7 +220,8 @@ export function renderHoldingForm(h = null, d = null) {
           <label><span>수량(주)</span><input name="qty" inputmode="decimal" value="${esc(v.qty)}" required></label>
           <label><span>평단($)</span><input name="avg" inputmode="decimal" value="${esc(v.avg)}" required></label>
         </div>
-        <label><span>내 손절가($) <small>비우면 브리핑 손절가</small></span><input name="stop" inputmode="decimal" value="${esc(v.stop || '')}"></label>
+        <label><span>내 손절가($) <small>${myStopPct > 0 ? `비우면 평단 −${myStopPct}%` : '비우면 브리핑 손절가'}</small></span><input name="stop" inputmode="decimal" value="${esc(v.stop || '')}"></label>
+        ${stopHints(v, myStopPct, levels)}
         <p class="form-err small" role="alert" hidden></p>
         <div class="btn-row">
           <button class="btn primary" type="submit">${icon('check')}저장</button>
@@ -228,6 +230,20 @@ export function renderHoldingForm(h = null, d = null) {
       </form>
       <p class="small muted">${icon('lock')}이 기기에만 저장돼요.</p>
     </section>`;
+}
+
+// 손절가 고르기 도움: 평단 −n% 몇 가지와 브리핑 값. 누르면 칸에 채운다(평단을 바꾸면 다시 계산).
+export function stopHints(v, myStopPct = 0, levels = {}) {
+  const pcts = [...new Set([myStopPct, 5, 8, 10, 15].filter((x) => x > 0))].slice(0, 4);
+  const brief = v.ticker && levels[v.ticker] ? levels[v.ticker].stop : null;
+  const avg = Number(v.avg) || 0;
+  const btn = (p) => `<button class="chip-btn" type="button" data-fill-stop-pct="${p}">평단 −${p}%<b data-stop-preview="${p}">${avg ? usd(avg * (1 - p / 100)) : ''}</b></button>`;
+  return `<div class="stop-hints" data-stop-hints>
+    ${pcts.map(btn).join('')}
+    ${brief ? `<button class="chip-btn" type="button" data-fill-stop="${brief}">브리핑<b>${usd(brief)}</b></button>` : ''}
+    <button class="chip-btn" type="button" data-fill-stop="">비우기</button>
+  </div>
+  <p class="small muted">브리핑 손절가는 시장 거래량(VAL) 기준이라 내 평단과 상관없어요. 내가 감당할 손실로 정하려면 평단 기준을 골라요.</p>`;
 }
 
 export function renderSettings(state, { status = {} } = {}) {
@@ -243,12 +259,15 @@ export function renderSettings(state, { status = {} } = {}) {
           <span class="key-row"><input name="finnhubKey" type="password" value="${esc(s.finnhubKey)}" autocomplete="off" spellcheck="false" placeholder="키를 붙여 넣기"><button class="mini-btn" type="button" data-reveal>보기</button></span></label>
         <label><span>중계 서버 주소 <small>선택 · 지수·환율 실시간용. 없어도 돼요</small></span>
           <input name="relayUrl" type="url" value="${esc(s.relayUrl)}" placeholder="https://pythia-relay.○○.workers.dev"></label>
-        <div class="form-2">
-          <label><span>환율(원) <small>중계 서버 없을 때</small></span><input name="usdkrw" inputmode="decimal" value="${s.usdkrw || ''}" placeholder="브리핑 값"></label>
-          <label><span>손절선 근처(%)</span><input name="stopNearPct" inputmode="decimal" value="${s.stopNearPct}"></label>
-        </div>
+        <label><span>환율(원) <small>중계 서버 없을 때</small></span><input name="usdkrw" inputmode="decimal" value="${s.usdkrw || ''}" placeholder="브리핑 값"></label>
         ${statusRow(status)}
         <p class="small muted">${icon('lock')}키는 이 기기에만 저장되고 Finnhub에만 보내요.</p>`, { icon: 'bolt' })}
+      ${card('손절 기준', `
+        <div class="form-2">
+          <label><span>평단 기준 손절(%) <small>비우면 브리핑 손절가</small></span><input name="myStopPct" inputmode="decimal" value="${s.myStopPct || ''}" placeholder="예: 8"></label>
+          <label><span>손절선 근처(%)</span><input name="stopNearPct" inputmode="decimal" value="${s.stopNearPct}"></label>
+        </div>
+        <p class="small muted">예를 들어 8을 넣으면 평단 $100인 종목은 $92가 손절가예요. 종목마다 따로 적은 손절가가 먼저고, SGOV 같은 단기채는 빼요. 브리핑 손절가는 참고로만 같이 보여요.</p>`, { icon: 'shield', id: 'stops' })}
       ${card('QLD 글라이드 규칙', `
         <div class="form-2">
           <label><span>총액($)</span><input name="budget" inputmode="decimal" value="${q.budget || ''}" placeholder="예: 20000"></label>
@@ -280,7 +299,7 @@ export function readSettingsForm(fd) {
   const g = (k) => (fd.get(k) ?? '').toString();
   const accel = [0, 1, 2].map((i) => ({ dd: Number(g(`dd${i}`)), extra: Number(g(`extra${i}`)) })).filter((a) => a.dd > 0 && a.extra > 0);
   return {
-    settings: { finnhubKey: g('finnhubKey'), relayUrl: g('relayUrl'), usdkrw: g('usdkrw'), stopNearPct: g('stopNearPct') || 3 },
+    settings: { finnhubKey: g('finnhubKey'), relayUrl: g('relayUrl'), usdkrw: g('usdkrw'), stopNearPct: g('stopNearPct') || 3, myStopPct: g('myStopPct') || 0 },
     strategy: {
       sgovTarget: g('sgovTarget'),
       extraCash: g('extraCash'),

@@ -5,6 +5,31 @@ import { card } from './parts.js';
 import { ACTION_META } from './home.js';
 import { nameOf, namesFrom } from '../names.js';
 import { avatar, favButton, levelBar, stopOf, distances } from './stocks.js';
+import { usd, usdSigned, pct, dirOf, stopWhose } from '../portfolio.js';
+import { accountName } from '../store.js';
+
+// 내 보유: 수량·평단·손익과 내 기준 손절가. 브리핑 손절가와 따로 보여 준다.
+export function mineCard(rows = []) {
+  if (!rows.length) return '';
+  const body = rows.map((m) => {
+    const dist = m.stop && m.price ? ((m.price - m.stop) / m.price) * 100 : null;
+    const stopLine = m.stop
+      ? `<div class="kv-grid">
+          <div><span>${esc(stopWhose(m))}</span><b>${usd(m.stop)}</b></div>
+          <div><span>지금 가격에서</span><b class="${dist !== null && dist < 0 ? 'down' : ''}">${dist === null ? '—' : dist < 0 ? `이미 ${Math.abs(dist).toFixed(1)}% 아래` : `${dist.toFixed(1)}% 남음`}</b></div>
+          <div><span>그 값에 팔면</span><b class="${dirOf(m.atStop)}">${Number.isFinite(m.atStop) ? usdSigned(m.atStop) : '—'}</b></div>
+          ${m.briefStop && m.stopFrom !== 'briefing' ? `<div><span>브리핑 손절가</span><b>${usd(m.briefStop)}</b></div>` : ''}
+        </div>`
+      : `<p class="small muted">손절가가 없어요.</p>`;
+    return `<div class="mine-row">
+      <div class="mine-top"><b>${esc(accountName(m.account))} · ${m.qty.toLocaleString('en-US')}주 · 평단 ${usd(m.avg)}</b><a class="mini-btn" href="#/portfolio/edit/${esc(m.id)}">손절가 정하기</a></div>
+      <p class="small">${m.noPrice ? '<span class="muted">현재가를 몰라 손익을 계산하지 못했어요.</span>' : `현재 ${usd(m.price)} · 손익 <b class="${dirOf(m.pl)}">${usdSigned(m.pl)} (${pct(m.plPct)})</b>`}</p>
+      ${stopLine}
+      ${m.stopFrom === 'briefing' ? '<p class="small muted">지금은 브리핑 손절가로 보고 있어요. 시장 거래량 기준이라 내 평단과 상관없어요. 설정 &gt; 손절 기준에서 평단 기준을 켜거나 이 종목만 정할 수 있어요.</p>' : ''}
+    </div>`;
+  }).join('');
+  return card('내 보유', body, { icon: 'wallet', sub: '이 기기에만 저장' });
+}
 
 // master_table.extra 의 "`MSFT` 목표 636.55 (+44.1%) · 실적 01/26–02/01 D-46 · `AAPL` …" 에서 한 종목 몫만
 export function analystFor(extra, ticker) {
@@ -70,10 +95,10 @@ function historyList(hist) {
 
 const field = (label, v) => (v ? `<div class="kv"><span>${label}</span><div>${inline(v)}</div></div>` : '');
 
-export function renderStockDetail(d, ticker, { history = [], fav = false, date = '' } = {}) {
+export function renderStockDetail(d, ticker, { history = [], fav = false, date = '', mine = [] } = {}) {
   const back = `<a class="back-link" href="${date ? `#/stocks/${date}` : '#/stocks'}">${icon('back')}종목 목록</a>`;
   const r = d && d.master_table.rows.find((x) => x.ticker === ticker);
-  if (!r) return `${back}${card('종목', `<div class="empty">${icon('info')}<p>${esc(ticker)}은(는) 이 날 브리핑 종목표에 없어요.</p></div>`, { icon: 'star' })}`;
+  if (!r) return `${back}${mineCard(mine)}${card('종목', `<div class="empty">${icon('info')}<p>${esc(ticker)}은(는) 이 날 브리핑 종목표에 없어요.</p></div>`, { icon: 'star' })}`;
   const names = namesFrom(d);
   const name = nameOf(ticker, names);
   const stop = stopOf(r);
@@ -121,5 +146,5 @@ export function renderStockDetail(d, ticker, { history = [], fav = false, date =
   const popCard = pop ? card('실시간 인기', `<div class="dstats">${stat('순위', `${pop.rank}위`)}${stat('등락률', esc(pop.change), pop.dir === 'up' ? 'up' : pop.dir === 'down' ? 'down' : '')}${stat('거래대금', esc(pop.turnover))}</div>`, { icon: 'flame' }) : '';
   const histCard = history.length ? card('날짜별 판정 흐름', `${sparkline(history)}${historyList(history)}`, { icon: 'history', sub: `브리핑 ${history.length}회` }) : '';
 
-  return `${back}${head}${analystCard}${themeCards}${pbCard}${betaCard}${popCard}${histCard}`;
+  return `${back}${head}${mineCard(mine)}${analystCard}${themeCards}${pbCard}${betaCard}${popCard}${histCard}`;
 }

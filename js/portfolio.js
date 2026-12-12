@@ -28,9 +28,20 @@ export function usdKrw(quotes, settings = {}, d = null) {
   return Number.isFinite(n) && n > 0 ? { rate: n, source: 'briefing' } : { rate: 0, source: 'none' };
 }
 
+// 현금처럼 쓰는 단기채 ETF는 평단 기준 손절을 걸지 않는다
+export const CASH_LIKE = new Set(['SGOV', 'BIL', 'SHV', 'USFR', 'TFLO', 'BILS', 'SCHO']);
+
+// 손절가가 어디서 왔는지 사람이 읽는 말
+export function stopWhose(r, short = false) {
+  if (r.stopFrom === 'mine') return '내 손절가';
+  if (r.stopFrom === 'avg') return short ? `평단 −${r.stopPct}%` : `내 손절가(평단 −${r.stopPct}%)`;
+  if (r.stopFrom === 'briefing') return short ? '브리핑' : '브리핑 손절가';
+  return '';
+}
+
 const sum = (rows, k) => rows.reduce((a, r) => a + (Number.isFinite(r[k]) ? r[k] : 0), 0);
 
-export function computePortfolio(holdings, quotes, { levels = {}, nearPct = 3 } = {}) {
+export function computePortfolio(holdings, quotes, { levels = {}, nearPct = 3, myStopPct = 0 } = {}) {
   const rows = holdings.map((h) => {
     const q = quotes[h.ticker] || null;
     const price = q ? q.price : null;
@@ -38,7 +49,10 @@ export function computePortfolio(holdings, quotes, { levels = {}, nearPct = 3 } 
     const cost = h.qty * h.avg;
     const value = price ? h.qty * price : cost; // 가격을 모르면 산 값으로 둔다
     const lv = levels[h.ticker] || {};
-    const stop = h.stop || lv.stop || null;
+    // 손절가 순서: 종목마다 내가 적은 값 → 평단 기준 규칙 → 브리핑 손절가
+    const avgStop = myStopPct > 0 && h.avg > 0 && !CASH_LIKE.has(h.ticker) ? Math.round(h.avg * (1 - myStopPct / 100) * 100) / 100 : null;
+    const stop = h.stop || avgStop || lv.stop || null;
+    const stopFrom = h.stop ? 'mine' : avgStop ? 'avg' : lv.stop ? 'briefing' : null;
     return {
       ...h,
       price,
@@ -52,7 +66,11 @@ export function computePortfolio(holdings, quotes, { levels = {}, nearPct = 3 } 
       dayPl: ch ? h.qty * ch.abs : null,
       dayPct: ch ? ch.pct : null,
       stop,
-      stopFrom: h.stop ? 'mine' : lv.stop ? 'briefing' : null,
+      stopFrom,
+      stopPct: stopFrom === 'avg' ? myStopPct : null,
+      briefStop: lv.stop || null,
+      // 손절가에서 팔면 산 값 대비 얼마 (음수면 손실)
+      atStop: stop ? h.qty * (stop - h.avg) : null,
       stopState: stopState(price, stop, nearPct),
       action_type: lv.action_type || null,
       weight: 0,

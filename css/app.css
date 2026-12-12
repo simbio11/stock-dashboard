@@ -865,3 +865,15 @@ a.plan-fact { outline: 1px dashed color-mix(in srgb, var(--accent) 45%, transpar
 .stale-note a { color: var(--accent); font-weight: 700; }
 .ev.past { opacity: .5; }
 .conflict-note { margin: 0 0 10px; }
+
+/* 손절 기준: 종목 고치기 도움 버튼, 보유 줄의 손절 손익 */
+.stop-hints { display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 0 6px; }
+.chip-btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--surface-2, transparent); color: var(--ink); border-radius: 999px; padding: 6px 11px; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.chip-btn b { font-weight: 800; font-variant-numeric: tabular-nums; color: var(--accent); }
+.chip-btn:active { transform: scale(.97); }
+.stop-chip small { margin-left: 2px; }
+.hold-stop { margin: 6px 0 0 50px; }
+.hold-stop b { font-variant-numeric: tabular-nums; }
+.mine-row + .mine-row { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px; }
+.mine-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.mine-row .kv-grid { margin-top: 8px; }
