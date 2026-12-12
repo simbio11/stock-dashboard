@@ -817,3 +817,14 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .guide-note .ic { flex: none; margin-top: 2px; color: var(--sub); }
 .welcome p { margin: 0 0 12px; font-size: 14px; line-height: 1.6; color: var(--text-2); }
 .welcome .btn-row { margin: 0; }
+
+/* 실제 시세 표시: 장 상태 줄, TradingView 시장 위젯, 장 마감 표시 */
+.src-close { color: var(--text-2); background: var(--surface-3); }
+.mkt-line { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin: -2px 2px 12px; font-size: 13px; color: var(--sub); }
+.mkt-line i { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex: none; }
+.mkt-line b { color: var(--text); font-weight: 700; }
+.mkt-open i { background: var(--sig-green); box-shadow: 0 0 0 3px color-mix(in srgb, var(--sig-green) 20%, transparent); }
+.mkt-pre i, .mkt-post i { background: var(--sig-yellow); }
+.tv-overview { height: 470px; margin: 0 -4px 6px; border-radius: 12px; overflow: hidden; }
+.tv-overview iframe, .tv-quote iframe { width: 100%; height: 100%; border: 0; display: block; }
+.tv-quote { height: 74px; margin: 6px -6px 0; }

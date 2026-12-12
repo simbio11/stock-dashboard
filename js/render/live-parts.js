@@ -1,7 +1,7 @@
 // 실시간 숫자 칸들. data-q="기호"가 붙은 칸은 시세가 바뀔 때 js/live/paint.js가 숫자만 고쳐 쓴다.
 import { esc, icon } from '../format.js';
 import { changeOf, SOURCE_LABEL } from '../live/hub.js';
-import { marketOf } from '../live/markets.js';
+import { marketOf, usMarket } from '../live/markets.js';
 import { signed } from '../portfolio.js';
 
 export const STATUS_TEXT = {
@@ -28,16 +28,38 @@ export function chgText(q) {
   return { text: `${signed(c.pct)}%`, dir: c.dir };
 }
 
-// 출처 표시: 실시간이면 깜빡이는 점, 지연이면 "10분 지연"
-export function srcBadge(q, m) {
-  if (!q) return '<span class="src src-off">시세 없음</span>';
-  if (q.source === 'finnhub' || q.source === 'coinbase') return '<span class="src src-live"><i></i>실시간</span>';
+// 날짜·시각 글자 (뉴욕 장 기준 날짜는 뉴욕 시각, 브리핑은 서울 시각)
+const md = (ts, tz) => new Intl.DateTimeFormat('ko-KR', { timeZone: tz, month: 'numeric', day: 'numeric' }).format(new Date(ts)).replace(/\.\s?/g, '/').replace(/\/$/, '');
+const hm = (ts) => new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ts));
+const FRESH_MS = 15 * 60 * 1000;
+
+// 이 값이 지금 값인지: kind = live(실시간) | close(장 마감 종가) | late(지연·잠깐 끊김) | brief(브리핑) | none
+export function freshness(q, m = null, now = Date.now()) {
+  if (!q) return { kind: 'none', text: '시세 없음' };
+  if (q.source === 'coinbase') return { kind: 'live', text: '실시간' };
+  if (q.source === 'finnhub') {
+    const ts = q.ts || q.at || now;
+    const st = usMarket(now);
+    if (st === 'open' && now - ts < FRESH_MS) return { kind: 'live', text: '실시간' };
+    if (st === 'open') return { kind: 'late', text: `${hm(ts)} 체결` };
+    return { kind: 'close', text: `종가 ${md(ts, 'America/New_York')}` };
+  }
   if (q.source === 'relay') {
     const d = q.delay || (m && m.delay) || 0;
-    return `<span class="src src-relay">${d ? `${d}분 지연` : '1분마다'}</span>`;
+    return { kind: 'late', text: d ? `${d}분 지연` : '1분마다' };
   }
-  return `<span class="src src-off">${esc(SOURCE_LABEL[q.source] || q.source)}</span>`;
+  if (q.source === 'briefing') return { kind: 'brief', text: q.ts ? `브리핑 ${md(q.ts, 'Asia/Seoul')}` : '브리핑 기준' };
+  return { kind: 'brief', text: SOURCE_LABEL[q.source] || q.source };
 }
+
+// 출처 표시: 실시간이면 깜빡이는 점, 장 마감이면 종가 날짜, 지연이면 몇 분 지연
+export function srcBadge(q, m, now = Date.now()) {
+  const f = freshness(q, m, now);
+  const cls = { live: 'src-live', close: 'src-close', late: 'src-relay' }[f.kind] || 'src-off';
+  return `<span class="src ${cls}">${f.kind === 'live' ? '<i></i>' : ''}${esc(f.text)}</span>`;
+}
+
+const briefLabel = (date) => (date ? `브리핑 ${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}` : '브리핑 기준');
 
 // 시세 타일 하나. fallback = 브리핑 지표 표 값(글자)
 export function quoteTile(sym, name, q, { href = '', fallback = null, sub = '' } = {}) {
@@ -51,7 +73,7 @@ export function quoteTile(sym, name, q, { href = '', fallback = null, sub = '' }
   } else { price = '—'; chg = { text: '—', dir: 'flat' }; }
   const tag = href ? 'a' : 'div';
   return `<${tag} class="qt ${chg.dir}"${href ? ` href="${esc(href)}"` : ''} data-q="${esc(sym)}">
-    <span class="qt-top"><span class="qt-name">${esc(name)}</span>${live ? srcBadge(q, m) : `<span class="src src-off">${fallback ? '브리핑 기준' : q ? '브리핑 기준' : '시세 없음'}</span>`}</span>
+    <span class="qt-top"><span class="qt-name">${esc(name)}</span>${live || (q && !fallback) ? srcBadge(q, m) : `<span class="src src-off">${fallback ? esc(briefLabel(fallback.date)) : '시세 없음'}</span>`}</span>
     <span class="qt-price q-price">${price}</span>
     <span class="qt-chg q-chg">${chg.dir === 'flat' ? '' : icon(chg.dir === 'up' ? 'up' : 'down')}<span>${chg.text}</span></span>
     ${sub ? `<span class="qt-sub">${sub}</span>` : ''}

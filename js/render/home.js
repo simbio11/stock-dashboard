@@ -56,7 +56,7 @@ export function renderHome(d, { account = renderAccountLine(), extra = '' } = {}
     ${account}
     ${extra}
     ${hero(d)}
-    ${card('주요 지표', `${indicators(keyInd, { compact: true })}${b ? breadth(b) : ''}`, { icon: 'pulse', sub: '직전 마감 기준' })}
+    ${card('주요 지표', `${indicators(keyInd, { compact: true })}${b ? breadth(b) : ''}<a class="more-link" href="#/chart">실시간 시세는 차트 탭에서${icon('chev-r')}</a>`, { icon: 'pulse', sub: `브리핑 ${Number(d.date.slice(5, 7))}/${Number(d.date.slice(8, 10))} · 직전 마감` })}
     ${card('체온계 · 위험 게이트', `${action(d.regime)}${actionTiles(d)}`, { icon: 'shield', sub: '오늘 할 행동' })}
     ${card('오늘 밤 일정', schedule(d.schedule, { showDate: true, base: d.date }), { icon: 'calendar', sub: 'KST' })}
     ${card('오늘 밤 시나리오', scenarios(d.scenarios), { icon: 'branch' })}
