@@ -7,12 +7,19 @@ import { ACCOUNTS, accountName, EXAMPLE_GATE_TODO, EXAMPLE_ACCEL } from '../stor
 import { pfFields, usd, krw } from '../portfolio.js';
 import { glideStatus, sgovWeight, GATE_NAME } from '../strategy.js';
 import { statusRow, srcBadge } from './live-parts.js';
+import { planCard } from './today.js';
 
 // data-pf="이름" 칸: 처음 그릴 때 글자를 넣고, 시세가 바뀌면 js/live/paint.js가 같은 이름으로 고친다
 const pfx = (f, key, tag = 'span', extra = '') => {
   const v = f[key] || { text: '—' };
   return `<${tag} class="${[extra, v.cls || ''].join(' ').trim()}" data-pf="${esc(key)}">${esc(v.text)}</${tag}>`;
 };
+
+export const CONFLICT_RULES = [
+  ['show', '둘 다 보여 주고 내가 정하기'],
+  ['gate', '게이트 따르기'],
+  ['pause', '본문 따라 쉬기'],
+];
 
 const LEVEL_ICON = { go: 'check', hold: 'clock', stop: 'alert', info: 'info' };
 
@@ -172,7 +179,7 @@ export function readImportForm(fd) {
   return { tickers, prior };
 }
 
-export function renderPortfolio(d, { state, pf, todos = [], fx = 0, fxSource = '', demo = false } = {}) {
+export function renderPortfolio(d, { state, pf, todos = [], plan = null, fx = 0, fxSource = '', demo = false } = {}) {
   const names = namesFrom(d);
   const demoBar = demo ? `<div class="notice">${icon('info')}<span>예시 보유 종목으로 보는 중이에요. 저장되지 않아요. <a href="./#/portfolio">내 데이터로 돌아가기</a></span></div>` : '';
   if (!pf.rows.length) {
@@ -188,7 +195,7 @@ export function renderPortfolio(d, { state, pf, todos = [], fx = 0, fxSource = '
   return `<h1 class="sec-title">${icon('wallet')}포트폴리오<a class="sec-act" href="#/settings" aria-label="설정">${icon('gear')}</a></h1>
     ${demoBar}
     ${summary(pf, fx, fxSource)}
-    ${card('오늘 할 일', todoList(todos), { icon: 'bolt', sub: d ? `${fmtDate(d.date, d.weekday)} 브리핑` : '' })}
+    ${plan ? planCard(plan, { todos: todos.filter((t) => t.key !== 'gate' && t.key !== 'glide') }) : card('오늘 할 일', todoList(todos), { icon: 'bolt', sub: d ? `${fmtDate(d.date, d.weekday)} 브리핑` : '' })}
     ${card('보유 종목', `${holdingRows(pf, names)}<a class="btn wide" href="#/portfolio/add">${icon('plus')}종목 넣기</a>`, { icon: 'list', sub: '평가금액 큰 순' })}
     ${glideCard(state, pf, d)}
     ${toolsCard()}`;
@@ -250,9 +257,14 @@ export function renderSettings(state, { status = {} } = {}) {
         <fieldset class="accel"><legend>QQQ 고점 대비 하락하면 앞당겨 집행</legend>
           ${accel.map((a, i) => { const ex = EXAMPLE_ACCEL[i]; return `<div class="form-2"><label><span>하락(%)</span><input name="dd${i}" inputmode="decimal" value="${a.dd}"${ex ? ` placeholder="예: ${ex.dd}"` : ''}></label><label><span>추가 회차</span><input name="extra${i}" inputmode="numeric" value="${a.extra}"${ex ? ` placeholder="예: ${ex.extra}"` : ''}></label></div>`; }).join('')}
         </fieldset>
-        <label><span>SGOV 목표 비중(%)</span><input name="sgovTarget" inputmode="decimal" value="${st.sgovTarget || ''}" placeholder="예: 20"></label>`, { icon: 'layers', id: 'strategy' })}
-      ${card('게이트별 오늘 할 일', ['green', 'yellow', 'red'].map((k) => `
-        <label><span><span class="sig sig-${k}"><i></i>${GATE_NAME[k]}</span></span><textarea name="gate_${k}" rows="2" placeholder="${esc(EXAMPLE_GATE_TODO[k])}">${esc(st.gateTodo[k])}</textarea></label>`).join(''), { icon: 'shield', sub: '브리핑 게이트에 맞춰 보여줘요', id: 'gates' })}
+        <div class="form-2">
+          <label><span>SGOV 목표 비중(%)</span><input name="sgovTarget" inputmode="decimal" value="${st.sgovTarget || ''}" placeholder="예: 20"></label>
+          <label><span>대기 현금($) <small>파일 예수금 말고</small></span><input name="extraCash" inputmode="decimal" value="${st.extraCash || ''}" placeholder="예: 3000"></label>
+        </div>
+        <p class="small muted">오늘 할 일의 현금 비중은 토스 거래내역서의 예수금, 여기 적은 대기 현금, SGOV를 더해 계산해요.</p>`, { icon: 'layers', id: 'strategy' })}
+      ${card('게이트별 오늘 할 일', `${['green', 'yellow', 'red'].map((k) => `
+        <label><span><span class="sig sig-${k}"><i></i>${GATE_NAME[k]}</span></span><textarea name="gate_${k}" rows="2" placeholder="${esc(EXAMPLE_GATE_TODO[k])}">${esc(st.gateTodo[k])}</textarea></label>`).join('')}
+        <label><span>브리핑 본문이 게이트보다 조심하라고 할 때</span><select name="conflictRule">${CONFLICT_RULES.map(([k, label]) => `<option value="${k}"${k === st.conflictRule ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select></label>`, { icon: 'shield', sub: '브리핑 게이트에 맞춰 보여줘요', id: 'gates' })}
       <p class="form-err small" role="alert" hidden></p>
       <div class="sticky-save"><button class="btn primary wide" type="submit">${icon('check')}설정 저장</button></div>
     </form>
@@ -269,6 +281,8 @@ export function readSettingsForm(fd) {
     settings: { finnhubKey: g('finnhubKey'), relayUrl: g('relayUrl'), usdkrw: g('usdkrw'), stopNearPct: g('stopNearPct') || 3 },
     strategy: {
       sgovTarget: g('sgovTarget'),
+      extraCash: g('extraCash'),
+      conflictRule: g('conflictRule') || 'show',
       qld: { budget: g('budget'), rounds: g('rounds'), every: g('every') || '매주', accel },
       gateTodo: { green: g('gate_green'), yellow: g('gate_yellow'), red: g('gate_red') },
     },

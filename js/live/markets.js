@@ -50,17 +50,54 @@ export function briefIndicator(d, m) {
 }
 
 // 미국 정규장 상태 (뉴욕 시각 기준, 휴장일은 따지지 않음)
+// 뉴욕증시 정규장 휴장일(주말 제외). 해마다 거래소 공지로 늘려 적는다.
+export const NYSE_HOLIDAYS = new Set([
+  '2026-01-01', '2026-01-19', '2026-02-16', '2026-04-03', '2026-05-25', '2026-06-19', '2026-07-03', '2026-09-07', '2026-11-26', '2026-12-25',
+  '2027-01-01', '2027-01-18', '2027-02-15', '2027-03-26', '2027-05-31', '2027-06-18', '2027-07-05', '2027-09-06', '2027-11-25', '2027-12-24',
+]);
+
+function nyParts(now) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York', weekday: 'short', year: 'numeric', month: '2-digit', day: '2-digit', hour: 'numeric', minute: 'numeric', hourCycle: 'h23',
+  }).formatToParts(new Date(now)).map((x) => [x.type, x.value]));
+  return { wd: p.weekday, date: `${p.year}-${p.month}-${p.day}`, min: Number(p.hour) * 60 + Number(p.minute) };
+}
+const tradingDay = (p) => p.wd !== 'Sat' && p.wd !== 'Sun' && !NYSE_HOLIDAYS.has(p.date);
+
+// 미국 장 상태: open(정규장) · pre(프리마켓) · post(애프터마켓) · closed. 휴장일은 closed.
 export function usMarket(now = Date.now()) {
-  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/New_York', weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23',
-  }).formatToParts(new Date(now)).map((p) => [p.type, p.value]));
-  const wd = parts.weekday;
-  const m = Number(parts.hour) * 60 + Number(parts.minute);
-  if (wd === 'Sat' || wd === 'Sun') return 'closed';
+  const p = nyParts(now);
+  if (!tradingDay(p)) return 'closed';
+  const m = p.min;
   if (m >= 570 && m < 960) return 'open';
   if (m >= 240 && m < 570) return 'pre';
   if (m >= 960 && m < 1200) return 'post';
   return 'closed';
+}
+
+// 다음 정규장 시작 시각(ms). 지금 정규장이면 null.
+export function nextUsOpen(now = Date.now()) {
+  if (usMarket(now) === 'open') return null;
+  for (let i = 0; i < 12; i++) {
+    const p = nyParts(now + i * 86400000);
+    if (!tradingDay(p)) continue;
+    const [y, mo, d] = p.date.split('-').map(Number);
+    let t = Date.UTC(y, mo - 1, d, 13, 30); // 서머타임(UTC−4) 9:30
+    if (nyParts(t).min !== 570) t += 3600000; // 표준시(UTC−5)
+    if (t > now) return t;
+  }
+  return null;
+}
+
+// 한국 시간으로 "12/15(월) 밤 11:30"
+export function seoulWhen(t) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('ko-KR', {
+    timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', weekday: 'short', hour: 'numeric', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(new Date(t)).map((x) => [x.type, x.value]));
+  const h = Number(p.hour);
+  const part = h < 6 ? '새벽' : h < 12 ? '오전' : h < 18 ? '오후' : '밤';
+  const h12 = h > 12 ? h - 12 : h;
+  return `${p.month}/${p.day}(${p.weekday}) ${part} ${h12}:${p.minute}`;
 }
 export const US_MARKET_TEXT = { open: '미국 정규장 열림', pre: '미국 프리마켓', post: '미국 애프터마켓', closed: '미국 장 마감' };
 

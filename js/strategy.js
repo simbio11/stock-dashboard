@@ -93,7 +93,9 @@ export function todayTodos({ d, state, pf, quotes = {} }) {
     });
   }
   for (const r of pf.rows) {
-    if (r.stopState === 'below') out.push({ key: `stop-${r.id}`, ticker: r.ticker, level: 'stop', title: `${r.ticker} 손절선 아래`, text: `현재 ${usd(r.price)} · 손절가 ${usd(r.stop)}${r.stopFrom === 'briefing' ? ' (브리핑)' : ''}` });
+    // 브리핑 손절가는 시장 거래량 분포(VAL×0.97) 기준이라 내 평단과 상관없다. 이미 지나간 값이면 참고로만 보여 준다.
+    if (r.stopState === 'below' && r.stopFrom === 'briefing') out.push({ key: `stop-${r.id}`, ticker: r.ticker, level: 'hold', title: `${r.ticker} 브리핑 손절선 아래 ${(((r.stop - r.price) / r.stop) * 100).toFixed(1)}%`, text: `브리핑 손절가 ${usd(r.stop)}는 시장 거래량 기준이라 내 평단과 무관해요. 내 손절가를 정해 두면 그걸로 봐요.`, link: `#/portfolio/edit/${r.id}` });
+    else if (r.stopState === 'below') out.push({ key: `stop-${r.id}`, ticker: r.ticker, level: 'stop', title: `${r.ticker} 내 손절선 아래`, text: `현재 ${usd(r.price)} · 내 손절가 ${usd(r.stop)}` });
     else if (r.stopState === 'near') out.push({ key: `stop-${r.id}`, ticker: r.ticker, level: 'hold', title: `${r.ticker} 손절선 근처`, text: `현재 ${usd(r.price)} · 손절가 ${usd(r.stop)}까지 ${(((r.price - r.stop) / r.stop) * 100).toFixed(1)}%` });
   }
   const seen = new Set();

@@ -46,6 +46,8 @@ export function defaults() {
         done: [], // {id, date, amount, price, note}
       },
       sgovTarget: 0, // SGOV 목표 비중(%)
+      extraCash: 0, // 증권사 파일 예수금 말고 투자 대기 현금(달러, 직접 입력)
+      conflictRule: 'show', // 브리핑 본문이 게이트보다 조심하라고 할 때: show(둘 다 보여 주기)·gate(게이트)·pause(쉬기)
       gateTodo: { ...DEFAULT_GATE_TODO },
     },
   };
@@ -104,7 +106,10 @@ export function normalize(raw) {
     priorAvg,
     isinMap,
     cash,
-    strategy: { qld, sgovTarget: num(st.sgovTarget), gateTodo: { ...DEFAULT_GATE_TODO, ...(st.gateTodo || {}) } },
+    strategy: {
+      qld, sgovTarget: num(st.sgovTarget), extraCash: Math.max(0, num(st.extraCash)),
+      conflictRule: ['show', 'gate', 'pause'].includes(st.conflictRule) ? st.conflictRule : 'show',
+      gateTodo: { ...DEFAULT_GATE_TODO, ...(st.gateTodo || {}) } },
   };
 }
 

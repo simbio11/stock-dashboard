@@ -9,6 +9,8 @@ import { createStore } from './store.js';
 import { createHub, seedFromBriefing } from './live/hub.js';
 import { computePortfolio, briefingLevels, usdKrw } from './portfolio.js';
 import { todayTodos } from './strategy.js';
+import { todayPlan } from './today.js';
+import { planCard } from './render/today.js';
 import { card } from './render/parts.js';
 import { renderGuide, welcomeCard } from './render/guide.js';
 import { esc, icon } from './format.js';
@@ -49,7 +51,9 @@ export function liveContext({ d, state, quotes }) {
   const pf = computePortfolio(state.holdings, quotes, { levels: briefingLevels(d), nearPct: state.settings.stopNearPct });
   pf.rows.sort((a, b) => b.value - a.value);
   const fx = usdKrw(quotes, state.settings, d);
-  return { pf, fx: fx.rate, fxSource: fx.source, todos: todayTodos({ d, state, pf, quotes }) };
+  const todos = todayTodos({ d, state, pf, quotes });
+  const plan = todayPlan({ d, state, pf, quotes, fx: fx.rate });
+  return { pf, fx: fx.rate, fxSource: fx.source, todos, plan };
 }
 
 export function createApp({
@@ -74,8 +78,11 @@ export function createApp({
     const { idx, d } = await latest();
     if (route.tab === 'home') {
       const c = ctx(d);
-      const todos = c.todos.filter((t) => t.key !== 'gate' && t.level !== 'info');
-      const extra = todos.length ? card('내 전략 · 오늘 할 일', todoList(todos, { limit: 3 }), { icon: 'bolt', cls: 'home-todos' }) : '';
+      // 행동 한 줄(게이트+글라이드)은 카드 머리에, 손절선·SGOV 같은 나머지는 아래 목록에
+      const todos = c.todos.filter((t) => t.key !== 'gate' && t.key !== 'glide' && t.level !== 'info');
+      const st = store.get();
+      const mine = c.pf.rows.length || st.strategy.qld.budget > 0 || demo;
+      const extra = mine ? planCard(c.plan, { todos, limit: 3 }) : '';
       // 보유 종목이 없으면 계좌 줄 대신 첫 안내를 보여 준다
       const account = !c.pf.rows.length && !demo ? welcomeCard() : accountLine(c.pf, c.fx);
       return renderHome(d, { account, extra });
