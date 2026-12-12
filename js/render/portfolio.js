@@ -40,7 +40,7 @@ export function riskCard(rk) {
 }
 
 // data-pf="이름" 칸: 처음 그릴 때 글자를 넣고, 시세가 바뀌면 js/live/paint.js가 같은 이름으로 고친다
-const pfx = (f, key, tag = 'span', extra = '') => {
+export const pfx = (f, key, tag = 'span', extra = '') => {
   const v = f[key] || { text: '—' };
   return `<${tag} class="${[extra, v.cls || ''].join(' ').trim()}" data-pf="${esc(key)}">${esc(v.text)}</${tag}>`;
 };

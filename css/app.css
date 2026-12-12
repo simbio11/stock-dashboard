@@ -931,3 +931,27 @@ a.plan-fact { outline: 1px dashed color-mix(in srgb, var(--accent) 45%, transpar
 .checks-line { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 11px 14px; border-radius: 14px; background: color-mix(in srgb, var(--orange) 10%, var(--surface)); color: var(--text); font-size: 13px; font-weight: 600; text-decoration: none; }
 .checks-line .ic { flex: none; width: 16px; height: 16px; color: var(--orange); }
 .checks-line span { flex: 1; }
+
+/* 아침 한 화면 요약 */
+.morning-link { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 11px 14px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 10%, var(--surface)); color: var(--text); font-size: 13px; text-decoration: none; }
+.morning-link .ic { flex: none; width: 16px; height: 16px; color: var(--accent); }
+.morning-link span { flex: 1; color: var(--sub); }
+.morning-link b { color: var(--text); margin-right: 6px; }
+.card.morning { padding: 4px 0; }
+.mn-row { display: grid; grid-template-columns: 20px 52px 1fr auto; align-items: start; gap: 8px; padding: 11px 14px; border-top: 1px solid var(--line); color: var(--text); text-decoration: none; }
+.mn-row:first-child { border-top: 0; }
+.mn-row > .ic, .mn-ic .ic { width: 16px; height: 16px; color: var(--accent); margin-top: 2px; }
+.mn-label { font-size: 12px; font-weight: 700; color: var(--sub); padding-top: 2px; }
+.mn-body { min-width: 0; font-size: 14px; line-height: 1.45; }
+.mn-body p { margin: 0; }
+.mn-body .chips { margin: 0 0 4px; }
+.mn-sub { font-size: 12px; color: var(--muted); }
+.mn-row .chev .ic { width: 14px; height: 14px; color: var(--muted); margin-top: 3px; }
+.mn-ind { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.mn-ind small { color: var(--sub); }
+.mn-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.mn-list a { color: var(--text); text-decoration: none; }
+.mn-time { display: inline-block; min-width: 46px; margin-right: 6px; color: var(--sub); font-variant-numeric: tabular-nums; font-size: 12px; }
+.mn-list .imp { font-size: 11px; color: var(--orange); }
+.mn-body .lv-stop { color: var(--sig-red); font-weight: 600; }
+.mn-foot { margin: 4px 4px 8px; }

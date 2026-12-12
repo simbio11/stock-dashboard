@@ -16,6 +16,8 @@ import { scoreSignals, tickerSignals } from './signals.js';
 import { renderSignals } from './render/signals.js';
 import { briefingChecks, checksFor } from './checks.js';
 import { planCard } from './render/today.js';
+import { morningSummary } from './morning.js';
+import { renderMorning, morningLink } from './render/morning.js';
 import { card } from './render/parts.js';
 import { renderGuide, welcomeCard } from './render/guide.js';
 import { esc, icon } from './format.js';
@@ -35,6 +37,7 @@ export function parseRoute(hash) {
   if (tab === 'stock') return { tab: 'stocks', kind: 'detail', ticker: decodeURIComponent(parts[1] || '').toUpperCase(), date: params.d || null, params };
   if (tab === 'chart' && parts[1]) return { tab: 'chart', kind: 'detail', symbol: decodeURIComponent(parts[1]).toUpperCase(), date: null, params };
   if (tab === 'signals') return { tab: 'briefing', kind: 'signals', date: null, params };
+  if (tab === 'morning') return { tab: 'home', kind: 'morning', date: null, params };
   if (tab === 'guide') return { tab: 'home', kind: 'guide', date: null, params };
   if (tab === 'settings') return { tab: 'portfolio', kind: 'settings', date: null, params };
   if (tab === 'portfolio' && parts[1] === 'add') return { tab: 'portfolio', kind: 'add', date: null, params };
@@ -100,6 +103,14 @@ export function createApp({
   async function view(route) {
     if (route.kind === 'guide') return renderGuide({ hasKey: !!store.get().settings.finnhubKey });
     const { idx, d } = await latest();
+    if (route.kind === 'morning') {
+      const c = ctx(d);
+      const t = now();
+      const today = new Date(t + 9 * 3600 * 1000).toISOString().slice(0, 10);
+      const checks = d ? briefingChecks(d, await prevOf(idx, d.date)) : [];
+      const m = morningSummary({ d, pf: c.pf, plan: c.plan, risk: c.risk, checks, now: t, today });
+      return renderMorning(m, { pf: c.pf, fx: c.fx });
+    }
     if (route.tab === 'home') {
       const c = ctx(d);
       // 행동 한 줄(게이트+글라이드)은 카드 머리에, 손절선·SGOV 같은 나머지는 아래 목록에
@@ -113,7 +124,7 @@ export function createApp({
       const today = new Date(t + 9 * 3600 * 1000).toISOString().slice(0, 10);
       const weekly = idx.latest_weekly && d && idx.latest_weekly > d.date ? idx.latest_weekly : '';
       const checks = d ? briefingChecks(d, await prevOf(idx, d.date)) : [];
-      return renderHome(d, { account, extra, today, now: t, weekly, checks });
+      return renderHome(d, { account, extra, today, now: t, weekly, checks, morning: morningLink() });
     }
     if (route.tab === 'briefing') {
       if (route.kind === 'signals') {
