@@ -9,6 +9,7 @@ import { createStore } from './store.js';
 import { createHub, seedFromBriefing } from './live/hub.js';
 import { computePortfolio, briefingLevels, usdKrw } from './portfolio.js';
 import { todayTodos } from './strategy.js';
+import { usMarket, lastSessionDate } from './live/markets.js';
 import { todayPlan } from './today.js';
 import { riskSummary } from './risk.js';
 import { scoreSignals, tickerSignals } from './signals.js';
@@ -53,8 +54,19 @@ export function memoryPrefs(initial = []) {
 }
 
 // 보유 종목 + 시세 + 브리핑 → 포트폴리오 계산과 오늘 할 일
-export function liveContext({ d, state, quotes }) {
-  const pf = computePortfolio(state.holdings, quotes, { levels: briefingLevels(d), nearPct: state.settings.stopNearPct, myStopPct: state.settings.myStopPct });
+export function dayInfo(d, now = Date.now()) {
+  return {
+    open: usMarket(now) === 'open',
+    live: lastSessionDate(now),
+    // 브리핑은 한국 아침에 나오니, 그 시각 직전에 끝난 거래일 가격이다
+    brief: d && d.date ? lastSessionDate(Date.parse(`${d.date}T08:00:00+09:00`)) : null,
+  };
+}
+
+export function liveContext({ d, state, quotes, now = Date.now() }) {
+  const pf = computePortfolio(state.holdings, quotes, {
+    levels: briefingLevels(d), nearPct: state.settings.stopNearPct, myStopPct: state.settings.myStopPct, day: dayInfo(d, now),
+  });
   pf.rows.sort((a, b) => b.value - a.value);
   const fx = usdKrw(quotes, state.settings, d);
   const todos = todayTodos({ d, state, pf, quotes });
@@ -75,7 +87,7 @@ export function createApp({
   async function latest() {
     const idx = await load('data/index.json');
     const d = idx.latest_daily ? await load(`data/briefing/${idx.latest_daily}.json`) : null;
-    if (d && seeded !== d.date) { seedFromBriefing(hub, d); seeded = d.date; }
+    if (d && seeded !== d.date) { seedFromBriefing(hub, d, await prevOf(idx, d.date)); seeded = d.date; }
     return { idx, d };
   }
   // 날짜 바로 앞 브리핑 (가격이 갱신됐는지 보려고)
@@ -83,7 +95,7 @@ export function createApp({
     const ds = (idx.daily || []).map((x) => x.date).filter((x) => x < date).sort();
     return ds.length ? load(`data/briefing/${ds[ds.length - 1]}.json`).catch(() => null) : null;
   }
-  const ctx = (d) => liveContext({ d, state: store.get(), quotes: hub.snapshot() });
+  const ctx = (d) => liveContext({ d, state: store.get(), quotes: hub.snapshot(), now: now() });
 
   async function view(route) {
     if (route.kind === 'guide') return renderGuide({ hasKey: !!store.get().settings.finnhubKey });

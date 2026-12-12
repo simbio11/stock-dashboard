@@ -1,5 +1,6 @@
 // 포트폴리오 계산 (화면과 떨어진 순수 계산): 평가금액, 오늘 손익, 총 손익, 계좌별 합계, 손절선 근처.
 import { changeOf } from './live/hub.js';
+import { sessionLabel } from './live/markets.js';
 import { stopOf } from './render/stocks.js';
 
 // 브리핑 마스터 테이블에서 종목별 손절가·판정을 꺼낸다
@@ -41,7 +42,9 @@ export function stopWhose(r, short = false) {
 
 const sum = (rows, k) => rows.reduce((a, r) => a + (Number.isFinite(r[k]) ? r[k] : 0), 0);
 
-export function computePortfolio(holdings, quotes, { levels = {}, nearPct = 3, myStopPct = 0 } = {}) {
+// day: { open, live, brief } — 지금 정규장인지, 실시간 시세의 거래일, 브리핑 가격의 거래일(뉴욕 날짜).
+// 주면 등락을 한 거래일 것끼리만 더하고, 그 날짜 이름(오늘 / 12/11(금))을 pf.dayWord에 붙인다.
+export function computePortfolio(holdings, quotes, { levels = {}, nearPct = 3, myStopPct = 0, day = null } = {}) {
   const rows = holdings.map((h) => {
     const q = quotes[h.ticker] || null;
     const price = q ? q.price : null;
@@ -65,6 +68,7 @@ export function computePortfolio(holdings, quotes, { levels = {}, nearPct = 3, m
       plPct: cost ? ((value - cost) / cost) * 100 : 0,
       dayPl: ch ? h.qty * ch.abs : null,
       dayPct: ch ? ch.pct : null,
+      daySrc: ch ? (q.source === 'briefing' ? 'brief' : 'live') : null,
       stop,
       stopFrom,
       stopPct: stopFrom === 'avg' ? myStopPct : null,
@@ -76,6 +80,7 @@ export function computePortfolio(holdings, quotes, { levels = {}, nearPct = 3, m
       weight: 0,
     };
   });
+  const dayWord = pickDay(rows, day);
   const total = totals(rows);
   for (const r of rows) r.weight = total.value ? (r.value / total.value) * 100 : 0;
   const byAccount = {};
@@ -83,9 +88,24 @@ export function computePortfolio(holdings, quotes, { levels = {}, nearPct = 3, m
   return {
     rows,
     total,
+    dayWord,
     byAccount: Object.fromEntries(Object.entries(byAccount).map(([k, rs]) => [k, totals(rs)])),
     alerts: rows.filter((r) => r.stopState),
   };
+}
+
+// 등락을 어느 거래일 것으로 셀지 고르고, 다른 날 것은 빼 둔다
+function pickDay(rows, day) {
+  if (!day) return '오늘';
+  const live = rows.some((r) => r.daySrc === 'live');
+  // 정규장 중에는 브리핑(전날) 등락을 오늘 것으로 섞지 않는다
+  const keep = live ? 'live' : day.open ? null : 'brief';
+  for (const r of rows) {
+    if (r.daySrc && r.daySrc !== keep) { r.dayPl = null; r.dayPct = null; }
+  }
+  const date = keep === 'live' ? day.live : keep === 'brief' ? day.brief : null;
+  if (keep === 'live' && day.open) return '오늘';
+  return date ? sessionLabel(date) : '오늘';
 }
 
 function totals(rows) {
@@ -120,11 +140,14 @@ export const dirOf = (n) => (n > 0 ? 'up' : n < 0 ? 'down' : 'flat');
 // 화면의 숫자 칸 이름 → 글자·색. 처음 그릴 때와 실시간으로 바꿀 때 같은 함수를 쓴다.
 export function pfFields(pf, fx = 0) {
   const t = pf.total;
+  // 장이 닫혀 있으면 "오늘" 대신 그 등락이 난 거래일을 적는다
+  const w = pf.dayWord || '오늘';
+  const short = w === '오늘' ? '' : `${w.replace(/\(.\)$/, '')} `;
   const f = {
     'total.usd': { text: usd(t.value) },
     'total.krw': { text: fx ? krw(t.value * fx) : '환율 없음' },
-    'total.day': { text: t.dayPl === null ? '오늘 손익 —' : `오늘 ${usdSigned(t.dayPl)} (${pct(t.dayPct)})`, cls: t.dayPl === null ? 'flat' : dirOf(t.dayPl) },
-    'total.dayShort': { text: t.dayPl === null ? '—' : pct(t.dayPct), cls: t.dayPl === null ? 'flat' : dirOf(t.dayPl) },
+    'total.day': { text: t.dayPl === null ? `${w} 손익 —` : `${w} ${usdSigned(t.dayPl)} (${pct(t.dayPct)})`, cls: t.dayPl === null ? 'flat' : dirOf(t.dayPl) },
+    'total.dayShort': { text: t.dayPl === null ? '—' : `${short}${pct(t.dayPct)}`, cls: t.dayPl === null ? 'flat' : dirOf(t.dayPl) },
     'total.pl': { text: `${usdSigned(t.pl)} (${pct(t.plPct)})`, cls: dirOf(t.pl) },
   };
   for (const [acc, a] of Object.entries(pf.byAccount)) {
@@ -135,7 +158,7 @@ export function pfFields(pf, fx = 0) {
     f[`row.${r.id}.price`] = { text: r.price ? usd(r.price) : '현재가 —' };
     f[`row.${r.id}.value`] = { text: usd(r.value) };
     f[`row.${r.id}.pl`] = r.noPrice ? { text: '산 값으로 셈', cls: 'flat' } : { text: `${usdSigned(r.pl)} (${pct(r.plPct)})`, cls: dirOf(r.pl) };
-    f[`row.${r.id}.day`] = { text: r.dayPl === null ? '오늘 —' : `오늘 ${pct(r.dayPct)}`, cls: r.dayPl === null ? 'flat' : dirOf(r.dayPl) };
+    f[`row.${r.id}.day`] = { text: r.dayPl === null ? `${w} —` : `${w} ${pct(r.dayPct)}`, cls: r.dayPl === null ? 'flat' : dirOf(r.dayPl) };
     f[`row.${r.id}.weight`] = { text: `${r.weight.toFixed(1)}%` };
   }
   return f;

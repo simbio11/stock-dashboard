@@ -63,13 +63,22 @@ export function changeOf(q) {
   return { abs, pct, dir: abs > 0 ? 'up' : abs < 0 ? 'down' : 'flat' };
 }
 
-// 브리핑 마스터 테이블 가격(직전 마감)을 바닥값으로 깔아 둔다
-export function seedFromBriefing(hub, d) {
+// 브리핑 마스터 테이블 가격(직전 마감)을 바닥값으로 깔아 둔다.
+// 바로 앞 브리핑이 있으면 그 가격을 전일 종가로 써서, 주말·장 마감에도 직전 거래일 등락을 셀 수 있게 한다.
+// 앞 브리핑과 값이 똑같으면(갱신 안 된 가격) 등락을 만들지 않는다.
+export function seedFromBriefing(hub, d, prevD = null) {
   if (!d || !d.master_table) return 0;
   const ts = Date.parse(`${d.date}T00:00:00+09:00`) || 0;
+  const before = new Map();
+  if (prevD && prevD.master_table && prevD.date < d.date) {
+    for (const r of prevD.master_table.rows) if (typeof r.price === 'number' && r.price > 0) before.set(r.ticker, r.price);
+  }
   let n = 0;
   for (const r of d.master_table.rows) {
-    if (typeof r.price === 'number' && hub.set(r.ticker, { price: r.price, source: 'briefing', ts })) n += 1;
+    if (typeof r.price !== 'number') continue;
+    const p0 = before.get(r.ticker);
+    const prev = p0 && p0 !== r.price ? p0 : undefined;
+    if (hub.set(r.ticker, { price: r.price, prev, source: 'briefing', ts })) n += 1;
   }
   return n;
 }

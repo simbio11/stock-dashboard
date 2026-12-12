@@ -75,6 +75,25 @@ export function usMarket(now = Date.now()) {
   return 'closed';
 }
 
+// 가장 최근에 열렸던 정규장 날짜(뉴욕 기준 YYYY-MM-DD). 지금 정규장이면 오늘.
+export function lastSessionDate(now = Date.now()) {
+  for (let i = 0; i < 12; i++) {
+    const p = nyParts(now - i * 86400000);
+    if (!tradingDay(p)) continue;
+    if (i === 0 && p.min < 570) continue; // 오늘 장이 아직 안 열렸으면 그 전 거래일
+    return p.date;
+  }
+  return null;
+}
+
+// "12/11(금)" — 뉴욕 날짜를 짧게
+export function sessionLabel(date) {
+  if (!date) return '';
+  const [y, m, dd] = date.split('-').map(Number);
+  const wd = '일월화수목금토'[new Date(Date.UTC(y, m - 1, dd)).getUTCDay()];
+  return `${m}/${dd}(${wd})`;
+}
+
 // 다음 정규장 시작 시각(ms). 지금 정규장이면 null.
 export function nextUsOpen(now = Date.now()) {
   if (usMarket(now) === 'open') return null;
