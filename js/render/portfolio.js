@@ -1,4 +1,5 @@
 // 포트폴리오 탭: 계좌 요약, 오늘 할 일(전략), 보유 종목, QLD 글라이드, 가져오기·백업. 설정 화면도 여기.
+import { APP_VERSION } from '../version.js';
 import { esc, icon, fmtDate } from '../format.js';
 import { card } from './parts.js';
 import { avatar } from './stocks.js';
@@ -269,7 +270,8 @@ export function renderSettings(state, { status = {} } = {}) {
       <div class="sticky-save"><button class="btn primary wide" type="submit">${icon('check')}설정 저장</button></div>
     </form>
     ${card('앱 정보', `<p class="small">피티아의 브리핑과 할 일은 참고용 정보이고 투자 조언이 아니에요. 투자 판단과 책임은 본인에게 있어요.</p>
-      <a class="btn" href="#/guide">${icon('info')}사용 안내 다시 보기</a>`, { icon: 'info' })}
+      <a class="btn" href="#/guide">${icon('info')}사용 안내 다시 보기</a>
+      <p class="small muted app-ver">앱 버전 ${APP_VERSION} · <button class="link-btn" type="button" data-update-check>새 버전 확인</button></p>`, { icon: 'info' })}
     ${card('기기 데이터', `<p class="small muted">이 기기에 저장된 보유 종목·기록·설정을 모두 지워요.</p><button class="btn danger" type="button" data-reset>${icon('trash')}모두 지우기</button>`, { icon: 'lock' })}`;
 }
 

@@ -10,6 +10,7 @@ import { planTradeImport } from './store.js';
 import { renderImportPreview, readImportForm } from './render/portfolio.js';
 import { namesFrom } from './names.js';
 import { demoState } from './demo.js';
+import { watchUpdates } from './update.js';
 
 export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSettings }) {
   setupChrome(document);
@@ -275,7 +276,22 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
   // 화면이 다시 보이면 끊긴 연결을 새로 잇는다 (폰에서 앱을 껐다 켰을 때)
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') conn.relay && conn.relay.refresh(); });
 
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
-  }
+  const updater = watchUpdates({ onPrompt: showUpdateBar });
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-update-check]');
+    if (!b) return;
+    toast('새 버전이 있는지 보는 중이에요');
+    if (updater) updater.check();
+  });
+}
+
+// 새 버전 띠: 누르면 새로고침해서 바로 적용
+function showUpdateBar(apply) {
+  if (document.querySelector('.update-bar')) return;
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'update-bar';
+  b.textContent = '새 버전이 있어요 · 눌러서 적용';
+  b.addEventListener('click', apply);
+  document.body.append(b);
 }

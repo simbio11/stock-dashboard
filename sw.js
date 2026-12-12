@@ -1,5 +1,5 @@
 // 서비스 워커: 앱 껍데기는 미리 저장(오프라인에서도 열림), 브리핑 데이터는 네트워크 먼저.
-const VERSION = 'v16';
+const VERSION = 'v17';
 const SHELL = `shell-${VERSION}`;
 const DATA = `data-${VERSION}`;
 const SHELL_FILES = [
@@ -13,6 +13,8 @@ const SHELL_FILES = [
   './js/render/guide.js',
   './js/render/today.js',
   './js/today.js',
+  './js/update.js',
+  './js/version.js',
 ];
 
 self.addEventListener('install', (e) => {
