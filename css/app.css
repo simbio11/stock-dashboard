@@ -842,7 +842,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .plan-ic .ic { width: 20px; height: 20px; }
 .plan-line { margin: 0; font-size: 18px; font-weight: 800; line-height: 1.4; letter-spacing: -0.01em; color: var(--text); padding-top: 6px; }
 .plan-detail { margin: 8px 0 0 50px; font-size: 13.5px; line-height: 1.55; color: var(--text-2); }
-.plan-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; margin: 14px 0 4px; }
+.plan-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 14px 0 4px; }
 .plan-fact { display: grid; gap: 1px; padding: 10px 11px; border-radius: var(--r); background: var(--surface-2); color: var(--text); text-decoration: none; min-width: 0; }
 .plan-fact .pf-label { font-size: 12px; color: var(--sub); }
 .plan-fact .pf-val { font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 6px; }
