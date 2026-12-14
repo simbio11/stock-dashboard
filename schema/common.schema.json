@@ -156,7 +156,7 @@
               "avg_cost": { "type": ["number", "null"] },
               "gap": { "type": "string" },
               "val": { "type": ["number", "null"] },
-              "profit_zone": { "type": "string" },
+              "val_gap": { "type": "string" }, "profit_zone": { "type": "string" },
               "m1": { "type": "string" },
               "volatility": { "type": "string" },
               "verdict": { "$ref": "#/$defs/text" }

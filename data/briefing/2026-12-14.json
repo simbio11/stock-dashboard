@@ -2430,10 +2430,11 @@
         "avg_cost": 380.82,
         "gap": "-8.3%",
         "val": 349.42,
-        "profit_zone": "-0.1%",
-        "m1": "14%",
-        "volatility": "-12.1%",
-        "verdict": "72%"
+        "val_gap": "-0.1%",
+        "profit_zone": "14%",
+        "m1": "-12.1%",
+        "volatility": "72%",
+        "verdict": "✅ VAL 지지 — 분할 매수 가능"
       },
       {
         "ticker": "MSTR",
@@ -2441,10 +2442,11 @@
         "avg_cost": 87.91,
         "gap": "-31.6%",
         "val": 60.13,
-        "profit_zone": "+0.1%",
-        "m1": "0%",
-        "volatility": "-47.4%",
-        "verdict": "107%"
+        "val_gap": "+0.1%",
+        "profit_zone": "0%",
+        "m1": "-47.4%",
+        "volatility": "107%",
+        "verdict": "⚠️ 보류(EPS 왜곡)"
       },
       {
         "ticker": "GS",
@@ -2452,10 +2454,11 @@
         "avg_cost": 932.93,
         "gap": "-15.1%",
         "val": 785.45,
-        "profit_zone": "+0.9%",
-        "m1": "1%",
-        "volatility": "-13.3%",
-        "verdict": "39%"
+        "val_gap": "+0.9%",
+        "profit_zone": "1%",
+        "m1": "-13.3%",
+        "volatility": "39%",
+        "verdict": "✅ VAL 지지 — 분할 매수 가능"
       },
       {
         "ticker": "SMCI",
@@ -2463,10 +2466,11 @@
         "avg_cost": 27.02,
         "gap": "-20.1%",
         "val": 21.35,
-        "profit_zone": "+1.1%",
-        "m1": "3%",
-        "volatility": "-20.0%",
-        "verdict": "90%"
+        "val_gap": "+1.1%",
+        "profit_zone": "3%",
+        "m1": "-20.0%",
+        "volatility": "90%",
+        "verdict": "✅ VAL 지지 — 분할 매수 가능"
       },
       {
         "ticker": "AMD",
@@ -2474,10 +2478,11 @@
         "avg_cost": 476.13,
         "gap": "-11.7%",
         "val": 415.53,
-        "profit_zone": "+1.1%",
-        "m1": "17%",
-        "volatility": "-28.2%",
-        "verdict": "103%"
+        "val_gap": "+1.1%",
+        "profit_zone": "17%",
+        "m1": "-28.2%",
+        "volatility": "103%",
+        "verdict": "✅ VAL 지지 — 분할 매수 가능"
       }
     ],
     "notes": [

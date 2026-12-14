@@ -332,11 +332,23 @@ def parse_pullback(sec_lines: list[str]) -> dict:
             note = clean(s.strip("*").strip("()"))
     rows = []
     tbl = next(b for b in blocks if b["type"] == "table")
+    cols = [plain(c) for c in tbl["columns"]]
+
+    def at(r, *names, default=None):
+        for name in names:
+            for i, c in enumerate(cols):
+                if c.startswith(name) and i < len(r):
+                    return r[i]
+        return default
+
     for r in tbl["rows"]:
-        rows.append({"ticker": plain(r[0]), "price": num(plain(r[1])),
-                     "avg_cost": num(plain(r[2])), "gap": plain(r[3]),
-                     "val": num(plain(r[4])), "profit_zone": r[5], "m1": r[6],
-                     "volatility": r[7], "verdict": r[8]})
+        gap_val = at(r, "VAL 대비")
+        rows.append({"ticker": plain(r[0]), "price": num(plain(at(r, "현재가", default=r[1]))),
+                     "avg_cost": num(plain(at(r, "평균 코스트", default=r[2]))), "gap": plain(at(r, "괴리", default=r[3])),
+                     "val": num(plain(at(r, "VAL", default=r[4]))),
+                     **({"val_gap": plain(gap_val)} if gap_val is not None else {}),
+                     "profit_zone": at(r, "이익권"), "m1": at(r, "1개월"),
+                     "volatility": at(r, "변동성"), "verdict": at(r, "판정", default=r[-1])})
     notes = [it for b in blocks if b["type"] == "bullets" for it in b["items"]]
     source = next((b["text"] for b in blocks if b["type"] == "text" and b["text"].startswith("*(출처")), None)
     return {"note": note, "rows": rows, "notes": notes,

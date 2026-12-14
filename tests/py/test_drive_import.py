@@ -212,6 +212,13 @@ class Evening1214(unittest.TestCase):
     def setUp(self):
         self.d = md_to_json.convert(read(DAILY_1214))
 
+    def test_pullback_columns_by_name(self):
+        """'VAL 대비' 열이 끼어도 이익권·1개월·변동성·판정이 밀리지 않는다."""
+        r = {x["ticker"]: x for x in self.d["pullback_candidates"]["rows"]}["MSTR"]
+        self.assertEqual((r["val"], r["val_gap"], r["profit_zone"], r["m1"], r["volatility"]),
+                         (60.13, "+0.1%", "0%", "-47.4%", "107%"))
+        self.assertIn("보류", r["verdict"])
+
     def test_master_valuation_column(self):
         by = {r["ticker"]: r for r in self.d["master_table"]["rows"]}
         self.assertEqual((by["PG"]["valuation"], by["PG"]["valuation_type"]), ("고평가", "over"))
