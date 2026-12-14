@@ -7,11 +7,11 @@ import { ALL_MARKETS } from './live/markets.js';
 import { paintQuotes, paintPortfolio, paintStatus } from './live/paint.js';
 import { importFile, readStatementPdf, browserInflate } from './importers.js';
 import { planTradeImport } from './store.js';
-import { renderImportPreview, readImportForm } from './render/portfolio.js';
+import { renderImportPreview, readImportForm, readPlanForm } from './render/portfolio.js';
 import { namesFrom } from './names.js';
 import { demoState } from './demo.js';
 import { watchUpdates } from './update.js';
-import { loadFundamentals, demoFundamentals, hydrateFund } from './fundamentals.js';
+import { loadFundamentals, demoFundamentals, hydrateFund, fundHighs } from './fundamentals.js';
 
 export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSettings }) {
   setupChrome(document);
@@ -80,6 +80,7 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
     hub,
     demo,
     theme,
+    highs: () => (demo ? {} : fundHighs(window.localStorage)),
     onRendered: (el, route) => {
       afterRender(el, route);
       if (route.kind === 'guide') { try { localStorage.setItem(GUIDE_KEY, '1'); } catch (e) { /* 다음에 또 보임 */ } }
@@ -177,11 +178,15 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
       form.elements.stop.value = v;
       return;
     }
-    const t = e.target.closest('[data-del-holding],[data-del-round],[data-backup="export"],[data-reset],[data-reveal]');
+    const t = e.target.closest('[data-del-holding],[data-del-round],[data-del-plan],[data-backup="export"],[data-reset],[data-reveal]');
     if (!t) return;
     if (t.dataset.delHolding) {
       if (!confirm('이 종목을 지울까요?')) return;
       store.removeHolding(t.dataset.delHolding);
+      location.hash = '#/portfolio';
+    } else if (t.dataset.delPlan) {
+      if (!confirm('이 계획과 회차 기록을 지울까요?')) return;
+      store.removePlan(t.dataset.delPlan);
       location.hash = '#/portfolio';
     } else if (t.dataset.delRound) {
       if (!confirm('이 회차 기록을 지울까요?')) return;
@@ -235,8 +240,13 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
         const held = r.positions.filter((p) => p.ticker && p.qty > 0).length;
         toast(`매매 ${r.added}건을 반영했어요 · 보유 ${held}종목`);
         go({ keepScroll: false });
+      } else if (form.dataset.form === 'plan') {
+        const p = store.upsertPlan(readPlanForm(fd));
+        toast(`${p.ticker} 계획을 저장했어요`);
+        connect();
+        location.hash = '#/portfolio';
       } else if (form.dataset.form === 'round') {
-        store.addRound({ date: fd.get('date'), amount: fd.get('amount'), price: fd.get('price') });
+        store.addRound({ date: fd.get('date'), amount: fd.get('amount'), price: fd.get('price') }, fd.get('plan') || '');
         toast('회차를 기록했어요');
         go({ keepScroll: true });
       }

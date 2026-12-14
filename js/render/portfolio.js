@@ -1,4 +1,4 @@
-// 포트폴리오 탭: 계좌 요약, 오늘 할 일(전략), 보유 종목, QLD 글라이드, 가져오기·백업. 설정 화면도 여기.
+// 포트폴리오 탭: 계좌 요약, 오늘 할 일(전략), 보유 종목, 분할매수 계획, 가져오기·백업. 설정 화면도 여기.
 import { APP_VERSION } from '../version.js';
 import { esc, icon, fmtDate } from '../format.js';
 import { card } from './parts.js';
@@ -122,32 +122,79 @@ function holdingRows(pf, names) {
 }
 
 function glideCard(state, pf, d) {
-  const qld = state.strategy.qld;
-  const g = glideStatus(qld);
-  if (!g.set) {
-    return card('QLD 글라이드', `<div class="empty">${icon('layers')}<p>총액과 회차를 정하면 회차마다 금액과 진행을 따라가요.</p><a class="btn" href="#/settings?to=strategy">${icon('target')}분할 규칙 넣기</a></div>`, { icon: 'layers' });
+  const plans = state.strategy.plans;
+  if (!plans.length) {
+    return card('분할매수 계획', `<div class="empty">${icon('layers')}<p>살 종목과 총액·회차를 정하면 회차마다 금액과 진행을 따라가요. 비서와 같이 세울 수도 있어요.</p><div class="btn-row"><a class="btn primary" href="#/plan/new">${icon('target')}계획 만들기</a><a class="btn" href="#/assistant">${icon('spark')}비서와 세우기</a></div></div>`, { icon: 'layers' });
   }
+  return plans.map((p) => planGlide(p, state, pf, d, plans.length > 1)).join('')
+    + `<div class="btn-row plan-add"><a class="btn" href="#/plan/new">${icon('target')}계획 더하기</a></div>`;
+}
+
+function planGlide(p, state, pf, d, many) {
+  const g = glideStatus(p);
   const gate = d && d.regime && d.regime.gate;
-  const s = state.strategy.sgovTarget ? sgovWeight(pf, state.strategy.sgovTarget) : null;
-  const dots = Array.from({ length: Math.min(qld.rounds, 40) }, (_, i) => `<i class="${i < g.doneCount ? 'on' : i === g.doneCount ? 'next' : ''}"></i>`).join('');
-  const rounds = qld.done.slice().reverse().slice(0, 8).map((x, i) => `<li><span class="r-no">${qld.done.length - i}회</span><span>${esc(x.date)}</span><b>${usd(x.amount, 0)}</b>${x.price ? `<small>@ ${usd(x.price)}</small>` : '<small></small>'}<button class="x-btn" type="button" data-del-round="${esc(x.id)}" aria-label="${qld.done.length - i}회차 기록 지우기">${icon('trash')}</button></li>`).join('');
-  return card('QLD 글라이드', `
-    <div class="glide-head"><b>${g.doneCount} / ${qld.rounds}회차</b><span class="muted">${esc(qld.every)} ${usd(g.perRound, 0)}씩</span></div>
+  const s = !many && state.strategy.sgovTarget ? sgovWeight(pf, state.strategy.sgovTarget) : null;
+  const dots = Array.from({ length: Math.min(p.rounds, 40) }, (_, i) => `<i class="${i < g.doneCount ? 'on' : i === g.doneCount ? 'next' : ''}"></i>`).join('');
+  const rounds = p.done.slice().reverse().slice(0, 8).map((x, i) => `<li><span class="r-no">${p.done.length - i}회</span><span>${esc(x.date)}</span><b>${usd(x.amount, 0)}</b>${x.price ? `<small>@ ${usd(x.price)}</small>` : '<small></small>'}<button class="x-btn" type="button" data-del-round="${esc(x.id)}" aria-label="${p.done.length - i}회차 기록 지우기">${icon('trash')}</button></li>`).join('');
+  const rules = [p.stop ? `손절 평단 −${p.stop}%` : '', p.tp ? `익절 검토 +${p.tp}%` : '', p.accel.length ? `${esc(p.ref)} 하락 시 앞당김` : ''].filter(Boolean).join(' · ');
+  return card(`${p.ticker} 분할매수`, `
+    <div class="glide-head"><b>${g.doneCount} / ${p.rounds}회차</b><span class="muted">${esc(p.every)} ${usd(g.perRound, 0)}씩</span><a class="mini-btn" href="#/plan/${encodeURIComponent(p.id)}">규칙 고치기</a></div>
     <div class="glide-bar"><span style="width:${g.pct.toFixed(1)}%"></span></div>
     <div class="glide-dots" aria-hidden="true">${dots}</div>
     <div class="kv-grid">
       <div><span>집행</span><b>${usd(g.doneAmount, 0)}</b></div>
       <div><span>남은 금액</span><b>${usd(g.remaining, 0)}</b></div>
       <div><span>오늘 게이트</span><b class="sig-text sig-${gate ? gate.signal : 'none'}">${esc(gate ? gate.label || GATE_NAME[gate.signal] : '—')}</b></div>
-      ${s ? `<div><span>SGOV 비중</span><b>${s.pct.toFixed(1)}% <small class="muted">목표 ${s.target}%</small></b></div>` : ''}
+      ${s ? `<div><span>단기채 비중</span><b>${s.pct.toFixed(1)}% <small class="muted">목표 ${s.target}%</small></b></div>` : ''}
     </div>
+    ${rules ? `<p class="small muted plan-rules">${icon('shield')}${rules}</p>` : ''}
+    ${p.thesis ? `<details class="plan-thesis"><summary class="small">계획 메모</summary><p class="small">${esc(p.thesis).replace(/\n/g, '<br>')}</p></details>` : ''}
     <form class="round-form" data-form="round">
+      <input type="hidden" name="plan" value="${esc(p.id)}">
       <label><span>날짜</span><input name="date" type="date" required></label>
       <label><span>금액($)</span><input name="amount" inputmode="decimal" value="${g.perRound ? g.perRound.toFixed(0) : ''}" required></label>
       <label><span>체결가</span><input name="price" inputmode="decimal" placeholder="선택"></label>
       <button class="btn primary" type="submit">${icon('check')}${g.nextNo}회차 기록</button>
     </form>
     ${rounds ? `<ul class="rounds">${rounds}</ul>` : ''}`, { icon: 'layers', sub: '분할 매수 진행' });
+}
+
+// 계획 한 개 만들기·고치기
+export function renderPlanForm(plan, { names = {}, tickers = [] } = {}) {
+  const p = plan || { id: '', ticker: '', budget: '', rounds: '', every: '매주', ref: 'QQQ', accel: [], stop: '', tp: '', thesis: '' };
+  const accel = [0, 1, 2].map((i) => p.accel[i] || { dd: '', extra: '' });
+  return `<a class="back-link" href="#/portfolio">${icon('back')}포트폴리오</a>
+    <h1 class="sec-title">${icon('layers')}${plan ? `${esc(p.ticker)} 계획 고치기` : '분할매수 계획 만들기'}</h1>
+    <form class="form" data-form="plan">
+      <input type="hidden" name="id" value="${esc(p.id)}">
+      ${card('무엇을 얼마나', `
+        <label><span>종목(티커)</span><input name="ticker" value="${esc(p.ticker)}" placeholder="예: VOO" autocapitalize="characters" autocomplete="off" list="plan-tickers" required></label>
+        <datalist id="plan-tickers">${tickers.map((t) => `<option value="${esc(t)}">${esc(nameOf(t, names))}</option>`).join('')}</datalist>
+        <div class="form-2">
+          <label><span>총액($)</span><input name="budget" inputmode="decimal" value="${p.budget || ''}" placeholder="예: 10000" required></label>
+          <label><span>회차</span><input name="rounds" inputmode="numeric" value="${p.rounds || ''}" placeholder="예: 10" required></label>
+        </div>
+        <label><span>주기</span><input name="every" value="${esc(p.every)}" placeholder="매주"></label>`, { icon: 'target' })}
+      ${card('내 규칙', `
+        <div class="form-2">
+          <label><span>손절(평단 대비 −%) <small>비우면 공통 설정</small></span><input name="stop" inputmode="decimal" value="${p.stop || ''}" placeholder="예: 10"></label>
+          <label><span>익절 검토(평단 대비 +%) <small>비우면 안 씀</small></span><input name="tp" inputmode="decimal" value="${p.tp || ''}" placeholder="예: 30"></label>
+        </div>
+        <fieldset class="accel"><legend>기준 종목이 고점 대비 내리면 앞당겨 사기</legend>
+          <label><span>기준 종목 <small>QQQ는 브리핑 고점, 다른 종목은 기업 지표의 52주 고점</small></span><input name="ref" value="${esc(p.ref)}" autocapitalize="characters" placeholder="QQQ"></label>
+          ${accel.map((a, i) => { const ex = EXAMPLE_ACCEL[i]; return `<div class="form-2"><label><span>하락(%)</span><input name="dd${i}" inputmode="decimal" value="${a.dd}"${ex ? ` placeholder="예: ${ex.dd}"` : ''}></label><label><span>추가 회차</span><input name="extra${i}" inputmode="numeric" value="${a.extra}"${ex ? ` placeholder="예: ${ex.extra}"` : ''}></label></div>`; }).join('')}
+        </fieldset>
+        <label><span>계획 메모 <small>왜 사는지, 언제 멈출지</small></span><textarea name="thesis" rows="4" placeholder="예: 3년 이상 둘 생각. 실적이 두 분기 연속 꺾이면 멈추고 다시 보기.">${esc(p.thesis)}</textarea></label>`, { icon: 'shield' })}
+      <p class="form-err small" role="alert" hidden></p>
+      <div class="sticky-save"><button class="btn primary wide" type="submit">${icon('check')}계획 저장</button></div>
+    </form>
+    ${plan ? `<div class="btn-row"><button class="btn danger" type="button" data-del-plan="${esc(p.id)}">${icon('trash')}이 계획 지우기</button></div>` : ''}`;
+}
+
+export function readPlanForm(fd) {
+  const g = (k) => (fd.get(k) ?? '').toString();
+  const accel = [0, 1, 2].map((i) => ({ dd: Number(g(`dd${i}`)), extra: Number(g(`extra${i}`)) })).filter((a) => a.dd > 0 && a.extra > 0);
+  return { id: g('id') || undefined, ticker: g('ticker'), budget: g('budget'), rounds: g('rounds'), every: g('every') || '매주', ref: g('ref') || 'QQQ', accel, stop: g('stop'), tp: g('tp'), thesis: g('thesis') };
 }
 
 function toolsCard() {
@@ -244,8 +291,8 @@ export function renderHoldingForm(h = null, d = null, { myStopPct = 0, atrMult =
       <h1 class="card-title"><span class="title-ic">${icon(isNew ? 'plus' : 'edit')}</span><span class="title-text">${isNew ? '종목 넣기' : `${esc(nameOf(v.ticker, names))} 고치기`}</span></h1>
       <form class="form" data-form="holding">
         <input type="hidden" name="id" value="${esc(v.id)}">
-        <label><span>티커</span><input name="ticker" value="${esc(v.ticker)}" placeholder="예: QLD" autocapitalize="characters" autocomplete="off" list="tickers" required></label>
-        <datalist id="tickers">${[...tickers, 'SGOV', 'QLD'].map((t) => `<option value="${esc(t)}">${esc(nameOf(t, names))}</option>`).join('')}</datalist>
+        <label><span>티커</span><input name="ticker" value="${esc(v.ticker)}" placeholder="예: AAPL" autocapitalize="characters" autocomplete="off" list="tickers" required></label>
+        <datalist id="tickers">${[...tickers, 'SGOV'].map((t) => `<option value="${esc(t)}">${esc(nameOf(t, names))}</option>`).join('')}</datalist>
         <label><span>계좌</span><select name="account">${ACCOUNTS.map(([k, label]) => `<option value="${k}"${k === v.account ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select></label>
         <div class="form-2">
           <label><span>수량(주)</span><input name="qty" inputmode="decimal" value="${esc(v.qty)}" required></label>
@@ -283,8 +330,6 @@ export function stopHints(v, myStopPct = 0, levels = {}, atrMult = 0) {
 export function renderSettings(state, { status = {} } = {}) {
   const s = state.settings;
   const st = state.strategy;
-  const q = st.qld;
-  const accel = [0, 1, 2].map((i) => q.accel[i] || { dd: '', extra: '' });
   return `<a class="back-link" href="#/portfolio">${icon('back')}포트폴리오</a>
     <h1 class="sec-title">${icon('gear')}설정</h1>
     <form class="form" data-form="settings">
@@ -303,20 +348,14 @@ export function renderSettings(state, { status = {} } = {}) {
         </div>
         <label><span>손절선 근처(%)</span><input name="stopNearPct" inputmode="decimal" value="${s.stopNearPct}"></label>
         <p class="small muted">평단 기준에 8을 넣으면 평단 $100인 종목은 $92가 손절가예요. ATR14 배수에 2를 넣으면 브리핑 종가에서 하루 평균 변동폭(ATR14)의 2배 아래가 손절가예요(ATR14가 적힌 종목만). 순서는 종목마다 따로 적은 값 → 평단 기준 → ATR 기준 → 브리핑 손절가(VAL −3%)이고, SGOV 같은 단기채는 빼요.</p>`, { icon: 'shield', id: 'stops' })}
-      ${card('QLD 글라이드 규칙', `
+      ${card('분할매수 계획 · 현금', `
+        ${st.plans.length ? `<ul class="plan-list">${st.plans.map((p) => `<li><a href="#/plan/${encodeURIComponent(p.id)}"><b>${esc(p.ticker)}</b><span class="muted">${usd(p.budget, 0)} · ${p.rounds}회 · ${esc(p.every)}</span>${icon('chev-r')}</a></li>`).join('')}</ul>` : '<p class="small muted">아직 계획이 없어요.</p>'}
+        <div class="btn-row"><a class="btn" href="#/plan/new">${icon('target')}계획 만들기</a><a class="btn" href="#/assistant">${icon('spark')}비서와 세우기</a></div>
         <div class="form-2">
-          <label><span>총액($)</span><input name="budget" inputmode="decimal" value="${q.budget || ''}" placeholder="예: 20000"></label>
-          <label><span>회차</span><input name="rounds" inputmode="numeric" value="${q.rounds || ''}" placeholder="예: 20"></label>
-        </div>
-        <label><span>주기</span><input name="every" value="${esc(q.every)}" placeholder="매주"></label>
-        <fieldset class="accel"><legend>QQQ 고점 대비 하락하면 앞당겨 집행</legend>
-          ${accel.map((a, i) => { const ex = EXAMPLE_ACCEL[i]; return `<div class="form-2"><label><span>하락(%)</span><input name="dd${i}" inputmode="decimal" value="${a.dd}"${ex ? ` placeholder="예: ${ex.dd}"` : ''}></label><label><span>추가 회차</span><input name="extra${i}" inputmode="numeric" value="${a.extra}"${ex ? ` placeholder="예: ${ex.extra}"` : ''}></label></div>`; }).join('')}
-        </fieldset>
-        <div class="form-2">
-          <label><span>SGOV 목표 비중(%)</span><input name="sgovTarget" inputmode="decimal" value="${st.sgovTarget || ''}" placeholder="예: 20"></label>
+          <label><span>단기채 목표 비중(%) <small>SGOV 같은 현금성</small></span><input name="sgovTarget" inputmode="decimal" value="${st.sgovTarget || ''}" placeholder="예: 20"></label>
           <label><span>대기 현금($) <small>파일 예수금 말고</small></span><input name="extraCash" inputmode="decimal" value="${st.extraCash || ''}" placeholder="예: 3000"></label>
         </div>
-        <p class="small muted">오늘 할 일의 현금 비중은 토스 거래내역서의 예수금, 여기 적은 대기 현금, SGOV를 더해 계산해요.</p>`, { icon: 'layers', id: 'strategy' })}
+        <p class="small muted">오늘 할 일의 현금 비중은 증권사 거래내역서의 예수금, 여기 적은 대기 현금, 단기채(SGOV·BIL 등)를 더해 계산해요.</p>`, { icon: 'layers', id: 'strategy' })}
       ${card('게이트별 오늘 할 일', `${['green', 'yellow', 'red'].map((k) => `
         <label><span><span class="sig sig-${k}"><i></i>${GATE_NAME[k]}</span></span><textarea name="gate_${k}" rows="2" placeholder="${esc(EXAMPLE_GATE_TODO[k])}">${esc(st.gateTodo[k])}</textarea></label>`).join('')}
         <label><span>브리핑 본문이 게이트보다 조심하라고 할 때</span><select name="conflictRule">${CONFLICT_RULES.map(([k, label]) => `<option value="${k}"${k === st.conflictRule ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select></label>`, { icon: 'shield', sub: '브리핑 게이트에 맞춰 보여줘요', id: 'gates' })}
@@ -332,14 +371,12 @@ export function renderSettings(state, { status = {} } = {}) {
 // 폼 값 → 저장할 값
 export function readSettingsForm(fd) {
   const g = (k) => (fd.get(k) ?? '').toString();
-  const accel = [0, 1, 2].map((i) => ({ dd: Number(g(`dd${i}`)), extra: Number(g(`extra${i}`)) })).filter((a) => a.dd > 0 && a.extra > 0);
   return {
     settings: { finnhubKey: g('finnhubKey'), relayUrl: g('relayUrl'), usdkrw: g('usdkrw'), stopNearPct: g('stopNearPct') || 3, myStopPct: g('myStopPct') || 0, atrStopMult: g('atrStopMult') || 0 },
     strategy: {
       sgovTarget: g('sgovTarget'),
       extraCash: g('extraCash'),
       conflictRule: g('conflictRule') || 'show',
-      qld: { budget: g('budget'), rounds: g('rounds'), every: g('every') || '매주', accel },
       gateTodo: { green: g('gate_green'), yellow: g('gate_yellow'), red: g('gate_red') },
     },
   };

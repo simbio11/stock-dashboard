@@ -94,6 +94,13 @@ export async function loadFundamentals(ticker, { key = '', fetchFn = globalThis.
   return { status: Object.keys(data).length ? 'ok' : 'empty', data, at: now, cached: false };
 }
 
+// 받아 둔 52주 고점 {티커: 값} (분할매수 계획의 하락 기준에 쓴다)
+export function fundHighs(storage) {
+  const out = {};
+  for (const [k, v] of Object.entries(readCache(storage))) if (v && v.data && v.data.hi > 0) out[k] = v.data.hi;
+  return out;
+}
+
 // 예시 화면용 가짜 숫자 (실제 값 아님)
 export function demoFundamentals() {
   return { status: 'ok', demo: true, at: 0, data: { pe: 28.4, peFwd: 24.1, pb: 9.2, ps: 7.6, eps: 4.12, div: 0.8, cap: 1250000, roe: 32.5, margin: 24.3, growth: 11.2, hi: 150, lo: 90 } };

@@ -1,8 +1,8 @@
 // 내 계좌 기준 "오늘 할 일" 한 줄 (순수 계산).
-// 브리핑의 위험 게이트 + 내 QLD 글라이드 회차 + 내 현금·SGOV 비중을 합쳐 행동 하나로 정리한다.
+// 브리핑의 위험 게이트 + 내 분할매수 계획 회차 + 내 현금·단기채 비중을 합쳐 행동 하나로 정리한다.
 // 판단 규칙은 사용자가 설정에 적은 것만 쓴다. 투자 조언이 아니라 내 규칙을 따라가는 도우미.
-import { glideStatus, qqqDrawdown, accelHit, GATE_NAME } from './strategy.js';
-import { usd, stopWhose } from './portfolio.js';
+import { glideStatus, planDrawdown, primaryPlan, accelHit, GATE_NAME } from './strategy.js';
+import { usd, stopWhose, CASH_LIKE } from './portfolio.js';
 import { accountName } from './store.js';
 import { usMarket, nextUsOpen, seoulWhen } from './live/markets.js';
 import { actionCode } from './codes.js';
@@ -45,22 +45,25 @@ export function cashOf(state, fx = 0) {
   return { amount, known, note, missingFx };
 }
 
-export function todayPlan({ d, state, pf, quotes = {}, fx = 0, now = Date.now() }) {
+export function todayPlan({ d, state, pf, quotes = {}, fx = 0, now = Date.now(), highs = {} }) {
   const st = state.strategy;
   const gate = d && d.regime && d.regime.gate ? d.regime.gate : null;
   const sig = gate ? gate.signal : null;
-  const g = glideStatus(st.qld);
+  const p = primaryPlan(st);
+  const g = glideStatus(p);
+  const T = p ? p.ticker : '';
+  const more = (st.plans || []).length > 1 ? ` 외 ${st.plans.length - 1}개 계획` : '';
   const caution = briefCaution(d);
   const facts = [];
   const warnings = [];
 
   // ── 현금·SGOV 비중 ──
   const cash = cashOf(state, fx);
-  const sgov = pf.rows.filter((r) => r.ticker === 'SGOV').reduce((a, r) => a + r.value, 0);
+  const sgov = pf.rows.filter((r) => CASH_LIKE.has(r.ticker)).reduce((a, r) => a + r.value, 0);
   const wait = cash.amount + sgov;
   const total = pf.total.value + cash.amount;
   if (cash.known || sgov > 0) {
-    const label = cash.known && sgov > 0 ? '현금·SGOV' : cash.known ? '현금' : 'SGOV';
+    const label = cash.known && sgov > 0 ? '현금·단기채' : cash.known ? '현금' : '단기채';
     const rounds = g.set && g.perRound > 0 ? Math.floor(wait / g.perRound) : null;
     facts.push({
       key: 'cash', label,
@@ -78,11 +81,10 @@ export function todayPlan({ d, state, pf, quotes = {}, fx = 0, now = Date.now() 
   const ac = actionCode(d);
   if (ac) facts.push({ key: 'code', label: '오늘 행동 코드', value: ac.label, note: ac.code, sig, src: `${md(d.date)} 브리핑` });
 
-  // ── QQQ 고점 대비 ──
-  const live = quotes.QQQ && quotes.QQQ.source !== 'briefing' ? quotes.QQQ.price : null;
-  const dd = qqqDrawdown(d, live);
-  const hit = g.set ? accelHit(st.qld.accel, dd) : null;
-  if (dd) facts.push({ key: 'qqq', label: 'QQQ 고점 대비', value: `−${dd.dd.toFixed(1)}%`, src: dd.live ? '실시간' : `${md(d.date)} 브리핑` });
+  // ── 기준 종목(기본 QQQ) 고점 대비 ──
+  const dd = planDrawdown(p || { ref: 'QQQ' }, d, quotes, highs);
+  const hit = g.set ? accelHit(p.accel, dd) : null;
+  if (dd) facts.push({ key: 'qqq', label: `${dd.ref} 고점 대비`, value: `−${dd.dd.toFixed(1)}%`, src: dd.live ? '실시간' : `${md(d.date)} 브리핑` });
 
   // ── 브리핑 본문과 게이트가 다를 때 ──
   let stance = sig === 'red' ? 'stop' : sig ? 'go' : 'none';
@@ -105,18 +107,18 @@ export function todayPlan({ d, state, pf, quotes = {}, fx = 0, now = Date.now() 
     else {
       level = stance === 'stop' ? 'stop' : stance === 'ask' ? 'hold' : sig === 'yellow' ? 'hold' : 'go';
       headline = gateRule || `위험 게이트 ${gate.label || GATE_NAME[sig]}`;
-      detail = gateRule ? '' : 'QLD 분할 규칙(총액·회차)과 게이트별 할 일을 설정에 넣으면 내 계좌 기준으로 정리해요.';
+      detail = gateRule ? '' : '분할매수 계획(종목·총액·회차)과 게이트별 할 일을 정해 두면 내 계좌 기준으로 정리해요.';
     }
   } else if (g.finished) {
     level = 'info';
-    headline = `QLD 글라이드 ${st.qld.rounds}회차를 모두 마쳤어요.`;
+    headline = `${T} 분할매수 ${p.rounds}회차를 모두 마쳤어요.`;
   } else {
-    const last = st.qld.done.map((x) => x.date).filter(Boolean).sort().pop();
+    const last = p.done.map((x) => x.date).filter(Boolean).sort().pop();
     const extraN = hit && stance === 'go' ? hit.extra : 0;
     const amount = g.perRound * (1 + extraN);
-    const round = `QLD ${g.nextNo}/${st.qld.rounds}회차`;
+    const round = `${T} ${g.nextNo}/${p.rounds}회차`;
     if (last === seoulToday(now)) {
-      level = 'info'; headline = `오늘 QLD ${g.doneCount}/${st.qld.rounds}회차를 기록했어요.`;
+      level = 'info'; headline = `오늘 ${T} ${g.doneCount}/${p.rounds}회차를 기록했어요.`;
     } else if (stance === 'stop') {
       level = 'stop'; headline = `오늘은 ${round}를 쉬어요.`; detail = why;
     } else if (stance === 'ask') {
@@ -124,24 +126,24 @@ export function todayPlan({ d, state, pf, quotes = {}, fx = 0, now = Date.now() 
     } else {
       level = 'go';
       headline = `${round} 분할매수 가능 · ${usd(amount, 0)}`;
-      if (extraN) detail = `QQQ가 고점 대비 −${dd.dd.toFixed(1)}%라 ${extraN}회분을 앞당기는 내 기준(−${hit.dd}%)에 닿았어요.`;
+      if (extraN) detail = `${dd.ref}가 고점 대비 −${dd.dd.toFixed(1)}%라 ${extraN}회분을 앞당기는 내 기준(−${hit.dd}%)에 닿았어요.`;
     }
-    if (last && level !== 'info') facts.push({ key: 'last', label: '지난 회차', value: md(last), note: st.qld.every });
-    // 사려는 QLD 자체가 손절선 근처·아래이거나 브리핑이 신규 보류로 보면 같이 알린다
+    if (last && level !== 'info') facts.push({ key: 'last', label: '지난 회차', value: md(last), note: p.every });
+    // 사려는 종목 자체가 손절선 근처·아래이거나 브리핑이 신규 보류로 보면 같이 알린다
     if (level === 'go' || level === 'hold') {
-      const q = pf.rows.find((r) => r.ticker === 'QLD' && r.stopState);
-      const mr = d && d.master_table ? d.master_table.rows.find((r) => r.ticker === 'QLD') : null;
+      const q = pf.rows.find((r) => r.ticker === T && r.stopState);
+      const mr = d && d.master_table ? d.master_table.rows.find((r) => r.ticker === T) : null;
       const parts = [];
       if (q) {
         const gap = Math.abs((q.price - q.stop) / q.stop) * 100;
         const whose = stopWhose(q);
-        parts.push(`QLD가 ${whose} ${usd(q.stop)} ${q.stopState === 'below' ? `아래(${gap.toFixed(1)}%)` : `근처(${gap.toFixed(1)}%)`}예요`);
+        parts.push(`${T}가 ${whose} ${usd(q.stop)} ${q.stopState === 'below' ? `아래(${gap.toFixed(1)}%)` : `근처(${gap.toFixed(1)}%)`}예요`);
       }
-      if (mr && mr.action_type === 'alert') parts.push('브리핑 종목표는 QLD를 VAL 이탈·신규 보류로 봐요');
-      if (parts.length) warnings.push({ key: 'qld', text: `${parts.join('. ')}. 분할매수 규칙과 손절 기준이 부딪히니 회차 전에 확인해요.`, link: '#/stock/QLD', linkText: 'QLD 보기' });
+      if (mr && mr.action_type === 'alert') parts.push(`브리핑 종목표는 ${T}를 VAL 이탈·신규 보류로 봐요`);
+      if (parts.length) warnings.push({ key: 'qld', text: `${parts.join('. ')}. 분할매수 규칙과 손절 기준이 부딪히니 회차 전에 확인해요.`, link: `#/stock/${encodeURIComponent(T)}`, linkText: `${T} 보기` });
     }
     if ((level === 'go' || level === 'hold') && (cash.known || sgov > 0) && wait < amount) {
-      warnings.push({ key: 'short', text: `현금${sgov > 0 ? '·SGOV' : ''}(${usd(wait, 0)})가 이번 회차 금액보다 적어요.` });
+      warnings.push({ key: 'short', text: `현금${sgov > 0 ? '·단기채' : ''}(${usd(wait, 0)})가 이번 회차 금액보다 적어요.` });
     }
   }
   if (gateRule && g.set && level !== 'info') detail = [detail, `내 게이트 규칙: ${gateRule}`].filter(Boolean).join(' ');
@@ -151,5 +153,6 @@ export function todayPlan({ d, state, pf, quotes = {}, fx = 0, now = Date.now() 
   const open = mkt === 'open' ? null : nextUsOpen(now);
   const marketNote = mkt === 'open' ? '미국 정규장 중이에요.' : open ? `다음 미국 정규장: ${seoulWhen(open)}` : '';
 
+  if (more && g.set) detail = [detail, `${more.trim()}은 아래 할 일에 있어요.`].filter(Boolean).join(' ');
   return { level, headline, detail, facts, warnings, marketNote, date: d ? d.date : null };
 }

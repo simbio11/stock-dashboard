@@ -10,7 +10,7 @@ import { computePortfolio, stopState, usdKrw, krw, pfFields, briefingLevels } fr
 import { glideStatus, qqqDrawdown, accelHit, todayTodos, sgovWeight } from '../js/strategy.js';
 import { parseCsv, parseGenericCsv, importFile } from '../js/importers.js';
 import { renderChartList, renderChartDetail } from '../js/render/chart.js';
-import { renderPortfolio, renderHoldingForm, renderSettings, accountLine, readSettingsForm } from '../js/render/portfolio.js';
+import { renderPortfolio, renderHoldingForm, renderSettings, accountLine, readSettingsForm, renderPlanForm, readPlanForm } from '../js/render/portfolio.js';
 import { demoState } from '../js/demo.js';
 import { createApp, parseRoute, saveSettings, liveContext, wantedStocks } from '../js/app.js';
 
@@ -56,11 +56,13 @@ test('저장소: 정리·추가·합치기·백업에 API 키 빼기', () => {
   s.importJson(backup);
   assert.equal(s.get().settings.finnhubKey, 'newkey');
   assert.equal(s.get().holdings.length, 2);
+  assert.throws(() => s.addRound({ date: '2026-12-01', amount: 1000, price: 70 }), /계획/);
+  s.upsertPlan({ ticker: 'qld', budget: 10000, rounds: 10 });
   s.addRound({ date: '2026-12-01', amount: 1000, price: 70 });
   assert.throws(() => s.addRound({ amount: 0 }), /금액/);
-  assert.equal(s.get().strategy.qld.done.length, 1);
-  s.removeRound(s.get().strategy.qld.done[0].id);
-  assert.equal(s.get().strategy.qld.done.length, 0);
+  assert.equal(s.get().strategy.plans[0].done.length, 1);
+  s.removeRound(s.get().strategy.plans[0].done[0].id);
+  assert.equal(s.get().strategy.plans[0].done.length, 0);
   s.reset();
   assert.equal(s.get().holdings.length, 0);
   assert.deepEqual(normalize(null).holdings, []);
@@ -186,9 +188,9 @@ test('포트폴리오 계산: 평가금액·오늘 손익·계좌별·손절선 
 
 test('전략: 글라이드 회차·QQQ 하락률·게이트별 오늘 할 일', () => {
   const st = demoState();
-  const g = glideStatus(st.strategy.qld);
+  const g = glideStatus(st.strategy.plans[0]);
   assert.equal(g.perRound, 1000);
-  assert.equal(g.nextNo, st.strategy.qld.done.length + 1);
+  assert.equal(g.nextNo, st.strategy.plans[0].done.length + 1);
   const dd = qqqDrawdown(d);
   assert.equal(dd.price, 632.6);
   assert.equal(dd.high, 759.66);
@@ -279,19 +281,68 @@ test('포트폴리오 화면: 빈 상태·예시·설정·종목 폼·계좌 한
 
 test('설정 폼 저장', () => {
   const store = createStore();
-  const vals = { finnhubKey: 'key9', relayUrl: 'https://relay.example.dev/', usdkrw: '1390', stopNearPct: '4', budget: '20000', rounds: '20', every: '매주 월', dd0: '20', extra0: '1', dd1: '30', extra1: '2', sgovTarget: '25', gate_green: 'g', gate_yellow: 'y', gate_red: 'r' };
+  const vals = { finnhubKey: 'key9', relayUrl: 'https://relay.example.dev/', usdkrw: '1390', stopNearPct: '4', sgovTarget: '25', gate_green: 'g', gate_yellow: 'y', gate_red: 'r' };
   const fd = { get: (k) => vals[k] ?? null };
-  assert.equal(readSettingsForm(fd).strategy.qld.accel.length, 2);
+  assert.equal(readSettingsForm(fd).strategy.qld, undefined);
   saveSettings(store, fd);
   const s = store.get();
   assert.equal(s.settings.finnhubKey, 'key9');
   assert.equal(s.settings.relayUrl, 'https://relay.example.dev');
   assert.equal(s.settings.stopNearPct, 4);
-  assert.equal(s.strategy.qld.budget, 20000);
-  assert.equal(s.strategy.qld.rounds, 20);
-  assert.deepEqual(s.strategy.qld.accel, [{ dd: 20, extra: 1 }, { dd: 30, extra: 2 }]);
   assert.equal(s.strategy.sgovTarget, 25);
   assert.equal(s.strategy.gateTodo.red, 'r');
+});
+
+test('분할매수 계획: 내 종목으로 만들고 고치고 지우기', () => {
+  const store = createStore();
+  const vals = { ticker: 'aapl', budget: '6000', rounds: '6', every: '격주', ref: 'aapl', dd0: '15', extra0: '1', dd1: '', extra1: '', stop: '12', tp: '25', thesis: '서비스 매출이 늘 거라 봄' };
+  const fd = { get: (k) => vals[k] ?? null };
+  const form = readPlanForm(fd);
+  assert.equal(form.accel.length, 1);
+  store.upsertPlan(form);
+  const p = store.get().strategy.plans[0];
+  assert.equal(p.ticker, 'AAPL');
+  assert.equal(p.ref, 'AAPL');
+  assert.equal(p.stop, 12);
+  assert.equal(p.tp, 25);
+  assert.throws(() => store.upsertPlan({ ticker: 'MSFT', budget: 0, rounds: 5 }), /총액|금액|회차/);
+  store.upsertPlan({ ticker: 'MSFT', budget: 5000, rounds: 5 });
+  store.addRound({ date: '2026-12-02', amount: 1000, price: 400 }, store.get().strategy.plans[1].id);
+  assert.equal(store.get().strategy.plans[1].done.length, 1);
+  store.upsertPlan({ ...store.get().strategy.plans[1], budget: 8000 });
+  assert.equal(store.get().strategy.plans[1].done.length, 1, '고쳐도 기록은 그대로');
+  assert.equal(store.get().strategy.plans[1].budget, 8000);
+  const html = renderPlanForm(p, { tickers: ['AAPL', 'MSFT'] });
+  assertBalanced(html);
+  assert.match(html, /data-del-plan/);
+  assertBalanced(renderPlanForm(null, {}));
+  store.removePlan(p.id);
+  assert.deepEqual(store.get().strategy.plans.map((x) => x.ticker), ['MSFT']);
+  // 예전 버전 앱이 읽도록 QLD 계획은 strategy.qld 로도 남김
+  const io = { m: {}, getItem(k) { return this.m[k] ?? null; }, setItem(k, v) { this.m[k] = v; } };
+  const s2 = createStore(io);
+  s2.upsertPlan({ ticker: 'QLD', budget: 10000, rounds: 10 });
+  assert.equal(JSON.parse(io.m[KEY]).strategy.qld.budget, 10000);
+  assert.equal(createStore(io).get().strategy.plans.length, 1);
+});
+
+test('여러 계획: 계획마다 오늘 할 일, 내 익절 기준, 계획 손절 %', () => {
+  const st = normalize({
+    holdings: [{ id: 'a', ticker: 'AAPL', qty: 10, avg: 100 }, { id: 'b', ticker: 'MSFT', qty: 1, avg: 400 }],
+    strategy: { plans: [
+      { id: 'p1', ticker: 'AAPL', budget: 5000, rounds: 5, ref: 'AAPL', tp: 20, stop: 10 },
+      { id: 'p2', ticker: 'MSFT', budget: 4000, rounds: 4, ref: 'QQQ' },
+    ] },
+  });
+  const quotes = { AAPL: { price: 125, prev: 124 }, MSFT: { price: 400, prev: 400 } };
+  const pf = computePortfolio(st.holdings, quotes, { stopPctBy: { AAPL: 10 } });
+  assert.equal(pf.rows.find((r) => r.ticker === 'AAPL').stop, 90, '계획 손절 −10% → 평단 100의 90');
+  const todos = todayTodos({ d, state: st, pf, quotes, highs: { AAPL: 150 } });
+  assert.ok(todos.some((t) => t.key === 'glide-p1'));
+  assert.ok(todos.some((t) => t.key === 'glide-p2'));
+  assert.ok(todos.some((t) => t.key === 'mytp-a'), 'AAPL +25%는 내 익절 기준 20% 넘음');
+  const none = todayTodos({ d, state: normalize({}), pf: computePortfolio([], {}, {}), quotes: {} });
+  assert.ok(none.some((t) => /plan\/new/.test(t.link || '')));
 });
 
 test('새 주소: 차트 상세·설정·종목 추가/고치기, 홈 계좌 한 줄', async () => {

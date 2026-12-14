@@ -1,4 +1,4 @@
-// 이 기기에만 저장하는 개인 데이터: 설정(API 키·중계 주소), 보유 종목, QLD 글라이드 기록.
+// 이 기기에만 저장하는 개인 데이터: 설정(API 키·중계 주소), 보유 종목, 내 분할매수 계획과 기록.
 // 공개 리포·사이트로는 절대 올라가지 않는다. 브라우저에선 localStorage, 시험에선 메모리.
 // (구글 드라이브 동기화는 docs/DRIVE-SYNC.md 설계대로 나중에 붙인다)
 
@@ -23,6 +23,49 @@ export const EXAMPLE_GATE_TODO = {
 };
 export const EXAMPLE_ACCEL = [{ dd: 20, extra: 1 }, { dd: 30, extra: 2 }];
 
+// 분할매수 계획 하나. 종목·규칙은 모두 사용자가 정한다(앱에 정해진 종목 없음).
+export const PLAN_DEFAULTS = {
+  id: '',
+  ticker: '', // 나눠 살 종목
+  budget: 0, // 이 계획에 쓸 총 금액(달러)
+  rounds: 0, // 몇 회로 나눌지
+  every: '매주', // 집행 주기(글자 그대로 보여줌)
+  ref: 'QQQ', // 하락 기준 종목(고점 대비)
+  accel: [], // 기준 종목이 고점 대비 dd% 내리면 extra회분 앞당김 {dd, extra}
+  stop: 0, // 이 종목 손절(평단 대비 %), 0이면 공통 설정
+  tp: 0, // 익절 검토(평단 대비 +%), 0이면 안 씀
+  thesis: '', // 왜 사는지(내 메모·비서가 같이 쓴 계획)
+  done: [], // {id, date, amount, price, note}
+};
+export const MAX_PLANS = 12;
+
+export function normalizePlan(raw) {
+  const q = { ...PLAN_DEFAULTS, ...(raw && typeof raw === 'object' ? raw : {}) };
+  return {
+    id: String(q.id || newId()),
+    ticker: cleanTicker(q.ticker),
+    budget: Math.max(0, num(q.budget)),
+    rounds: Math.min(200, Math.max(0, Math.round(num(q.rounds)))),
+    every: String(q.every || '매주').slice(0, 30),
+    ref: cleanTicker(q.ref) || 'QQQ',
+    accel: (Array.isArray(q.accel) ? q.accel : []).map((a) => ({ dd: num(a && a.dd), extra: Math.max(0, Math.round(num(a && a.extra))) })).filter((a) => a.dd > 0 && a.dd < 100).slice(0, 5),
+    stop: Math.min(50, Math.max(0, num(q.stop))),
+    tp: Math.min(1000, Math.max(0, num(q.tp))),
+    thesis: String(q.thesis || '').slice(0, 2000),
+    done: (Array.isArray(q.done) ? q.done : []).map((x) => ({ id: String(x.id || newId()), date: String(x.date || ''), amount: num(x.amount), price: num(x.price), note: String(x.note || '') })),
+  };
+}
+
+// 예전 모양(strategy.qld 하나)을 계획 목록으로 옮긴다. 적어 둔 값이 있을 때만.
+function plansFrom(st) {
+  if (Array.isArray(st.plans)) return st.plans.map(normalizePlan).filter((p) => p.ticker).slice(0, MAX_PLANS);
+  const q = st.qld;
+  if (q && typeof q === 'object' && (num(q.budget) > 0 || num(q.rounds) > 0 || (Array.isArray(q.done) && q.done.length))) {
+    return [normalizePlan({ ...q, id: 'qld', ticker: 'QLD', ref: 'QQQ' })];
+  }
+  return [];
+}
+
 export function defaults() {
   return {
     version: 1,
@@ -40,14 +83,8 @@ export function defaults() {
     isinMap: {}, // 사용자가 적어 준 ISIN → 티커
     cash: {}, // 계좌별 예수금 {usd:{amount,date}, krw:{amount,date}}
     strategy: {
-      qld: {
-        budget: 0, // 글라이드에 쓸 총 금액(달러)
-        rounds: 0, // 몇 회로 나눌지
-        every: '매주', // 집행 주기(글자 그대로 보여줌)
-        accel: [], // QQQ 고점 대비 하락 시 앞당겨 집행할 회차 {dd, extra}
-        done: [], // {id, date, amount, price, note}
-      },
-      sgovTarget: 0, // SGOV 목표 비중(%)
+      plans: [], // 내 분할매수 계획 여러 개. 모양은 PLAN_DEFAULTS
+      sgovTarget: 0, // 단기채·현금성(SGOV 등) 목표 비중(%)
       extraCash: 0, // 증권사 파일 예수금 말고 투자 대기 현금(달러, 직접 입력)
       conflictRule: 'show', // 브리핑 본문이 게이트보다 조심하라고 할 때: show(둘 다 보여 주기)·gate(게이트)·pause(쉬기)
       gateTodo: { ...DEFAULT_GATE_TODO },
@@ -96,12 +133,7 @@ export function normalize(raw) {
     return o.usd || o.krw ? o : null;
   });
   const st = r.strategy || {};
-  const q = { ...base.strategy.qld, ...(st.qld || {}) };
-  const qld = {
-    budget: num(q.budget), rounds: Math.max(0, Math.round(num(q.rounds))), every: String(q.every || '매주'),
-    accel: (Array.isArray(q.accel) ? q.accel : []).map((a) => ({ dd: num(a.dd), extra: Math.max(0, Math.round(num(a.extra))) })).filter((a) => a.dd > 0),
-    done: (Array.isArray(q.done) ? q.done : []).map((x) => ({ id: String(x.id || newId()), date: String(x.date || ''), amount: num(x.amount), price: num(x.price), note: String(x.note || '') })),
-  };
+  const plans = plansFrom(st);
   return {
     version: 1,
     settings: s,
@@ -111,7 +143,7 @@ export function normalize(raw) {
     isinMap,
     cash,
     strategy: {
-      qld, sgovTarget: num(st.sgovTarget), extraCash: Math.max(0, num(st.extraCash)),
+      plans, sgovTarget: num(st.sgovTarget), extraCash: Math.max(0, num(st.extraCash)),
       conflictRule: ['show', 'gate', 'pause'].includes(st.conflictRule) ? st.conflictRule : 'show',
       gateTodo: { ...DEFAULT_GATE_TODO, ...(st.gateTodo || {}) } },
   };
@@ -125,7 +157,7 @@ export function createStore(backend = null, initial = null) {
   try { state = normalize(initial || JSON.parse(io.getItem(KEY) || 'null')); } catch (e) { state = defaults(); }
   const listeners = new Set();
   const save = () => {
-    try { io.setItem(KEY, JSON.stringify(state)); } catch (e) { /* 저장 못 하면 이번 화면에서만 */ }
+    try { io.setItem(KEY, JSON.stringify(withLegacy(state))); } catch (e) { /* 저장 못 하면 이번 화면에서만 */ }
     listeners.forEach((f) => f(state));
   };
 
@@ -135,9 +167,21 @@ export function createStore(backend = null, initial = null) {
     setSettings(patch) { state = normalize({ ...state, settings: { ...state.settings, ...patch } }); save(); },
     setStrategy(patch) {
       const st = state.strategy;
-      state = normalize({ ...state, strategy: { ...st, ...patch, qld: { ...st.qld, ...(patch.qld || {}) }, gateTodo: { ...st.gateTodo, ...(patch.gateTodo || {}) } } });
+      state = normalize({ ...state, strategy: { ...st, ...patch, gateTodo: { ...st.gateTodo, ...(patch.gateTodo || {}) } } });
       save();
     },
+    // 계획 추가·고치기. 같은 id면 바꾸고(기록은 유지), 없으면 붙인다.
+    upsertPlan(p) {
+      const plans = state.strategy.plans.slice();
+      const i = p.id ? plans.findIndex((x) => x.id === p.id) : -1;
+      const one = normalizePlan({ ...(i >= 0 ? plans[i] : {}), ...p, done: p.done || (i >= 0 ? plans[i].done : []) });
+      if (!one.ticker) throw new Error('종목을 적어 주세요.');
+      if (!(one.budget > 0 && one.rounds > 0)) throw new Error('총액과 회차를 적어 주세요.');
+      if (i >= 0) plans[i] = one; else if (plans.length >= MAX_PLANS) throw new Error(`계획은 ${MAX_PLANS}개까지예요.`); else plans.push(one);
+      this.setStrategy({ plans });
+      return one;
+    },
+    removePlan(id) { this.setStrategy({ plans: state.strategy.plans.filter((x) => x.id !== id) }); },
     upsertHolding(h) {
       const one = normalize({ holdings: [h] }).holdings[0];
       if (!one) throw new Error('종목·수량을 확인해 주세요.');
@@ -171,12 +215,15 @@ export function createStore(backend = null, initial = null) {
       save();
       return plan.summary;
     },
-    addRound(r) {
+    addRound(r, planId = '') {
       const x = { id: newId(), date: r.date || new Date().toISOString().slice(0, 10), amount: num(r.amount), price: num(r.price), note: r.note || '' };
       if (!(x.amount > 0)) throw new Error('금액을 확인해 주세요.');
-      this.setStrategy({ qld: { done: [...state.strategy.qld.done, x] } });
+      const plans = state.strategy.plans;
+      const p = plans.find((y) => y.id === planId) || plans[0];
+      if (!p) throw new Error('먼저 분할매수 계획을 만들어 주세요.');
+      this.setStrategy({ plans: plans.map((y) => (y === p ? { ...y, done: [...y.done, x] } : y)) });
     },
-    removeRound(id) { this.setStrategy({ qld: { done: state.strategy.qld.done.filter((x) => x.id !== id) } }); },
+    removeRound(id) { this.setStrategy({ plans: state.strategy.plans.map((y) => ({ ...y, done: y.done.filter((x) => x.id !== id) })) }); },
     // 기기 백업 파일 (내보내기·되살리기). API 키는 파일에 넣지 않는다.
     exportJson() {
       return JSON.stringify({ ...state, settings: { ...state.settings, finnhubKey: '' }, exported_at: new Date().toISOString() }, null, 2);
@@ -189,6 +236,14 @@ export function createStore(backend = null, initial = null) {
     },
     reset() { state = defaults(); save(); },
   };
+}
+
+// 저장할 때 예전 앱 버전이 읽던 strategy.qld도 같이 적어 둔다(QLD 계획이 있을 때만). 새 버전은 plans만 읽는다.
+function withLegacy(state) {
+  const p = state.strategy.plans.find((x) => x.ticker === 'QLD');
+  if (!p) return state;
+  const { budget, rounds, every, accel, done } = p;
+  return { ...state, strategy: { ...state.strategy, qld: { budget, rounds, every, accel, done } } };
 }
 
 // 가져오기 계획 (미리보기와 적용이 같은 계산을 쓴다). 상태는 바꾸지 않고 다음 모양을 돌려준다.

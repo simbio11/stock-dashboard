@@ -57,7 +57,7 @@ export function atrStop(lv, k) {
   return v > 0 ? v : null;
 }
 
-export function computePortfolio(holdings, quotes, { levels = {}, nearPct = 3, myStopPct = 0, atrMult = 0, day = null } = {}) {
+export function computePortfolio(holdings, quotes, { levels = {}, nearPct = 3, myStopPct = 0, atrMult = 0, day = null, stopPctBy = {} } = {}) {
   const rows = holdings.map((h) => {
     const q = quotes[h.ticker] || null;
     const price = q ? q.price : null;
@@ -67,7 +67,8 @@ export function computePortfolio(holdings, quotes, { levels = {}, nearPct = 3, m
     const lv = levels[h.ticker] || {};
     // 손절가 순서: 종목마다 내가 적은 값 → 평단 기준 규칙 → ATR 기준 규칙 → 브리핑 손절가
     const cashLike = CASH_LIKE.has(h.ticker);
-    const avgStop = myStopPct > 0 && h.avg > 0 && !cashLike ? Math.round(h.avg * (1 - myStopPct / 100) * 100) / 100 : null;
+    const pct = stopPctBy[h.ticker] > 0 ? stopPctBy[h.ticker] : myStopPct; // 계획에 적은 종목별 손절(%)이 먼저
+    const avgStop = pct > 0 && h.avg > 0 && !cashLike ? Math.round(h.avg * (1 - pct / 100) * 100) / 100 : null;
     const aStop = !cashLike ? atrStop(lv, atrMult) : null;
     const stop = h.stop || avgStop || aStop || lv.stop || null;
     const stopFrom = h.stop ? 'mine' : avgStop ? 'avg' : aStop ? 'atr' : lv.stop ? 'briefing' : null;
@@ -86,7 +87,7 @@ export function computePortfolio(holdings, quotes, { levels = {}, nearPct = 3, m
       daySrc: ch ? (q.source === 'briefing' ? 'brief' : 'live') : null,
       stop,
       stopFrom,
-      stopPct: stopFrom === 'avg' ? myStopPct : null,
+      stopPct: stopFrom === 'avg' ? pct : null,
       stopAtr: stopFrom === 'atr' ? atrMult : null,
       briefStop: lv.stop || null,
       // 손절가에서 팔면 산 값 대비 얼마 (음수면 손실)

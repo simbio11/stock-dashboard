@@ -4,7 +4,8 @@ import { renderDaily, renderWeekly } from './render/briefing.js';
 import { renderStocks, applySearch } from './render/stocks.js';
 import { renderStockDetail, historyOf } from './render/stock-detail.js';
 import { renderChartList, renderChartDetail, chartSymbols } from './render/chart.js';
-import { renderPortfolio, renderHoldingForm, renderSettings, accountLine, todoList, readSettingsForm } from './render/portfolio.js';
+import { renderPortfolio, renderHoldingForm, renderSettings, accountLine, todoList, readSettingsForm, renderPlanForm } from './render/portfolio.js';
+import { namesFrom } from './names.js';
 import { createStore } from './store.js';
 import { createHub, seedFromBriefing } from './live/hub.js';
 import { computePortfolio, briefingLevels, usdKrw } from './portfolio.js';
@@ -40,6 +41,7 @@ export function parseRoute(hash) {
   if (tab === 'morning') return { tab: 'home', kind: 'morning', date: null, params };
   if (tab === 'guide') return { tab: 'home', kind: 'guide', date: null, params };
   if (tab === 'settings') return { tab: 'portfolio', kind: 'settings', date: null, params };
+  if (tab === 'plan') return { tab: 'portfolio', kind: 'plan', id: parts[1] && parts[1] !== 'new' ? decodeURIComponent(parts[1]) : '', date: null, params };
   if (tab === 'portfolio' && parts[1] === 'add') return { tab: 'portfolio', kind: 'add', date: null, params };
   if (tab === 'portfolio' && parts[1] === 'edit') return { tab: 'portfolio', kind: 'edit', id: parts[2] || '', date: null, params };
   return { tab: TABS.includes(tab) ? tab : 'home', date: parts[1] || null, params };
@@ -67,21 +69,22 @@ export function dayInfo(d, now = Date.now()) {
   };
 }
 
-export function liveContext({ d, state, quotes, now = Date.now() }) {
+export function liveContext({ d, state, quotes, now = Date.now(), highs = {} }) {
+  const stopPctBy = Object.fromEntries((state.strategy.plans || []).filter((p) => p.stop > 0).map((p) => [p.ticker, p.stop]));
   const pf = computePortfolio(state.holdings, quotes, {
-    levels: briefingLevels(d), nearPct: state.settings.stopNearPct, myStopPct: state.settings.myStopPct, atrMult: state.settings.atrStopMult, day: dayInfo(d, now),
+    levels: briefingLevels(d), nearPct: state.settings.stopNearPct, myStopPct: state.settings.myStopPct, atrMult: state.settings.atrStopMult, day: dayInfo(d, now), stopPctBy,
   });
   pf.rows.sort((a, b) => b.value - a.value);
   const fx = usdKrw(quotes, state.settings, d);
-  const todos = todayTodos({ d, state, pf, quotes });
-  const plan = todayPlan({ d, state, pf, quotes, fx: fx.rate });
+  const todos = todayTodos({ d, state, pf, quotes, highs });
+  const plan = todayPlan({ d, state, pf, quotes, fx: fx.rate, now, highs });
   const risk = riskSummary(pf, d);
   return { pf, fx: fx.rate, fxSource: fx.source, todos, plan, risk };
 }
 
 export function createApp({
   fetchJson, root, onRendered = () => {}, prefs = memoryPrefs(), store = createStore(), hub = createHub(),
-  demo = false, theme = () => 'light', now = () => Date.now(),
+  demo = false, theme = () => 'light', now = () => Date.now(), highs = () => ({}),
 }) {
   let seeded = '';
   async function load(path) {
@@ -99,7 +102,7 @@ export function createApp({
     const ds = (idx.daily || []).map((x) => x.date).filter((x) => x < date).sort();
     return ds.length ? load(`data/briefing/${ds[ds.length - 1]}.json`).catch(() => null) : null;
   }
-  const ctx = (d) => liveContext({ d, state: store.get(), quotes: hub.snapshot(), now: now() });
+  const ctx = (d) => liveContext({ d, state: store.get(), quotes: hub.snapshot(), now: now(), highs: highs() });
 
   async function view(route) {
     if (route.kind === 'guide') return renderGuide({ hasKey: !!store.get().settings.finnhubKey });
@@ -117,7 +120,7 @@ export function createApp({
       // 행동 한 줄(게이트+글라이드)은 카드 머리에, 손절선·SGOV 같은 나머지는 아래 목록에
       const todos = c.todos.filter((t) => t.key !== 'gate' && t.key !== 'glide' && t.level !== 'info');
       const st = store.get();
-      const mine = c.pf.rows.length || st.strategy.qld.budget > 0 || demo;
+      const mine = c.pf.rows.length || st.strategy.plans.length > 0 || demo;
       const extra = mine ? planCard(c.plan, { todos, limit: 3 }) : '';
       // 보유 종목이 없으면 계좌 줄 대신 첫 안내를 보여 준다
       const account = !c.pf.rows.length && !demo ? welcomeCard() : accountLine(c.pf, c.fx);
@@ -170,6 +173,12 @@ export function createApp({
       return renderChartList(d, opts);
     }
     if (route.kind === 'settings') return renderSettings(state, { status: hub.status });
+    if (route.kind === 'plan') {
+      const plan = route.id ? state.strategy.plans.find((x) => x.id === route.id) : null;
+      if (route.id && !plan) return `<section class="card"><div class="empty">${icon('alert')}<p>그 계획을 찾지 못했어요.</p><a class="btn" href="#/portfolio">포트폴리오로</a></div></section>`;
+      const tickers = [...new Set([...state.holdings.map((h) => h.ticker), ...prefs.favs(), ...(d && d.master_table ? d.master_table.rows.map((r) => r.ticker) : [])])];
+      return renderPlanForm(plan, { names: namesFrom(d), tickers });
+    }
     const formOpts = { myStopPct: state.settings.myStopPct, atrMult: state.settings.atrStopMult, levels: briefingLevels(d) };
     if (route.kind === 'add') return renderHoldingForm(null, d, formOpts);
     if (route.kind === 'edit') {
@@ -205,7 +214,8 @@ export function createApp({
 
 // 지금 화면과 보유 종목에 필요한 미국 종목 기호 (QQQ는 글라이드 앞당김 계산에 늘 필요)
 export function wantedStocks(state, favs, domSymbols = []) {
-  return [...new Set([...chartSymbols({ holdings: state.holdings, favs }), 'QQQ', ...domSymbols])]
+  const plans = (state.strategy && state.strategy.plans) || [];
+  return [...new Set([...chartSymbols({ holdings: state.holdings, favs }), 'QQQ', ...plans.flatMap((p) => [p.ticker, p.ref]), ...domSymbols])]
     .filter((s) => /^[A-Z][A-Z0-9.]{0,9}$/.test(s));
 }
 

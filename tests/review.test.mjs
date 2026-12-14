@@ -42,7 +42,7 @@ test('종목표는 보류인데 눌림 표는 매수 가능이면 상세에 엇�
   assert.ok(t.includes('종목표 152.24'));
 });
 
-test('예시 계좌: QLD 회차 카드에 QLD 손절선 경고, SGOV 비중 소수 한 자리, 가격 없는 종목은 손익 대신 "산 값으로 셈"', async () => {
+test('예시 계좌: QLD 회차 카드에 QLD 손절선 경고, 현금·단기채 비중 소수 한 자리, 가격 없는 종목은 손익 대신 "산 값으로 셈"', async () => {
   const view = { innerHTML: '' };
   const root = { view, querySelector: () => view, querySelectorAll: () => [] };
   // 12/12 아침 기준으로 본다: 그 뒤에 올라온 브리핑은 목록에서 뺀다
@@ -57,7 +57,7 @@ test('예시 계좌: QLD 회차 카드에 QLD 손절선 경고, SGOV 비중 소�
   let t = textOf(view.innerHTML);
   assert.ok(t.includes('QLD가 브리핑 손절가 $66.18 근처(0.6%)예요'));
   assert.ok(t.includes('VAL 이탈·신규 보류'));
-  assert.ok(/SGOV\s*18\.9%/.test(t), t.slice(0, 600));
+  assert.ok(/단기채\s*18\.9%/.test(t), t.slice(0, 600));
   await app.render('#/portfolio');
   t = textOf(view.innerHTML);
   assert.ok(t.includes('산 값으로 셈'));

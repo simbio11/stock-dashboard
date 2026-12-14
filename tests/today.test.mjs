@@ -1,4 +1,4 @@
-// 내 계좌 기준 "오늘 할 일": 게이트 + QLD 회차 + 현금·SGOV 비중을 행동 한 줄로. 값은 모두 가짜.
+// 내 계좌 기준 "오늘 할 일": 게이트 + 내 분할매수 계획 회차 + 현금·단기채 비중을 행동 한 줄로. 값은 모두 가짜.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readJson, textOf, assertBalanced } from './helpers.mjs';
@@ -53,7 +53,7 @@ test('게이트와 본문이 다르면 기본은 "정해야 해요" + 경고', (
   assert.ok(p.warnings.some((w) => w.key === 'conflict' && /게이트는 매수기회/.test(w.text)));
   const cash = p.facts.find((f) => f.key === 'cash');
   // 현금 1000 + SGOV 1000 = 2000 / (보유 2100 + 현금 1000) = 65%
-  assert.equal(cash.label, '현금·SGOV');
+  assert.equal(cash.label, '현금·단기채');
   assert.equal(cash.value, '64.5%');
   assert.match(cash.note, /2회분/);
   assert.match(p.marketNote, /12\/14\(월\) 밤 11:30/);
@@ -90,10 +90,10 @@ test('글라이드 미설정·회차 기록한 날·현금 모름', () => {
   const pf = computePortfolio(st.holdings, { NVDA: q(100) }, {});
   const p = todayPlan({ d, state: st, pf, quotes: {}, fx: 1400, now: SAT });
   assert.match(p.headline, /위험 게이트 매수기회/);
-  assert.match(p.detail, /설정에 넣으면/);
+  assert.match(p.detail, /분할매수 계획\(종목·총액·회차\)/);
   assert.ok(p.facts.some((f) => f.key === 'cash' && f.value === '모름'));
   const a = setup({ conflictRule: 'gate' });
-  a.state.strategy.qld.done.push({ date: '2026-12-12', amount: 1000, price: 69 });
+  a.state.strategy.plans[0].done.push({ date: '2026-12-12', amount: 1000, price: 69 });
   const p2 = todayPlan({ d, state: a.state, pf: a.pf, quotes: a.quotes, fx: 1400, now: SAT });
   assert.equal(p2.level, 'info');
   assert.match(p2.headline, /오늘 QLD 2\/10회차를 기록했어요/);

@@ -13,11 +13,11 @@ export function demoState() {
     ],
     strategy: {
       gateTodo: Object.fromEntries(Object.entries(EXAMPLE_GATE_TODO).map(([k, v]) => [k, v.replace(/^예: /, '')])),
-      qld: { budget: 20000, rounds: 20, every: '매주', accel: EXAMPLE_ACCEL, done: [
+      plans: [{ id: 'demo-qld', ticker: 'QLD', budget: 20000, rounds: 20, every: '매주', ref: 'QQQ', accel: EXAMPLE_ACCEL, stop: 0, tp: 30, thesis: '예시 계획이에요. 나스닥100 2배 ETF를 20주에 나눠 사고, 위험 게이트가 빨강이면 쉬어요.', done: [
         { date: '2026-11-03', amount: 1000, price: 78.1 }, { date: '2026-11-10', amount: 1000, price: 76.9 },
         { date: '2026-11-17', amount: 1000, price: 74.2 }, { date: '2026-11-24', amount: 1000, price: 72.8 },
         { date: '2026-12-01', amount: 1000, price: 70.5 }, { date: '2026-12-08', amount: 1000, price: 68.0 },
-      ] },
+      ] }],
       sgovTarget: 20,
     },
   });

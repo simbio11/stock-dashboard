@@ -21,13 +21,20 @@ test('기기 저장 열쇠 이름은 그대로 (기존 사용자 데이터 유�
 test('새 사용자 기본값에 누군가의 개인 설정이 없음', () => {
   const s = defaults();
   assert.deepEqual(s.strategy.gateTodo, { green: '', yellow: '', red: '' });
-  assert.deepEqual(s.strategy.qld.accel, []);
-  assert.equal(s.strategy.qld.budget, 0);
+  assert.deepEqual(s.strategy.plans, []);
   assert.equal(s.holdings.length, 0);
   // 예전에 저장된 값은 그대로 읽힘
   const old = createStore({ getItem: () => JSON.stringify({ strategy: { gateTodo: { red: '멈춤' }, qld: { accel: [{ dd: 20, extra: 1 }] } } }), setItem() {} });
   assert.equal(old.get().strategy.gateTodo.red, '멈춤');
-  assert.deepEqual(old.get().strategy.qld.accel, [{ dd: 20, extra: 1 }]);
+  // 예전 QLD 설정은 적어 둔 값이 있으면 계획 하나로 옮겨짐 (회차 기록이 없으면 빈 목록)
+  assert.deepEqual(old.get().strategy.plans, []);
+  const old2 = createStore({ getItem: () => JSON.stringify({ strategy: { qld: { budget: 9000, rounds: 9, accel: [{ dd: 20, extra: 1 }], done: [{ date: '2026-12-01', amount: 1000, price: 70 }] } } }), setItem() {} });
+  const p = old2.get().strategy.plans[0];
+  assert.equal(p.ticker, 'QLD');
+  assert.equal(p.ref, 'QQQ');
+  assert.equal(p.budget, 9000);
+  assert.deepEqual(p.accel, [{ dd: 20, extra: 1 }]);
+  assert.equal(p.done.length, 1);
 });
 
 test('화면 글에 개인 호칭이 없음', () => {
@@ -60,7 +67,8 @@ test('빈 상태: 홈은 첫 안내, 포트폴리오는 넣는 방법을 먼저'
   await app.render('#/portfolio');
   const h = view.innerHTML;
   assert.ok(h.indexOf('pf-empty') < h.indexOf('data-form="import"'));
-  assert.ok(h.indexOf('data-form="import"') < h.indexOf('QLD 글라이드'));
+  assert.ok(h.indexOf('data-form="import"') < h.indexOf('#/plan/new'));
+  assert.ok(!h.includes('QLD'), '새 사용자 화면에 특정 종목 계획이 없음');
   // 보유가 있으면 계좌 줄
   const s2 = setup(createStore(null, demoState()));
   await s2.app.render('#/home');
