@@ -11,6 +11,7 @@ import { renderImportPreview, readImportForm } from './render/portfolio.js';
 import { namesFrom } from './names.js';
 import { demoState } from './demo.js';
 import { watchUpdates } from './update.js';
+import { loadFundamentals, demoFundamentals, hydrateFund } from './fundamentals.js';
 
 export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSettings }) {
   setupChrome(document);
@@ -88,6 +89,8 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
       if (date && !date.value) date.value = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
       paintQuotes(el, hub);
       if (conn.finnhub) subscribe();
+      hydrateFund(el, (t) => (demo ? Promise.resolve(demoFundamentals())
+        : loadFundamentals(t, { key: store.get().settings.finnhubKey, fetchFn: (u) => fetch(u), storage: window.localStorage })));
     },
     fetchJson: async (path) => {
       const res = await fetch(new URL(path, document.baseURI), { cache: 'no-cache' });

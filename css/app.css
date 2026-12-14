@@ -969,3 +969,13 @@ a.plan-fact { outline: 1px dashed color-mix(in srgb, var(--accent) 45%, transpar
 .sig-buy .sig-kind{color:var(--sig-green)}
 .sig-alert .sig-kind{color:var(--sig-red)}
 .sig-gate .sig-kind{color:var(--accent)}
+
+/* 종목 상세 '기업 지표' */
+.fund-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.fund-grid .dstat span small{display:block;font-size:.68rem;opacity:.75;font-weight:400}
+.fund-range{margin-top:.75rem}
+.fund-range .fr-row{display:flex;justify-content:space-between;color:var(--faint)}
+.fr-bar{position:relative;height:6px;border-radius:999px;margin:.35rem 0 .4rem;background:linear-gradient(90deg,var(--down),var(--sig-yellow),var(--up))}
+.fr-bar i{position:absolute;top:50%;width:14px;height:14px;border-radius:50%;background:var(--surface,#fff);border:3px solid var(--text,#111);transform:translate(-50%,-50%)}
+.fund-grid .dstat span{white-space:normal}
+@media (max-width:360px){.fund-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
