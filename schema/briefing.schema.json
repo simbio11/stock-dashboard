@@ -35,6 +35,8 @@
         "note": { "$ref": "common.schema.json#/$defs/nullableText" },
         "legend": { "$ref": "common.schema.json#/$defs/nullableText" },
         "extra": { "$ref": "common.schema.json#/$defs/nullableText" },
+        "price_date": { "oneOf": [{ "$ref": "common.schema.json#/$defs/date" }, { "type": "null" }], "description": "종목표 가격의 기준 거래일" },
+        "footnote": { "type": ["string", "null"] },
         "rows": {
           "type": "array",
           "items": {
@@ -48,7 +50,13 @@
               "resistance": { "type": "array", "items": { "type": "number" } },
               "stop": { "type": ["number", "null"] },
               "action": { "$ref": "common.schema.json#/$defs/text" },
-              "action_type": { "enum": ["take_profit", "alert", "wait", "hold"] }
+              "action_type": { "enum": ["take_profit", "alert", "wait", "hold", "buy"], "description": "buy = ✅ VAL 지지·분할 매수 가능 (12/14부터)" },
+              "sector": { "type": ["string", "null"] },
+              "change_pct": { "type": ["number", "null"], "description": "전일비(%)" },
+              "prev_close": { "type": ["number", "null"], "description": "그 전 거래일 종가 (있으면)" },
+              "val": { "type": ["number", "null"], "description": "코스트 분포 70% 레인지 하단" },
+              "val_gap_pct": { "type": ["number", "null"], "description": "VAL 대비(%)" },
+              "atr14": { "type": ["number", "null"], "description": "ATR14(달러)" }
             }
           }
         }
@@ -138,9 +146,23 @@
       }
     },
     "news": { "$ref": "common.schema.json#/$defs/news" },
+    "signal_review": { "$ref": "common.schema.json#/$defs/texts", "description": "어제 신호 채점 (글)" },
+    "signals": {
+      "type": "array",
+      "description": "기계가 읽는 신호 (있으면 앱 채점이 이것만 씀)",
+      "items": {
+        "type": "object", "required": ["ticker", "kind"],
+        "properties": {
+          "id": { "type": "string" }, "date": { "type": "string" }, "ticker": { "type": "string" },
+          "kind": { "enum": ["buy", "take_profit", "alert", "gate", "gate_go", "gate_red"] },
+          "price": { "type": ["number", "null"] }, "rule": { "type": ["string", "null"] }
+        }
+      }
+    },
     "beta": {
-      "type": "object", "required": ["columns", "rows"],
+      "type": ["object", "null"], "required": ["columns", "rows"],
       "properties": {
+        "basis": { "enum": ["QQQ"], "description": "12/14부터: QQQ 기준 회귀 베타(β·상관·표본)" },
         "note": { "$ref": "common.schema.json#/$defs/nullableText" },
         "columns": { "$ref": "common.schema.json#/$defs/texts" },
         "rows": {

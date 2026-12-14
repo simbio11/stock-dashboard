@@ -4,7 +4,7 @@ import { esc, inline, fmtNum, fmtDate, icon, stripEmoji } from '../format.js';
 import { card } from './parts.js';
 import { ACTION_META } from './home.js';
 import { nameOf, namesFrom } from '../names.js';
-import { avatar, favButton, levelBar, stopOf, distances } from './stocks.js';
+import { avatar, favButton, levelBar, stopOf, distances, hasLevels, valLine, stopIsVal, VAL_STOP_PCT, prevCloseOf, priceDateText } from './stocks.js';
 import { usd, usdSigned, pct, dirOf, stopWhose } from '../portfolio.js';
 import { accountName } from '../store.js';
 import { tickerScoreLines } from './signals.js';
@@ -105,6 +105,8 @@ export function renderStockDetail(d, ticker, { history = [], fav = false, date =
   const name = nameOf(ticker, names);
   const stop = stopOf(r);
   const dist = distances(r);
+  const levels = hasLevels(r);
+  const prev = prevCloseOf(r);
   const analyst = analystFor(d.master_table.extra, ticker);
   const themes = (d.themes || []).flatMap((t) => t.stocks.filter((s) => s.ticker === ticker).map((s) => ({ t, s })));
   const pb = d.pullback_candidates && d.pullback_candidates.rows.find((x) => x.ticker === ticker);
@@ -116,15 +118,17 @@ export function renderStockDetail(d, ticker, { history = [], fav = false, date =
     <div class="detail-top">${avatar(ticker)}<span class="nm-wrap"><b class="nm big">${esc(name)}</b>${name === ticker ? '' : `<small class="tk">${esc(ticker)}</small>`}</span>${favButton(ticker, fav)}</div>
     <div class="detail-px"><b${typeof r.price === 'number' ? ` data-count="${r.price}"` : ''}>${fmtNum(r.price)}</b>${badge(r.action_type)}</div>
     <p class="act">${inline(stripEmoji(r.action))}</p>
-    ${levelBar(r)}
-    <div class="lv-row"><span class="down">지지 ${r.support.map(fmtNum).join(' · ') || '—'}</span><span class="up">저항 ${r.resistance.map(fmtNum).join(' · ') || '—'}</span></div>
+    ${levels ? `${levelBar(r)}
+    <div class="lv-row"><span class="down">지지 ${r.support.map(fmtNum).join(' · ') || '—'}</span><span class="up">저항 ${r.resistance.map(fmtNum).join(' · ') || '—'}</span></div>` : valLine(r)}
+    ${r.sector ? `<p class="sector small muted">${esc(r.sector)}</p>` : ''}
     <div class="dstats">
-      ${stat('손절가', stop === null ? '—' : fmtNum(stop), stop === null ? '' : 'stop')}
-      ${stat('지지선까지', dist.support === null ? '—' : `${dist.support.toFixed(1)}%`)}
-      ${stat('저항선까지', dist.resist === null ? '—' : `${dist.resist.toFixed(1)}%`)}
+      ${stat(stopIsVal(r) ? `손절가(VAL−${VAL_STOP_PCT}%)` : '손절가', stop === null ? '—' : fmtNum(stop), stop === null ? '' : 'stop')}
+      ${levels ? stat('지지선까지', dist.support === null ? '—' : `${dist.support.toFixed(1)}%`) : stat('VAL', fmtNum(r.val))}
+      ${levels ? stat('저항선까지', dist.resist === null ? '—' : `${dist.resist.toFixed(1)}%`) : stat('전일 종가', prev === null ? '—' : fmtNum(prev))}
     </div>
+    ${!levels && typeof r.atr14 === 'number' && typeof r.price === 'number' ? `<p class="small muted">하루 평균 변동폭(ATR14)이 ${fmtNum(r.atr14)}달러, 가격의 ${(r.atr14 / r.price * 100).toFixed(1)}%예요.</p>` : ''}
     ${r.flow ? `<p class="flow">${icon('waves')}<span>${inline(r.flow)}</span></p>` : ''}
-    <div class="date-line inset">${icon('clock')}${esc(fmtDate(d.date, d.weekday))} 브리핑 기준</div>
+    <div class="date-line inset">${icon('clock')}${esc(fmtDate(d.date, d.weekday))} 브리핑 기준${priceDateText(d)}</div>
   </section>`;
 
   const analystCard = analyst ? card('애널 목표 · 실적', `<p class="small">${inline(analyst)}</p>`, { icon: 'target' }) : '';
@@ -144,7 +148,7 @@ export function renderStockDetail(d, ticker, { history = [], fav = false, date =
     <div class="dstats">${stat('평균 코스트', fmtNum(pb.avg_cost))}${stat('괴리', esc(pb.gap), /^[−-]/.test(pb.gap) ? 'down' : 'up')}${stat('VAL', fmtNum(pb.val))}</div>
     ${field('이익권', pb.profit_zone)}${field('1개월', pb.m1)}${field('변동성', pb.volatility)}${field('판정', pb.verdict)}`, { icon: 'dip' }) : '';
   const betaCard = beta ? card('시장 민감도', `<div class="dstats four">${d.beta.columns.map((c, i) => stat(esc(c), esc(beta.values[i]), /^[−-]/.test(beta.values[i]) ? 'down' : /^\+/.test(beta.values[i]) ? 'up' : '')).join('')}</div>
-    <p class="small muted">시장 지표가 위 숫자만큼 움직일 때 이 종목이 평균적으로 움직인 정도예요.</p>`, { icon: 'pulse', sub: '베타' }) : '';
+    <p class="small muted">${d.beta.basis === 'QQQ' ? 'β는 나스닥100(QQQ)이 1% 움직일 때 이 종목이 평균적으로 움직인 정도예요. 상관이 낮으면 β가 잘 맞지 않아요.' : '시장 지표가 위 숫자만큼 움직일 때 이 종목이 평균적으로 움직인 정도예요.'}</p>`, { icon: 'pulse', sub: '베타' }) : '';
   const popCard = pop ? card('실시간 인기', `<div class="dstats">${stat('순위', `${pop.rank}위`)}${stat('등락률', esc(pop.change), pop.dir === 'up' ? 'up' : pop.dir === 'down' ? 'down' : '')}${stat('거래대금', esc(pop.turnover))}</div>`, { icon: 'flame' }) : '';
   const histCard = history.length ? card('날짜별 판정 흐름', `${sparkline(history)}${historyList(history)}${tickerScoreLines(scores)}`, { icon: 'history', sub: `브리핑 ${history.length}회` }) : '';
 

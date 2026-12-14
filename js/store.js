@@ -32,6 +32,7 @@ export function defaults() {
       usdkrw: 0, // 중계 서버가 없을 때 쓸 환율(0이면 브리핑 값)
       stopNearPct: 3, // 손절가 위 몇 % 안이면 '손절선 근처'
       myStopPct: 0, // 평단 기준 손절(%). 0이면 안 씀 → 브리핑 손절가로 본다
+      atrStopMult: 0, // 브리핑 종가 − ATR14×이 값. 0이면 안 씀(평단 기준이 먼저)
     },
     holdings: [], // {id, ticker, account, qty, avg, stop}
     trades: [], // 증권사 파일에서 읽은 매매 기록 {account, date, side, isin, name, qty, price, fee, tax, bal, cash, currency}
@@ -71,6 +72,7 @@ export function normalize(raw) {
   s.usdkrw = num(s.usdkrw);
   s.stopNearPct = num(s.stopNearPct, 3);
   s.myStopPct = Math.min(50, Math.max(0, num(s.myStopPct)));
+  s.atrStopMult = Math.min(10, Math.max(0, num(s.atrStopMult)));
   const holdings = (Array.isArray(r.holdings) ? r.holdings : [])
     .map((h) => ({
       id: String(h.id || newId()), ticker: cleanTicker(h.ticker), account: ACCOUNTS.some(([k]) => k === h.account) ? h.account : 'other',

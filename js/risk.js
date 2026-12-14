@@ -21,27 +21,38 @@ export const TECH_GROUPS = new Set(['나스닥100', '반도체·AI', '빅테크'
 
 export function groupOf(ticker, d = null) {
   for (const [name, list] of GROUPS) if (list.includes(ticker)) return name;
+  // 브리핑 종목표에 섹터가 적혀 있으면 그 섹터로
+  const mr = d && d.master_table && (d.master_table.rows || []).find((r) => r.ticker === ticker);
+  if (mr && mr.sector) return mr.sector;
   const th = d && (d.themes || []).find((t) => (t.stocks || []).some((s) => s.ticker === ticker));
   return th ? th.name : '기타';
 }
 
 const pctNum = (v) => {
-  const n = Number(String(v ?? '').replace(/[−–]/g, '-').replace(/[^\d.+-]/g, ''));
+  const t = String(v ?? '').replace(/[−–]/g, '-').replace(/[^\d.+-]/g, '');
+  if (!/\d/.test(t)) return null; // "—" 같은 빈 칸은 0이 아니라 없음
+  const n = Number(t);
   return Number.isFinite(n) ? n : null;
 };
 
-// 브리핑 베타 매트릭스에서 S&P +1%일 때 종목 등락(=베타)
-export function spxBetas(d) {
+// 브리핑 베타 매트릭스: 기준 지수와 종목별 베타.
+// 옛 모양은 S&P +1%일 때 종목 등락(%), 12/14부터는 QQQ 기준 β 열(basis: 'QQQ').
+export function marketBetas(d) {
   const out = {};
   const b = d && d.beta;
-  if (!b || !Array.isArray(b.rows)) return out;
-  const i = Math.max(0, (b.columns || []).findIndex((c) => /S&P|SPY|SPX/.test(c)));
+  if (!b || !Array.isArray(b.rows)) return { basis: 'SPX', betas: out };
+  const cols = b.columns || [];
+  const qqq = b.basis === 'QQQ';
+  const i = qqq ? Math.max(0, cols.findIndex((c) => /^β$|베타/.test(c))) : Math.max(0, cols.findIndex((c) => /S&P|SPY|SPX/.test(c)));
   for (const r of b.rows) {
     const v = pctNum(r.values && r.values[i]);
     if (v !== null) out[r.ticker] = v;
   }
-  return out;
+  if (qqq && out.QQQ === undefined) out.QQQ = 1; // 기준 지수 자신
+  return { basis: qqq ? 'QQQ' : 'SPX', betas: out };
 }
+export const spxBetas = (d) => { const m = marketBetas(d); return m.basis === 'SPX' ? m.betas : {}; };
+export const BASIS_NAME = { SPX: 'S&P', QQQ: '나스닥100' };
 
 export const LIMITS = { single: 25, group: 40, tech: 60, lev: 1.3 };
 
@@ -49,7 +60,7 @@ export function riskSummary(pf, d = null, { scenarios = [-10, -20], limits = LIM
   const rows = pf.rows;
   const total = pf.total.value;
   if (!rows.length || !(total > 0)) return null;
-  const betas = spxBetas(d);
+  const { basis, betas } = marketBetas(d);
   const cash = rows.filter((r) => CASH_LIKE.has(r.ticker)).reduce((a, r) => a + r.value, 0);
   const risky = total - cash;
 
@@ -82,7 +93,7 @@ export function riskSummary(pf, d = null, { scenarios = [-10, -20], limits = LIM
   for (const r of rows) byT[r.ticker] = (byT[r.ticker] || 0) + r.value;
   const top = Object.entries(byT).map(([ticker, value]) => ({ ticker, value, pct: (value / total) * 100 })).sort((a, b) => b.value - a.value);
 
-  // S&P가 n% 움직이면
+  // 기준 지수(S&P 또는 나스닥100)가 n% 움직이면
   const estimated = [];
   const betaOf = (t) => {
     if (CASH_LIKE.has(t)) return 0;
@@ -92,7 +103,7 @@ export function riskSummary(pf, d = null, { scenarios = [-10, -20], limits = LIM
   };
   const scen = scenarios.map((s) => {
     const amount = rows.reduce((a, r) => a + r.value * betaOf(r.ticker) * (s / 100), 0);
-    return { spx: s, amount, pct: (amount / total) * 100 };
+    return { spx: s, move: s, basis, amount, pct: (amount / total) * 100 };
   });
 
   // 지금 가격에서 손절가까지 다 내려가면 (이미 아래인 종목은 0)
@@ -119,6 +130,6 @@ export function riskSummary(pf, d = null, { scenarios = [-10, -20], limits = LIM
   return {
     total, cash, risky, exposure, exposurePct: (exposure / total) * 100, levRows,
     groups, techValue, techExposure, techPct: (techValue / total) * 100, top,
-    scenarios: scen, estimated, toStop, stopCount, noStop, stopFromBrief, warnings,
+    scenarios: scen, basis, estimated, toStop, stopCount, noStop, stopFromBrief, warnings,
   };
 }

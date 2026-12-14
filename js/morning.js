@@ -2,6 +2,33 @@
 // 알림은 없다. 앱 안에서만 보여 준다.
 import { plain } from './format.js';
 import { usMarket, nextUsOpen, seoulWhen, US_MARKET_TEXT } from './live/markets.js';
+import { actionCode } from './codes.js';
+
+const dirOfCell = (c) => (/🔴/.test(c) ? 'up' : /🔵/.test(c) ? 'down' : null);
+const cleanCell = (c) => plain(String(c || '')).replace(/[🔴🔵⚪️]/gu, '').trim();
+// VIX: 지표표 → 미장 리뷰 지수표(두 칸씩 붙은 표) → 장세 온도계 ④ 공포 글 순서로 찾는다
+export function vixOf(d) {
+  const list = [].concat(d.indicators || [], Array.isArray(d.indicators_extra) ? d.indicators_extra : []);
+  const it = list.find((x) => x && /^VIX/.test(x.name || ''));
+  if (it) return { name: 'VIX', price: it.price, change: it.change, dir: it.dir };
+  for (const sec of d.us_review || []) {
+    for (const b of sec.blocks || []) {
+      if (b.type !== 'table') continue;
+      for (const r of b.rows || []) {
+        const i = r.findIndex((c) => cleanCell(c) === 'VIX');
+        if (i >= 0 && r[i + 1] !== undefined) return { name: 'VIX', price: cleanCell(r[i + 1]), change: cleanCell(r[i + 2]), dir: dirOfCell(r[i + 2] || '') };
+      }
+    }
+  }
+  const item = ((d.regime && d.regime.items) || []).find((x) => /VIX\s*\d/.test(x.text || ''));
+  const m = item && plain(item.text).match(/VIX\s*([\d.]+)/);
+  if (m) {
+    const c = plain(item.text).match(/전일\s*([+\-−]?[\d.]+%)/);
+    const change = c ? c[1].replace('-', '−') : '';
+    return { name: 'VIX', price: m[1], change, dir: /^[−-]/.test(change) ? 'down' : change ? 'up' : null };
+  }
+  return null;
+}
 
 const KEY_INDICATORS = [
   { name: 'S&P 500', match: /^S&P ?500$/ },
@@ -56,10 +83,13 @@ export function morningSummary({ d, pf = null, plan = null, risk = null, checks 
   const warn = checks.filter((c) => c.level === 'warn');
   if (warn.length) cautions.push({ key: 'checks', text: `브리핑 안에 엇갈리거나 갱신 안 된 곳 ${warn.length}개`, link: `#/briefing/${d.date}?checks=1` });
 
+  const list = [].concat(d.indicators || [], Array.isArray(d.indicators_extra) ? d.indicators_extra : []);
   const indicators = KEY_INDICATORS.map((k) => {
-    const it = (d.indicators || []).concat(d.indicators_extra || []).find((x) => k.match.test(x.name));
+    if (k.name === 'VIX') return vixOf(d);
+    const it = list.find((x) => x && k.match.test(x.name || ''));
     return it ? { name: k.name, price: it.price, change: it.change, dir: it.dir } : null;
   }).filter(Boolean);
+  const code = actionCode(d);
 
   return {
     date: d.date,
@@ -68,6 +98,7 @@ export function morningSummary({ d, pf = null, plan = null, risk = null, checks 
     market,
     signals,
     action,
+    code: code ? { code: code.code, label: code.label } : null,
     hasAccount: !!(pf && pf.rows.length),
     plan: plan && plan.headline ? { level: plan.level, headline: plan.headline, warnings: plan.warnings.length } : null,
     cautions: cautions.slice(0, 3),

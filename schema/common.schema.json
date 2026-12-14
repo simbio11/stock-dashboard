@@ -87,6 +87,7 @@
           "properties": { "signal": { "$ref": "#/$defs/signal" }, "label": { "type": "string" } }
         },
         "action": { "type": "string" },
+        "action_code": { "type": "string", "pattern": "^[A-Z][A-Z_]*$", "description": "오늘 행동 코드 (12/14부터, 예: SPLIT_BUY)" },
         "notes": { "$ref": "#/$defs/texts" }
       }
     },

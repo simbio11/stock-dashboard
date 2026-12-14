@@ -4,7 +4,7 @@
 
 // 신호 종류: 가격이 오르면 맞는 쪽(up)과 내리면 맞는 쪽(down)
 export const KINDS = {
-  buy: { name: '눌림 매수 가능', want: 'up', from: '눌림 표 "분할매수 가능"' },
+  buy: { name: '매수 가능', want: 'up', from: '눌림 표·종목표 "분할 매수 가능"' },
   take_profit: { name: '익절 검토', want: 'down', from: '종목표 🔥 익절' },
   alert: { name: 'VAL 이탈·신규 보류', want: 'down', from: '종목표 🚨 이탈' },
   gate_go: { name: '게이트 통과·매수기회', want: 'up', from: '위험 게이트 (QQQ로 봄)' },
@@ -45,8 +45,8 @@ export function scoreSignals(briefings) {
   let skipped = 0;
   usable.forEach((day, i) => {
     const d = day.d;
-    const add = (kind, ticker, note = '') => {
-      const p0 = day.prices[ticker];
+    const add = (kind, ticker, note = '', price = null) => {
+      const p0 = price > 0 ? price : day.prices[ticker];
       if (!(p0 > 0)) return;
       if (same(i, ticker)) { skipped += 1; return; }
       const fwd = {};
@@ -60,13 +60,25 @@ export function scoreSignals(briefings) {
       const hit = (h) => (fwd[h] ? (want === 'up' ? fwd[h].ret > 0 : fwd[h].ret < 0) : null);
       signals.push({ kind, ticker, date: day.date, price: p0, note, fwd, hit: Object.fromEntries(HORIZONS.map((h) => [h, hit(h)])) });
     };
+    const sig = d.regime && d.regime.gate ? d.regime.gate.signal : null;
+    // 브리핑이 신호를 기계가 읽게 적어 주면(signals[]) 그것만 쓴다. 없으면 글에서 고른다.
+    if (Array.isArray(d.signals) && d.signals.length) {
+      for (const x of d.signals) {
+        if (!x || !x.ticker) continue;
+        const kind = x.kind === 'gate' ? (sig === 'red' ? 'gate_red' : 'gate_go') : x.kind;
+        if (KINDS[kind]) add(kind, x.ticker, x.rule || '', typeof x.price === 'number' ? x.price : null);
+      }
+      return;
+    }
     for (const r of (d.master_table && d.master_table.rows) || []) {
       if (r.action_type === 'take_profit' || r.action_type === 'alert') add(r.action_type, r.ticker);
+      // 12/14부터 종목표가 "✅ VAL 지지 — 분할 매수 가능"을 직접 낸다
+      if (r.action_type === 'buy') add('buy', r.ticker);
     }
+    const seen = new Set(((d.master_table && d.master_table.rows) || []).filter((r) => r.action_type === 'buy').map((r) => r.ticker));
     for (const r of (d.pullback_candidates && d.pullback_candidates.rows) || []) {
-      if (/분할\s*매수\s*가능|매수\s*가능/.test(String(r.verdict || ''))) add('buy', r.ticker);
+      if (!seen.has(r.ticker) && /분할\s*매수\s*가능|매수\s*가능/.test(String(r.verdict || ''))) add('buy', r.ticker);
     }
-    const sig = d.regime && d.regime.gate ? d.regime.gate.signal : null;
     if (sig === 'green' || sig === 'yellow') add('gate_go', 'QQQ', d.regime.gate.label || '');
     if (sig === 'red') add('gate_red', 'QQQ', d.regime.gate.label || '');
   });

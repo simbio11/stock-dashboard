@@ -62,13 +62,14 @@ export function dayInfo(d, now = Date.now()) {
     open: usMarket(now) === 'open',
     live: lastSessionDate(now),
     // 브리핑은 한국 아침에 나오니, 그 시각 직전에 끝난 거래일 가격이다
-    brief: d && d.date ? lastSessionDate(Date.parse(`${d.date}T08:00:00+09:00`)) : null,
+    // 브리핑에 가격 기준일이 적혀 있으면 그 날
+    brief: d && d.master_table && d.master_table.price_date ? d.master_table.price_date : d && d.date ? lastSessionDate(Date.parse(`${d.date}T08:00:00+09:00`)) : null,
   };
 }
 
 export function liveContext({ d, state, quotes, now = Date.now() }) {
   const pf = computePortfolio(state.holdings, quotes, {
-    levels: briefingLevels(d), nearPct: state.settings.stopNearPct, myStopPct: state.settings.myStopPct, day: dayInfo(d, now),
+    levels: briefingLevels(d), nearPct: state.settings.stopNearPct, myStopPct: state.settings.myStopPct, atrMult: state.settings.atrStopMult, day: dayInfo(d, now),
   });
   pf.rows.sort((a, b) => b.value - a.value);
   const fx = usdKrw(quotes, state.settings, d);
@@ -169,7 +170,7 @@ export function createApp({
       return renderChartList(d, opts);
     }
     if (route.kind === 'settings') return renderSettings(state, { status: hub.status });
-    const formOpts = { myStopPct: state.settings.myStopPct, levels: briefingLevels(d) };
+    const formOpts = { myStopPct: state.settings.myStopPct, atrMult: state.settings.atrStopMult, levels: briefingLevels(d) };
     if (route.kind === 'add') return renderHoldingForm(null, d, formOpts);
     if (route.kind === 'edit') {
       const h = state.holdings.find((x) => x.id === route.id);

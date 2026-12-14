@@ -7,6 +7,7 @@ import { nameOf, namesFrom } from '../names.js';
 export const FILTERS = [
   ['all', '전체'],
   ['fav', '관심'],
+  ['buy', '매수'],
   ['take_profit', '익절'],
   ['alert', '이탈'],
   ['wait', '대기'],
@@ -15,16 +16,41 @@ export const FILTERS = [
 
 export const SORTS = [
   ['brief', '브리핑 순'],
-  ['support', '지지선 가까운 순'],
+  ['support', '지지·VAL 가까운 순'],
   ['resist', '저항선 가까운 순'],
   ['name', '이름 순'],
 ];
 
 // 손절가: 데이터의 stop, 없으면 행동 문장 속 "○○ 손절"
+// 브리핑에 손절가가 따로 없고 VAL만 있으면 VAL −3%를 브리핑 손절선으로 본다(브리핑 전략의 VAL −3% 손절)
+export const VAL_STOP_PCT = 3;
+const r2 = (n) => Math.round(n * 100) / 100;
 export function stopOf(r) {
   if (typeof r.stop === 'number') return r.stop;
   const m = String(r.action || '').match(/([\d,]+\.\d+)\s*손절/);
-  return m ? Number(m[1].replace(/,/g, '')) : null;
+  if (m) return Number(m[1].replace(/,/g, ''));
+  return stopIsVal(r) ? r2(r.val * (1 - VAL_STOP_PCT / 100)) : null;
+}
+// 현금처럼 쓰는 단기채 ETF (VAL 손절도, 평단 손절도 걸지 않는다)
+export const CASH_LIKE = new Set(['SGOV', 'BIL', 'SHV', 'USFR', 'TFLO', 'BILS', 'SCHO']);
+// 손절가가 VAL에서 계산한 값인지
+export function stopIsVal(r) {
+  return typeof r.stop !== 'number' && !/[\d,]+\.\d+\s*손절/.test(String(r.action || '')) && typeof r.val === 'number' && r.val > 0 && !CASH_LIKE.has(r.ticker);
+}
+
+// 그 전 거래일 종가: 브리핑에 있으면 그 값, 없으면 전일비(%)로 되짚는다
+export function prevCloseOf(r) {
+  if (typeof r.prev_close === 'number' && r.prev_close > 0) return r.prev_close;
+  if (typeof r.price === 'number' && typeof r.change_pct === 'number' && r.change_pct > -100) return r2(r.price / (1 + r.change_pct / 100));
+  return null;
+}
+
+const signedPct = (v, digits = 1) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(digits)}%`;
+// 새 모양 종목표(지지·저항 대신 VAL·ATR14)의 한 줄
+export function valLine(r) {
+  if (typeof r.val !== 'number') return '';
+  const gapPct = typeof r.val_gap_pct === 'number' ? r.val_gap_pct : (typeof r.price === 'number' ? ((r.price - r.val) / r.val) * 100 : null);
+  return `<div class="lv-row val-row"><span class="${gapPct !== null && gapPct < 0 ? 'down' : ''}">VAL ${fmtNum(r.val)}${gapPct === null ? '' : ` <small>(${signedPct(gapPct)})</small>`}</span>${typeof r.atr14 === 'number' ? `<span class="muted">ATR14 ${fmtNum(r.atr14)}</span>` : ''}${typeof r.change_pct === 'number' ? `<span class="${r.change_pct >= 0 ? 'up' : 'down'}">전일비 ${signedPct(r.change_pct, 2)}</span>` : ''}</div>`;
 }
 
 // 현재가에서 가장 가까운 지지·저항까지 거리(%). 지지는 아래로, 저항은 위로 잰다.
@@ -32,7 +58,8 @@ export function distances(r) {
   const p = r.price;
   if (typeof p !== 'number' || !p) return { support: null, resist: null };
   const near = (arr) => (arr.length ? Math.min(...arr.map((v) => Math.abs(v - p) / p * 100)) : null);
-  return { support: near(r.support || []), resist: near(r.resistance || []) };
+  const sup = (r.support || []).length ? r.support : typeof r.val === 'number' ? [r.val] : [];
+  return { support: near(sup), resist: near(r.resistance || []) };
 }
 
 export function sortRows(rows, sort, names = {}) {
@@ -47,9 +74,12 @@ export function sortRows(rows, sort, names = {}) {
 }
 
 // 지지·저항 사이에서 현재가가 어디쯤인지 막대로 보여준다
+// 지지·저항 칸이 있는 옛 모양인지 (새 모양은 VAL만 있다)
+export const hasLevels = (r) => (r.support || []).length > 0 || (r.resistance || []).length > 0 || typeof r.val !== 'number';
+
 export function levelBar(r) {
-  const s = r.support.length ? Math.min(...r.support) : null;
-  const t = r.resistance.length ? Math.max(...r.resistance) : null;
+  const s = (r.support || []).length ? Math.min(...r.support) : null;
+  const t = (r.resistance || []).length ? Math.max(...r.resistance) : null;
   if (s === null || t === null || r.price === null || t <= s) return '';
   const pct = Math.max(0, Math.min(100, ((r.price - s) / (t - s)) * 100));
   return `<div class="lvl" aria-hidden="true" style="--p:${pct.toFixed(0)}%"><span class="lvl-fill"></span><span class="lvl-dot"></span></div>`;
@@ -81,7 +111,7 @@ export function stockCard(r, extra = {}, { fav = false, sort = 'brief', date = '
   const name = nameOf(r.ticker, extra);
   const meta = ACTION_META[r.action_type] || { label: '기타', icon: 'info' };
   const dist = distances(r);
-  const distLabel = sort === 'support' && dist.support !== null ? `지지선까지 ${dist.support.toFixed(1)}%`
+  const distLabel = sort === 'support' && dist.support !== null ? `${hasLevels(r) ? '지지선' : 'VAL'}까지 ${dist.support.toFixed(1)}%`
     : sort === 'resist' && dist.resist !== null ? `저항선까지 ${dist.resist.toFixed(1)}%` : '';
   const search = `${name} ${r.ticker}`.toLowerCase();
   return `<article class="stock at-${r.action_type}${fav ? ' is-fav' : ''}" data-type="${r.action_type}" data-search="${esc(search)}">
@@ -91,7 +121,8 @@ export function stockCard(r, extra = {}, { fav = false, sort = 'brief', date = '
       <span class="px"${r.price === null ? '' : ` data-count="${r.price}"`}>${fmtNum(r.price)}</span>
       ${favButton(r.ticker, fav)}</header>
     ${levelBar(r)}
-    <div class="lv-row"><span class="down">지지 ${r.support.map(fmtNum).join(' · ') || '—'}</span><span class="up">저항 ${r.resistance.map(fmtNum).join(' · ') || '—'}</span></div>
+    ${hasLevels(r) ? `<div class="lv-row"><span class="down">지지 ${r.support.map(fmtNum).join(' · ') || '—'}</span><span class="up">저항 ${r.resistance.map(fmtNum).join(' · ') || '—'}</span></div>` : valLine(r)}
+    ${r.sector ? `<p class="sector small muted">${esc(r.sector)}</p>` : ''}
     ${stopChip(r) || distLabel ? `<div class="chip-row">${stopChip(r)}${distLabel ? `<span class="dist-chip">${esc(distLabel)}</span>` : ''}</div>` : ''}
     <p class="act">${inline(stripEmoji(r.action))}</p>
     ${r.flow ? `<p class="flow">${icon('waves')}<span>${inline(r.flow)}</span></p>` : ''}
@@ -154,7 +185,7 @@ export function renderStocks(d, filter = 'all', { sort = 'brief', favs = [], dat
     ? `<div class="empty">${icon('star')}<p>카드 오른쪽 위 별을 누르면 관심 종목으로 고정돼요.</p></div>`
     : '<div class="empty">해당 종목이 없어요.</div>';
   const inTable = new Set(all.map((r) => r.ticker));
-  return `<div class="date-line">${icon('clock')}${esc(fmtDate(d.date, d.weekday))} 브리핑 기준</div>
+  return `<div class="date-line">${icon('clock')}${esc(fmtDate(d.date, d.weekday))} 브리핑 기준${priceDateText(d)}</div>
     <div class="stock-tools">
       <label class="search-box">${icon('search')}<input type="search" class="stock-search" placeholder="종목 이름이나 티커로 찾기" aria-label="종목 찾기" autocomplete="off"></label>
       <label class="sort-box">${icon('sort')}<select class="stock-sort" aria-label="정렬">${sortOpts}</select></label>
@@ -166,10 +197,20 @@ export function renderStocks(d, filter = 'all', { sort = 'brief', favs = [], dat
       ${rows.length ? '' : empty}
       <div class="empty search-empty" hidden>찾는 종목이 없어요.</div>
     </div>
+    ${d.master_table.footnote ? para(d.master_table.footnote.replace(/^\(|\)$/g, ''), 'small muted legend') : ''}
     ${para(d.master_table.legend, 'small muted legend')}
     ${para(d.master_table.extra, 'small muted legend')}
     <h2 class="sec-title">${icon('layers')}테마 덱</h2>
     ${(d.themes || []).map((t) => themeCard(t, inTable, date)).join('')}`;
+}
+
+// 종목표 가격이 어느 날 종가인지 (브리핑에 적혀 있을 때만)
+export function priceDateText(d) {
+  const pd = d && d.master_table && d.master_table.price_date;
+  if (!pd) return '';
+  const [y, m, dd] = pd.split('-').map(Number);
+  const wd = '일월화수목금토'[new Date(Date.UTC(y, m - 1, dd)).getUTCDay()];
+  return ` · 가격 ${m}/${dd}(${wd}) 종가`;
 }
 
 // 검색어로 카드 거르기 (브라우저 화면에서 바로)

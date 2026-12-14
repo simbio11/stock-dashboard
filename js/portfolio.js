@@ -1,13 +1,18 @@
 // 포트폴리오 계산 (화면과 떨어진 순수 계산): 평가금액, 오늘 손익, 총 손익, 계좌별 합계, 손절선 근처.
 import { changeOf } from './live/hub.js';
 import { sessionLabel } from './live/markets.js';
-import { stopOf } from './render/stocks.js';
+import { stopOf, CASH_LIKE } from './render/stocks.js';
 
 // 브리핑 마스터 테이블에서 종목별 손절가·판정을 꺼낸다
 export function briefingLevels(d) {
   const out = {};
   for (const r of (d && d.master_table && d.master_table.rows) || []) {
-    out[r.ticker] = { stop: stopOf(r), action_type: r.action_type, action: r.action };
+    out[r.ticker] = {
+      stop: stopOf(r), action_type: r.action_type, action: r.action,
+      ...(typeof r.val === 'number' ? { val: r.val } : {}),
+      ...(typeof r.atr14 === 'number' && typeof r.price === 'number' ? { atr14: r.atr14, close: r.price } : {}),
+      ...(r.sector ? { sector: r.sector } : {}),
+    };
   }
   return out;
 }
@@ -29,13 +34,14 @@ export function usdKrw(quotes, settings = {}, d = null) {
   return Number.isFinite(n) && n > 0 ? { rate: n, source: 'briefing' } : { rate: 0, source: 'none' };
 }
 
-// 현금처럼 쓰는 단기채 ETF는 평단 기준 손절을 걸지 않는다
-export const CASH_LIKE = new Set(['SGOV', 'BIL', 'SHV', 'USFR', 'TFLO', 'BILS', 'SCHO']);
+// 현금처럼 쓰는 단기채 ETF는 평단 기준 손절을 걸지 않는다 (목록은 종목 화면과 같이 씀)
+export { CASH_LIKE };
 
 // 손절가가 어디서 왔는지 사람이 읽는 말
 export function stopWhose(r, short = false) {
   if (r.stopFrom === 'mine') return '내 손절가';
   if (r.stopFrom === 'avg') return short ? `평단 −${r.stopPct}%` : `내 손절가(평단 −${r.stopPct}%)`;
+  if (r.stopFrom === 'atr') return short ? `ATR×${r.stopAtr}` : `내 손절가(종가 − ATR14×${r.stopAtr})`;
   if (r.stopFrom === 'briefing') return short ? '브리핑' : '브리핑 손절가';
   return '';
 }
@@ -44,7 +50,14 @@ const sum = (rows, k) => rows.reduce((a, r) => a + (Number.isFinite(r[k]) ? r[k]
 
 // day: { open, live, brief } — 지금 정규장인지, 실시간 시세의 거래일, 브리핑 가격의 거래일(뉴욕 날짜).
 // 주면 등락을 한 거래일 것끼리만 더하고, 그 날짜 이름(오늘 / 12/11(금))을 pf.dayWord에 붙인다.
-export function computePortfolio(holdings, quotes, { levels = {}, nearPct = 3, myStopPct = 0, day = null } = {}) {
+// ATR 손절: 브리핑 종가에서 ATR14의 k배 아래. 브리핑에 ATR14가 있는 종목만.
+export function atrStop(lv, k) {
+  if (!(k > 0) || !lv || !(lv.atr14 > 0) || !(lv.close > 0)) return null;
+  const v = Math.round((lv.close - k * lv.atr14) * 100) / 100;
+  return v > 0 ? v : null;
+}
+
+export function computePortfolio(holdings, quotes, { levels = {}, nearPct = 3, myStopPct = 0, atrMult = 0, day = null } = {}) {
   const rows = holdings.map((h) => {
     const q = quotes[h.ticker] || null;
     const price = q ? q.price : null;
@@ -52,10 +65,12 @@ export function computePortfolio(holdings, quotes, { levels = {}, nearPct = 3, m
     const cost = h.qty * h.avg;
     const value = price ? h.qty * price : cost; // 가격을 모르면 산 값으로 둔다
     const lv = levels[h.ticker] || {};
-    // 손절가 순서: 종목마다 내가 적은 값 → 평단 기준 규칙 → 브리핑 손절가
-    const avgStop = myStopPct > 0 && h.avg > 0 && !CASH_LIKE.has(h.ticker) ? Math.round(h.avg * (1 - myStopPct / 100) * 100) / 100 : null;
-    const stop = h.stop || avgStop || lv.stop || null;
-    const stopFrom = h.stop ? 'mine' : avgStop ? 'avg' : lv.stop ? 'briefing' : null;
+    // 손절가 순서: 종목마다 내가 적은 값 → 평단 기준 규칙 → ATR 기준 규칙 → 브리핑 손절가
+    const cashLike = CASH_LIKE.has(h.ticker);
+    const avgStop = myStopPct > 0 && h.avg > 0 && !cashLike ? Math.round(h.avg * (1 - myStopPct / 100) * 100) / 100 : null;
+    const aStop = !cashLike ? atrStop(lv, atrMult) : null;
+    const stop = h.stop || avgStop || aStop || lv.stop || null;
+    const stopFrom = h.stop ? 'mine' : avgStop ? 'avg' : aStop ? 'atr' : lv.stop ? 'briefing' : null;
     return {
       ...h,
       price,
@@ -72,6 +87,7 @@ export function computePortfolio(holdings, quotes, { levels = {}, nearPct = 3, m
       stop,
       stopFrom,
       stopPct: stopFrom === 'avg' ? myStopPct : null,
+      stopAtr: stopFrom === 'atr' ? atrMult : null,
       briefStop: lv.stop || null,
       // 손절가에서 팔면 산 값 대비 얼마 (음수면 손실)
       atStop: stop ? h.qty * (stop - h.avg) : null,

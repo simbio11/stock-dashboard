@@ -1,8 +1,16 @@
 {
   "schema_version": 1,
-  "latest_daily": "2026-12-11",
+  "latest_daily": "2026-12-14",
   "latest_weekly": "2026-12-12",
   "daily": [
+    {
+      "date": "2026-12-14",
+      "weekday": "월",
+      "path": "briefing/2026-12-14.json",
+      "summary": "직전 거래일(12/11 금) 미장은 미 하원의 이란 전쟁 중단 결의와 이스라엘 네타냐후 총리 실각으로 WTI 유가가 $76.95(−6.06%) 급락하고 미 상원이 임시예산안을 82–14로 통과시켜 셧다운을 회피한 가",
+      "thermometer": "red",
+      "gate": "매수기회"
+    },
     {
       "date": "2026-12-11",
       "weekday": "금",

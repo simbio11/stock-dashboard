@@ -62,10 +62,13 @@ test('한국식 색: 내림은 down, 오름은 up', () => {
   assert.match(html, /<div class="ind up">\s*<span class="ind-name">달러\/원<\/span>/);
 });
 
-test('날짜 넘기기: 12/11은 이전(12/10)만, 12/1은 다음(12/4)만', () => {
+test('날짜 넘기기: 최신은 이전만, 12/11은 앞뒤, 12/1은 다음(12/4)만', () => {
+  const [latest, before] = idx.daily;
+  const htmlL = renderDaily(readJson(`data/${latest.path}`), idx);
+  assert.match(htmlL, new RegExp(`href="#/briefing/${before.date}" aria-label="이전 날짜"`));
+  assert.match(htmlL, /class="pg next off"/);
   const html11 = renderDaily(readJson('data/briefing/2026-12-11.json'), idx);
   assert.match(html11, /href="#\/briefing\/2026-12-10" aria-label="이전 날짜"/);
-  assert.match(html11, /class="pg next off"/);
   const html01 = renderDaily(readJson('data/briefing/2026-12-01.json'), idx);
   assert.match(html01, /href="#\/briefing\/2026-12-04" aria-label="다음 날짜"/);
   assert.match(html01, /class="pg prev off"/);

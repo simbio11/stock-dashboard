@@ -47,7 +47,7 @@ test('실제 브리핑으로 채점 화면, 종목 상세 한 줄', () => {
   assertBalanced(html);
   const t = textOf(html);
   assert.ok(t.includes('판정별 성적'));
-  assert.ok(t.includes('눌림 매수 가능'));
+  assert.ok(t.includes('매수 가능'));
   assert.ok(t.includes('표본이 적어'));
   assert.ok(!/NaN|undefined/.test(t));
   const mini = tickerScoreLines(tickerSignals(s, 'NVDA'));

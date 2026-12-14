@@ -202,6 +202,8 @@ def parse_indicator_table(tbl: dict) -> list[dict]:
 def parse_thermometer(line: str) -> dict:
     body = clean(line.split("체온계:", 1)[1])
     body = body.replace("\\[", "[").strip()
+    # 12/14부터 신호가 굵게 나온다: **🔴 악재** — …
+    body = re.sub(r"^\*\*\s*((?:🔴|🟡|🟢)[^*]*)\*\*", r"\1", body)
     m = re.match(r"^\[?\s*(🔴|🟡|🟢)\s*([^\]—]+?)\]?\s*—\s*(.*)$", body)
     if not m:
         raise ValueError("체온계 줄을 읽지 못함: " + body[:60])
@@ -216,7 +218,7 @@ CIRCLED = "①②③④⑤⑥"
 
 
 def parse_regime_items(text: str) -> list[dict]:
-    text = re.split(r"→\s*\*\*행동\*\*|→\s*\*\(", text)[0]
+    text = re.split(r"→\s*\*\*(?:오늘 )?행동(?: 코드)?\*\*|→\s*\*\(", text)[0]
     parts = re.split(r"\*\*([①②③④⑤⑥]) ([^*]+)\*\*", text)
     items = []
     for j in range(1, len(parts) - 1, 3):
@@ -238,10 +240,20 @@ def regime_from_quote(qtext: str, qlines: list[str]) -> dict:
     as_of = re.search(r"\(기준 ([\d\- :]+)\)", qtext)
     items = parse_regime_items(qtext)
     action = None
+    action_code = None
     notes = []
     for ln in qlines:
         s = clean(ln.lstrip(">").strip())
-        if s.startswith("→ **행동**"):
+        if s.startswith("→ **오늘 행동 코드**"):
+            # 12/14부터: → **오늘 행동 코드** `SPLIT_BUY` — 설명
+            rest = s.replace("→ **오늘 행동 코드**", "").strip()
+            mc = re.match(r"^`([A-Z_]+)`\s*—?\s*(.*)$", rest)
+            if mc:
+                action_code = mc.group(1)
+                action = mc.group(2).strip() or None
+            else:
+                action = rest
+        elif s.startswith("→ **행동**"):
             action = s.replace("→ **행동**", "").strip()
             if " *(" in action:
                 action, extra_note = action.split(" *(", 1)
@@ -255,6 +267,7 @@ def regime_from_quote(qtext: str, qlines: list[str]) -> dict:
         "items": items,
         "gate": {"signal": gate["signal"], "label": gate["label"]} if gate else None,
         "action": action,
+        **({"action_code": action_code} if action_code else {}),
         "notes": notes,
     }
 
@@ -377,7 +390,12 @@ def parse_beta(sec_lines: list[str]) -> dict:
             break
     rows = [{"ticker": plain(r[0]), "values": r[1:]} for r in tbl["rows"]]
     notes = [it for b in blocks if b["type"] == "bullets" for it in b["items"]]
-    return {"note": note, "columns": tbl["columns"][1:], "rows": rows, "notes": notes}
+    cols = [plain(c) for c in tbl["columns"][1:]]
+    out = {"note": note, "columns": cols, "rows": rows, "notes": notes}
+    # 12/14부터: QQQ 기준 회귀 베타 한 열(β · 상관 · 표본)
+    if cols and cols[0] == "β" and note and "QQQ" in note:
+        out["basis"] = "QQQ"
+    return out
 
 
 def closing_line(lines: list[str]) -> str | None:
@@ -410,6 +428,54 @@ def master_row(r: list[str]) -> dict:
             "support": sup_vals, "resistance": res_vals,
             "action": action, "action_type": atype,
             "stop": num(stop.group(1)) if stop else None}
+
+
+def verdict_type(action: str) -> str:
+    """판정 글의 첫 표시로 종류를 가른다."""
+    if action.startswith("🔥"):
+        return "take_profit"
+    if action.startswith("🚨") or action.startswith("❌"):
+        return "alert"
+    if action.startswith("⏳"):
+        return "wait"
+    if action.startswith("✅"):
+        return "buy"
+    return "hold"
+
+
+def pct_num(s: str) -> float | None:
+    return num(plain(s).replace("%", ""))
+
+
+def master_row_v2(cols: list[str], r: list[str]) -> dict:
+    """12/14부터의 마스터 테이블: 종목 | 섹터 | 현재가 | 전일비 | VAL | VAL 대비 | ATR14 | 판정"""
+    cell = {c: (r[i] if i < len(r) else "") for i, c in enumerate(cols)}
+    action = cell.get("판정", "")
+    return {"ticker": plain(cell["종목"]), "sector": plain(cell.get("섹터", "")) or None,
+            "price": num(plain(cell.get("현재가", ""))), "change_pct": pct_num(cell.get("전일비", "")),
+            "val": num(plain(cell.get("VAL", ""))), "val_gap_pct": pct_num(cell.get("VAL 대비", "")),
+            "atr14": num(plain(cell.get("ATR14", ""))),
+            "flow": None, "support": [], "resistance": [],
+            "action": action, "action_type": verdict_type(action), "stop": None}
+
+
+def parse_master_table(tbl: dict) -> dict:
+    """표 머리로 옛 모양(지지/저항·손절)과 새 모양(섹터·VAL·ATR14)을 가른다.
+    새 모양은 표 마지막 줄 *(가격 YYYY-MM-DD 종가 · …)* 에서 가격 기준일을 읽는다."""
+    cols = [plain(c) for c in tbl["columns"]]
+    if "VAL" in cols and "섹터" in cols:
+        rows, price_date, foot = [], None, None
+        for r in tbl["rows"]:
+            first = r[0].strip()
+            if first.startswith("*(") or not plain(first):
+                foot = first.strip("*").strip()
+                m = re.search(r"가격 (\d{4}-\d{2}-\d{2})", first)
+                if m:
+                    price_date = m.group(1)
+                continue
+            rows.append(master_row_v2(cols, r))
+        return {"price_date": price_date, "footnote": foot, "rows": rows}
+    return {"rows": [master_row(r) for r in tbl["rows"]]}
 
 
 def parse_theme_stock(title: str, lines: list[str]) -> dict:
@@ -528,6 +594,12 @@ def daily(md: str) -> dict:
                 return t, b
         raise KeyError(prefix)
 
+    def find_any(*prefixes: str) -> list[str] | None:
+        for t, b in sections[1:]:
+            if any(t.startswith(p) for p in prefixes):
+                return b
+        return None
+
     summary = first_quote_after([unescape(x) for x in head], "☀️ 오늘의 한 줄")
 
     # 시장 지표 · 체온계 · 장세 온도계
@@ -584,7 +656,8 @@ def daily(md: str) -> dict:
 
     _, pop_lines = find("🔥 실시간 인기")
     _, news_lines = find("📰")
-    _, beta_lines = find("🎯 매크로 민감도")
+    beta_lines = find_any("🎯 매크로 민감도", "🎯 베타 매트릭스")
+    review_lines = find_any("🧾 어제 신호 채점")
     _, pb_lines = find("🎯 눌림 매수")
     _, kr_lines = find("🇰🇷 국장 한 줄")
     _, pt_lines = find("💡 오늘의 투자 포인트")
@@ -604,8 +677,7 @@ def daily(md: str) -> dict:
         "us_review": parse_us_review(us_lines),
         "schedule": schedule,
         "scenarios": parse_scenarios(scen_items),
-        "master_table": {"note": deck_note, "legend": mt_legend, "extra": mt_extra,
-                         "rows": [master_row(r) for r in mt_tbl["rows"]]},
+        "master_table": {"note": deck_note, "legend": mt_legend, "extra": mt_extra, **parse_master_table(mt_tbl)},
         "themes": parse_themes(theme_lines),
         "theme_ranking": ranking["ranking"],
         "theme_neglected": ranking["neglected"],
@@ -613,7 +685,8 @@ def daily(md: str) -> dict:
         "flows": parse_flows(clean(flows_t[2:].strip()), flows_lines, ranking.get("market_lines", [])),
         "popular": parse_popular(pop_lines),
         "news": parse_news(news_lines),
-        "beta": parse_beta(beta_lines),
+        "beta": parse_beta(beta_lines) if beta_lines else None,
+        **({"signal_review": [it for b in parse_blocks(review_lines) if b["type"] == "bullets" for it in b["items"]]} if review_lines else {}),
         "pullback_candidates": parse_pullback(pb_lines),
         "korea": [it for b in parse_blocks(kr_lines) if b["type"] == "bullets" for it in b["items"]],
         "points": parse_points([it for b in parse_blocks(pt_lines) if b["type"] == "ordered" for it in b["items"]]),

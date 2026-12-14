@@ -5,17 +5,18 @@ import { card } from './parts.js';
 import { avatar } from './stocks.js';
 import { nameOf, namesFrom } from '../names.js';
 import { ACCOUNTS, accountName, EXAMPLE_GATE_TODO, EXAMPLE_ACCEL } from '../store.js';
-import { pfFields, usd, usdSigned, krw, stopWhose } from '../portfolio.js';
+import { pfFields, usd, usdSigned, krw, stopWhose, atrStop } from '../portfolio.js';
 import { glideStatus, sgovWeight, GATE_NAME } from '../strategy.js';
 import { statusRow, srcBadge } from './live-parts.js';
 import { planCard } from './today.js';
-import { LEVERAGE, TECH_GROUPS } from '../risk.js';
+import { LEVERAGE, TECH_GROUPS, BASIS_NAME } from '../risk.js';
 
-// 위험 요약 카드: 실제 노출, 묶음별 쏠림, S&P 하락 시나리오, 손절가까지 남은 손실
+// 위험 요약 카드: 실제 노출, 묶음별(섹터) 쏠림, 기준 지수 하락 시나리오, 손절가까지 남은 손실
 export function riskCard(rk) {
   if (!rk) return '';
   const minus = (n) => (n < 0 ? '−' : n > 0 ? '+' : '') + usd(Math.abs(n), 0);
-  const scen = rk.scenarios.map((s) => `<div><span>S&amp;P ${s.spx > 0 ? '+' : '−'}${Math.abs(s.spx)}%면</span><b class="${s.amount < 0 ? 'down' : 'up'}">${minus(s.amount)} <small>(${s.pct >= 0 ? '+' : '−'}${Math.abs(s.pct).toFixed(1)}%)</small></b></div>`).join('');
+  const bn = esc(BASIS_NAME[rk.basis] || 'S&P');
+  const scen = rk.scenarios.map((s) => `<div><span>${bn} ${s.spx > 0 ? '+' : '−'}${Math.abs(s.spx)}%면</span><b class="${s.amount < 0 ? 'down' : 'up'}">${minus(s.amount)} <small>(${s.pct >= 0 ? '+' : '−'}${Math.abs(s.pct).toFixed(1)}%)</small></b></div>`).join('');
   const bars = rk.groups.map((g) => `<li class="${TECH_GROUPS.has(g.name) ? 'tech' : ''}${g.name === '단기채·현금' ? ' cash' : ''}">
       <span class="rg-name">${esc(g.name)}<small>${esc(g.tickers.join(' · '))}</small></span>
       <span class="rg-bar"><i style="width:${Math.min(100, g.pct).toFixed(1)}%"></i></span>
@@ -36,7 +37,7 @@ export function riskCard(rk) {
       <div><span>손절가까지 다 내려가면</span><b class="${rk.toStop > 0 ? 'down' : ''}">${rk.stopCount ? minus(-rk.toStop) : '—'} <small>${rk.stopCount ? `${rk.stopCount}종목 기준` : ''}</small></b></div>
     </div>
     <ul class="risk-groups">${bars}</ul>
-    <p class="small muted">노출은 레버리지 배수를 곱한 값이에요${esc(lev)}. 시나리오는 브리핑 베타(S&amp;P +1%일 때 종목 등락)로 어림한 값이라 실제와 달라요. ${esc(notes)}</p>`, { icon: 'shield', sub: '어림', id: 'risk' });
+    <p class="small muted">노출은 레버리지 배수를 곱한 값이에요${esc(lev)}. 시나리오는 브리핑 베타(${bn} +1%일 때 종목 등락)로 어림한 값이라 실제와 달라요. ${esc(notes)}</p>`, { icon: 'shield', sub: '어림', id: 'risk' });
 }
 
 // data-pf="이름" 칸: 처음 그릴 때 글자를 넣고, 시세가 바뀌면 js/live/paint.js가 같은 이름으로 고친다
@@ -233,7 +234,7 @@ export function renderPortfolio(d, { state, pf, todos = [], plan = null, risk = 
     ${toolsCard()}`;
 }
 
-export function renderHoldingForm(h = null, d = null, { myStopPct = 0, levels = {} } = {}) {
+export function renderHoldingForm(h = null, d = null, { myStopPct = 0, atrMult = 0, levels = {} } = {}) {
   const names = namesFrom(d);
   const isNew = !h;
   const v = h || { id: '', ticker: '', account: 'toss', qty: '', avg: '', stop: null };
@@ -250,8 +251,8 @@ export function renderHoldingForm(h = null, d = null, { myStopPct = 0, levels = 
           <label><span>수량(주)</span><input name="qty" inputmode="decimal" value="${esc(v.qty)}" required></label>
           <label><span>평단($)</span><input name="avg" inputmode="decimal" value="${esc(v.avg)}" required></label>
         </div>
-        <label><span>내 손절가($) <small>${myStopPct > 0 ? `비우면 평단 −${myStopPct}%` : '비우면 브리핑 손절가'}</small></span><input name="stop" inputmode="decimal" value="${esc(v.stop || '')}"></label>
-        ${stopHints(v, myStopPct, levels)}
+        <label><span>내 손절가($) <small>${myStopPct > 0 ? `비우면 평단 −${myStopPct}%` : atrMult > 0 ? `비우면 종가 − ATR14×${atrMult}` : '비우면 브리핑 손절가'}</small></span><input name="stop" inputmode="decimal" value="${esc(v.stop || '')}"></label>
+        ${stopHints(v, myStopPct, levels, atrMult)}
         <p class="form-err small" role="alert" hidden></p>
         <div class="btn-row">
           <button class="btn primary" type="submit">${icon('check')}저장</button>
@@ -263,17 +264,20 @@ export function renderHoldingForm(h = null, d = null, { myStopPct = 0, levels = 
 }
 
 // 손절가 고르기 도움: 평단 −n% 몇 가지와 브리핑 값. 누르면 칸에 채운다(평단을 바꾸면 다시 계산).
-export function stopHints(v, myStopPct = 0, levels = {}) {
+export function stopHints(v, myStopPct = 0, levels = {}, atrMult = 0) {
   const pcts = [...new Set([myStopPct, 5, 8, 10, 15].filter((x) => x > 0))].slice(0, 4);
-  const brief = v.ticker && levels[v.ticker] ? levels[v.ticker].stop : null;
+  const lv = v.ticker && levels[v.ticker] ? levels[v.ticker] : null;
+  const brief = lv ? lv.stop : null;
+  const atrs = lv && lv.atr14 > 0 ? [...new Set([atrMult, 2, 3].filter((x) => x > 0))].slice(0, 2).map((k) => [k, atrStop(lv, k)]).filter(([, x]) => x) : [];
   const avg = Number(v.avg) || 0;
   const btn = (p) => `<button class="chip-btn" type="button" data-fill-stop-pct="${p}">평단 −${p}%<b data-stop-preview="${p}">${avg ? usd(avg * (1 - p / 100)) : ''}</b></button>`;
   return `<div class="stop-hints" data-stop-hints>
     ${pcts.map(btn).join('')}
+    ${atrs.map(([k, x]) => `<button class="chip-btn" type="button" data-fill-stop="${x}">ATR×${k}<b>${usd(x)}</b></button>`).join('')}
     ${brief ? `<button class="chip-btn" type="button" data-fill-stop="${brief}">브리핑<b>${usd(brief)}</b></button>` : ''}
     <button class="chip-btn" type="button" data-fill-stop="">비우기</button>
   </div>
-  <p class="small muted">브리핑 손절가는 시장 거래량(VAL) 기준이라 내 평단과 상관없어요. 내가 감당할 손실로 정하려면 평단 기준을 골라요.</p>`;
+  <p class="small muted">브리핑 손절가는 시장 거래량(VAL) 기준이라 내 평단과 상관없어요. 내가 감당할 손실로 정하려면 평단 기준을, 종목 변동폭에 맞추려면 ATR 기준을 골라요.</p>`;
 }
 
 export function renderSettings(state, { status = {} } = {}) {
@@ -294,10 +298,11 @@ export function renderSettings(state, { status = {} } = {}) {
         <p class="small muted">${icon('lock')}키는 이 기기에만 저장되고 Finnhub에만 보내요.</p>`, { icon: 'bolt' })}
       ${card('손절 기준', `
         <div class="form-2">
-          <label><span>평단 기준 손절(%) <small>비우면 브리핑 손절가</small></span><input name="myStopPct" inputmode="decimal" value="${s.myStopPct || ''}" placeholder="예: 8"></label>
-          <label><span>손절선 근처(%)</span><input name="stopNearPct" inputmode="decimal" value="${s.stopNearPct}"></label>
+          <label><span>평단 기준 손절(%) <small>비우면 안 씀</small></span><input name="myStopPct" inputmode="decimal" value="${s.myStopPct || ''}" placeholder="예: 8"></label>
+          <label><span>ATR14 배수 <small>비우면 안 씀</small></span><input name="atrStopMult" inputmode="decimal" value="${s.atrStopMult || ''}" placeholder="예: 2"></label>
         </div>
-        <p class="small muted">예를 들어 8을 넣으면 평단 $100인 종목은 $92가 손절가예요. 종목마다 따로 적은 손절가가 먼저고, SGOV 같은 단기채는 빼요. 브리핑 손절가는 참고로만 같이 보여요.</p>`, { icon: 'shield', id: 'stops' })}
+        <label><span>손절선 근처(%)</span><input name="stopNearPct" inputmode="decimal" value="${s.stopNearPct}"></label>
+        <p class="small muted">평단 기준에 8을 넣으면 평단 $100인 종목은 $92가 손절가예요. ATR14 배수에 2를 넣으면 브리핑 종가에서 하루 평균 변동폭(ATR14)의 2배 아래가 손절가예요(ATR14가 적힌 종목만). 순서는 종목마다 따로 적은 값 → 평단 기준 → ATR 기준 → 브리핑 손절가(VAL −3%)이고, SGOV 같은 단기채는 빼요.</p>`, { icon: 'shield', id: 'stops' })}
       ${card('QLD 글라이드 규칙', `
         <div class="form-2">
           <label><span>총액($)</span><input name="budget" inputmode="decimal" value="${q.budget || ''}" placeholder="예: 20000"></label>
@@ -329,7 +334,7 @@ export function readSettingsForm(fd) {
   const g = (k) => (fd.get(k) ?? '').toString();
   const accel = [0, 1, 2].map((i) => ({ dd: Number(g(`dd${i}`)), extra: Number(g(`extra${i}`)) })).filter((a) => a.dd > 0 && a.extra > 0);
   return {
-    settings: { finnhubKey: g('finnhubKey'), relayUrl: g('relayUrl'), usdkrw: g('usdkrw'), stopNearPct: g('stopNearPct') || 3, myStopPct: g('myStopPct') || 0 },
+    settings: { finnhubKey: g('finnhubKey'), relayUrl: g('relayUrl'), usdkrw: g('usdkrw'), stopNearPct: g('stopNearPct') || 3, myStopPct: g('myStopPct') || 0, atrStopMult: g('atrStopMult') || 0 },
     strategy: {
       sgovTarget: g('sgovTarget'),
       extraCash: g('extraCash'),

@@ -28,17 +28,19 @@
 | `indicators[]` | 📊 시장 지표 표 | `{name, price, change, dir}` |
 | `indicators_extra` | 추가 지표 줄 | 글자 |
 | `thermometer` | 🧭 체온계 | `{signal, label("악재"), text, hy_oas("3.65%")}` |
-| `regime` | 🧭 장세 온도계 | `as_of`, `items[]`(①~⑥ `{no, name, signal, label, text}`), `gate{signal,label}`(=②), `action`(→ 행동), `notes[]`(괄호 메모) |
+| `regime` | 🧭 장세 온도계 | `as_of`, `items[]`(①~⑥ `{no, name, signal, label, text}`), `gate{signal,label}`(=②), `action`(→ 행동), `action_code`(12/14부터 "→ **오늘 행동 코드** \`SPLIT_BUY\` — …"의 코드, 옛 브리핑엔 없음), `notes[]`(괄호 메모) |
 | `us_review[]` | 🇺🇸 미장 리뷰 ①~⑥ | `{no, title, blocks[]}` · 블록은 `text` / `bullets` / `ordered` / `table` |
 | `schedule` | 📅 오늘 밤 일정 | `note`, `events[]{date, time, when, title, expected, importance}`, `notes[]` |
 | `scenarios[]` | 🔫 시나리오 | `{if, then}` |
-| `master_table` | ⭐ ① 마스터 테이블 | `rows[]{ticker, price, flow, support[], resistance[], stop, action, action_type}` + `note`, `legend`, `extra` · `action_type`: 🔥 `take_profit`, 🚨 `alert`, ⏳ `wait`, 그 밖 `hold` |
+| `master_table` | ⭐ ① 마스터 테이블 | `rows[]{ticker, price, flow, support[], resistance[], stop, action, action_type}` + `note`, `legend`, `extra` · `action_type`: 🔥 `take_profit`, 🚨·❌ `alert`, ⏳ `wait`, ✅ `buy`, 그 밖(⚠️ 추격 금지 등) `hold` · **12/14부터 새 열**(`종목 \| 섹터 \| 현재가 \| 전일비 \| VAL \| VAL 대비 \| ATR14 \| 판정`): 행에 `sector`, `change_pct`(전일비 %), `val`, `val_gap_pct`(VAL 대비 %), `atr14`(달러)가 붙고 `support`·`resistance`는 빈 배열, `stop`·`flow`는 null. 표 마지막 각주 \*(가격 YYYY-MM-DD 종가 · …)\* 는 행에서 빼고 `price_date`(가격 기준 거래일)와 `footnote`로 둔다. 있으면 `prev_close`(그 전 거래일 종가)도 받는다 |
 | `themes[]` | ⭐ ② 테마 덱 | `{kind: lead/volatile, rank, name, score, size, summary, stocks[]}` · 종목 카드 `{rank, ticker, name, why, stats, flow, analyst, earnings, cost, verdict, materials, news}` |
 | `theme_ranking[]`, `theme_neglected`, `theme_promotion[]` | ⭐ ③ 통합 데이터 표 | 랭킹 `{name, change, lead_score, volatile_score, size, pick}` |
 | `flows` | ⭐ ④ 시장 수급 | `title`, `breadth{total, up, down, flat, up_ratio}`, `marketmap[]`, `market_lines[]`, `options{title, table, notes[]}` |
 | `popular` | 🔥 실시간 인기 | `rows[]{rank, ticker, name, price, change, dir, turnover}`, `note` |
 | `news` | 📰 오늘의 시장 뉴스 | `top[]`(핵심 5건), `groups[]{title, items[]}` |
-| `beta` | 🎯 매크로 민감도 | `note`, `columns[]`, `rows[]{ticker, values[]}`, `notes[]` |
+| `beta` | 🎯 매크로 민감도 / 🎯 베타 매트릭스 | `note`, `columns[]`, `rows[]{ticker, values[]}`, `notes[]` · 12/14부터 QQQ 기준 회귀(`β · 상관 · 표본`)면 `basis: "QQQ"` |
+| `signal_review` | 🧾 어제 신호 채점 | 글머리표 그대로 `[]` (12/14부터, 없으면 키가 없음) |
+| `signals` | (브리핑 쪽에서 넣으면) | `[{id, date, ticker, kind: buy\|take_profit\|alert\|gate, price, rule}]` · 있으면 앱 신호 채점이 글에서 고르지 않고 이것만 쓴다. 지금 마크다운에는 없음 |
 | `pullback_candidates` | 🎯 눌림 매수 후보 | `note`, `rows[]{ticker, price, avg_cost, gap, val, profit_zone, m1, volatility, verdict}`, `notes[]`, `source` |
 | `korea[]` | 🇰🇷 국장 한 줄 | 글자 목록 |
 | `points[]` | 💡 오늘의 투자 포인트 | `{title, text}` |

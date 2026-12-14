@@ -3,6 +3,7 @@ import { esc, inline, fmtDate, icon } from '../format.js';
 import { card, indicators, thermometerAndGate, action, schedule, scenarios, breadth } from './parts.js';
 
 export const ACTION_META = {
+  buy: { label: '분할 매수', icon: 'dip' },
   take_profit: { label: '익절 검토', icon: 'up' },
   alert: { label: 'VAL 이탈', icon: 'alert' },
   wait: { label: '대기', icon: 'clock' },
@@ -36,7 +37,7 @@ function hero(d) {
 function actionTiles(d) {
   const counts = {};
   for (const r of d.master_table.rows) counts[r.action_type] = (counts[r.action_type] || 0) + 1;
-  const keys = ['take_profit', 'alert', 'wait'].filter((k) => counts[k]);
+  const keys = ['buy', 'take_profit', 'alert', 'wait'].filter((k) => counts[k]);
   if (!keys.length) return '';
   return `<div class="stat-row">${keys.map((k) => `<a class="stat at-${k}" href="#/stocks?f=${k}">
       <span class="stat-ic">${icon(ACTION_META[k].icon)}</span>

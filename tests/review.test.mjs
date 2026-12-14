@@ -45,7 +45,14 @@ test('종목표는 보류인데 눌림 표는 매수 가능이면 상세에 엇�
 test('예시 계좌: QLD 회차 카드에 QLD 손절선 경고, SGOV 비중 소수 한 자리, 가격 없는 종목은 손익 대신 "산 값으로 셈"', async () => {
   const view = { innerHTML: '' };
   const root = { view, querySelector: () => view, querySelectorAll: () => [] };
-  const app = createApp({ root, fetchJson: async (p) => readJson(p), store: createStore(null, demoState()), demo: true, now: () => Date.parse('2026-12-12T10:30:00+09:00') });
+  // 12/12 아침 기준으로 본다: 그 뒤에 올라온 브리핑은 목록에서 뺀다
+  const upTo = (p) => {
+    const j = readJson(p);
+    if (p !== 'data/index.json') return j;
+    const daily = j.daily.filter((x) => x.date <= '2026-12-11');
+    return { ...j, daily, latest_daily: daily[0].date };
+  };
+  const app = createApp({ root, fetchJson: async (p) => upTo(p), store: createStore(null, demoState()), demo: true, now: () => Date.parse('2026-12-12T10:30:00+09:00') });
   await app.render('#/home');
   let t = textOf(view.innerHTML);
   assert.ok(t.includes('QLD가 브리핑 손절가 $66.18 근처(0.6%)예요'));

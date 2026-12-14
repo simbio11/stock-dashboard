@@ -76,8 +76,10 @@ export function seedFromBriefing(hub, d, prevD = null) {
   let n = 0;
   for (const r of d.master_table.rows) {
     if (typeof r.price !== 'number') continue;
+    // 그 전 거래일 종가: 브리핑의 prev_close → 전일비(%)로 되짚은 값 → 앞 브리핑 가격(같으면 갱신 안 된 값이라 안 씀)
     const p0 = before.get(r.ticker);
-    const prev = p0 && p0 !== r.price ? p0 : undefined;
+    const fromPct = typeof r.change_pct === 'number' && r.change_pct > -100 ? Math.round((r.price / (1 + r.change_pct / 100)) * 100) / 100 : undefined;
+    const prev = typeof r.prev_close === 'number' && r.prev_close > 0 ? r.prev_close : fromPct || (p0 && p0 !== r.price ? p0 : undefined);
     if (hub.set(r.ticker, { price: r.price, prev, source: 'briefing', ts })) n += 1;
   }
   return n;

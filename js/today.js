@@ -5,12 +5,14 @@ import { glideStatus, qqqDrawdown, accelHit, GATE_NAME } from './strategy.js';
 import { usd, stopWhose } from './portfolio.js';
 import { accountName } from './store.js';
 import { usMarket, nextUsOpen, seoulWhen } from './live/markets.js';
+import { actionCode } from './codes.js';
 
 // 브리핑 본문 행동 글이 게이트보다 조심하라고 하는지 (예: "오늘은 신규·추격 모두 하지 말고")
 const CAUTION = /하지\s*말|보류|멈춤|멈추|중단|쉬어|쉬기|쉬고|금지/;
 export function briefCaution(d) {
   const sig = d && d.regime && d.regime.gate ? d.regime.gate.signal : null;
-  const text = (d && d.regime && d.regime.action) || '';
+  // "추격 금지"는 분할 매수와 함께 쓰는 말이라 쉬라는 뜻으로 보지 않는다
+  const text = String((d && d.regime && d.regime.action) || '').replace(/\(?\s*추격\s*(?:매수\s*)?(?:금지|하지\s*말[^)]*)\s*\)?/g, '').trim();
   if (!text || sig === 'red' || !CAUTION.test(text)) return null;
   // 경고가 붙은 문장만 꺼낸다
   const parts = text.split(/(?<=[.。])\s+|\s*⚠️\s*/).map((x) => x.trim()).filter(Boolean);
@@ -73,6 +75,8 @@ export function todayPlan({ d, state, pf, quotes = {}, fx = 0, now = Date.now() 
 
   // ── 게이트 ──
   if (gate) facts.push({ key: 'gate', label: '위험 게이트', value: gate.label || GATE_NAME[sig] || '—', sig, src: `${md(d.date)} 브리핑` });
+  const ac = actionCode(d);
+  if (ac) facts.push({ key: 'code', label: '오늘 행동 코드', value: ac.label, note: ac.code, sig, src: `${md(d.date)} 브리핑` });
 
   // ── QQQ 고점 대비 ──
   const live = quotes.QQQ && quotes.QQQ.source !== 'briefing' ? quotes.QQQ.price : null;

@@ -106,7 +106,7 @@ export function regimeItems(regime) {
 export function action(regime) {
   if (!regime || !regime.action) return '';
   return `<div class="action-box">
-    <span class="action-label">${icon('bolt')}오늘 할 행동</span>
+    <span class="action-label">${icon('bolt')}오늘 할 행동${regime.action_code ? ` <code class="action-code">${esc(regime.action_code)}</code>` : ''}</span>
     <p class="action-main">${inline(regime.action)}</p>
     ${(regime.notes || []).map((n) => `<p class="muted small">${inline(n)}</p>`).join('')}
   </div>`;

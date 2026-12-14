@@ -269,6 +269,7 @@ main { max-width: 760px; margin: 0 auto; padding: 4px 14px 24px; }
 .action-box { background: color-mix(in srgb, var(--accent) 8%, var(--surface)); border-radius: var(--r); padding: 14px 16px; margin-top: 2px; }
 .action-label { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: var(--accent); }
 .action-label .ic { width: 15px; height: 15px; }
+.action-code, .mn-code code { font: 700 11px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--surface-2); color: var(--text); padding: 1px 6px; border-radius: 6px; margin-left: 4px; }
 .action-main { font-size: 15px; font-weight: 600; color: var(--text); margin: 6px 0 4px; line-height: 1.55; }
 .action-box p.small { margin: 4px 0 0; }
 .notice { display: flex; gap: 8px; background: color-mix(in srgb, var(--sig-yellow) 13%, var(--surface)); border-radius: var(--r-sm); padding: 10px 12px; font-size: 14px; margin: 10px 0; }
@@ -286,6 +287,7 @@ main { max-width: 760px; margin: 0 auto; padding: 4px 14px 24px; }
 .at-alert { --c: var(--orange); }
 .at-wait { --c: var(--amber); }
 .at-hold { --c: var(--accent); }
+.at-buy { --c: var(--sig-green); }
 
 /* ---------- 지표 ---------- */
 .ind-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
@@ -457,6 +459,9 @@ td.down { color: var(--down); font-weight: 600; }
 .lvl-fill { position: absolute; left: 0; top: 0; bottom: 0; width: var(--p); border-radius: 999px; background: linear-gradient(90deg, var(--down), var(--up)); opacity: .55; animation: fillIn .8s .15s var(--ease) both; }
 .lvl-dot { position: absolute; top: 50%; left: var(--p); width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--surface); border: 3px solid var(--ink); box-shadow: var(--shadow-lg); animation: slideIn .8s .15s var(--ease) both; }
 .lv-row { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.val-row { flex-wrap: wrap; }
+.val-row small { font-weight: 400; }
+.stock .sector { margin: 2px 0 0; }
 .act { font-size: 14px; font-weight: 500; margin: 10px 0 0; color: var(--text); }
 .flow { display: flex; gap: 6px; align-items: flex-start; font-size: 12px; color: var(--sub); margin: 6px 0 0; }
 .flow .ic { width: 14px; height: 14px; margin-top: 2px; }
