@@ -960,3 +960,12 @@ a.plan-fact { outline: 1px dashed color-mix(in srgb, var(--accent) 45%, transpar
 .mn-list .imp { font-size: 11px; color: var(--orange); }
 .mn-body .lv-stop { color: var(--sig-red); font-weight: 600; }
 .mn-foot { margin: 4px 4px 8px; }
+
+/* 브리핑 '오늘 신호' 목록 */
+.sig-list{list-style:none;margin:0 0 .6rem;padding:0;display:grid;gap:.45rem}
+.sig-row{line-height:1.45}
+.sig-row a{color:inherit;text-decoration:none}
+.sig-kind{display:inline-block;font-size:.75rem;font-weight:600;padding:.1rem .45rem;border-radius:999px;background:var(--chip-bg,rgba(127,127,127,.12));margin-right:.25rem}
+.sig-buy .sig-kind{color:var(--sig-green)}
+.sig-alert .sig-kind{color:var(--sig-red)}
+.sig-gate .sig-kind{color:var(--accent)}

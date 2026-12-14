@@ -147,13 +147,14 @@
     },
     "news": { "$ref": "common.schema.json#/$defs/news" },
     "signal_review": { "$ref": "common.schema.json#/$defs/texts", "description": "어제 신호 채점 (글)" },
+    "signals_note": { "type": ["string", "null"], "description": "신호 섹션 끝 괄호 메모" },
     "signals": {
       "type": "array",
       "description": "기계가 읽는 신호 (있으면 앱 채점이 이것만 씀)",
       "items": {
         "type": "object", "required": ["ticker", "kind"],
         "properties": {
-          "id": { "type": "string" }, "date": { "type": "string" }, "ticker": { "type": "string" },
+          "id": { "type": "string" }, "date": { "type": "string" }, "ticker": { "type": "string", "description": "시장 전체 신호(gate)는 MARKET" },
           "kind": { "enum": ["buy", "take_profit", "alert", "gate", "gate_go", "gate_red"] },
           "price": { "type": ["number", "null"] }, "rule": { "type": ["string", "null"] }
         }

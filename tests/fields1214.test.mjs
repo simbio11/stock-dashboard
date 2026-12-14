@@ -136,3 +136,21 @@ test('12/14 브리핑: 화면이 깨지지 않고 새 필드가 보임', () => {
   assert.ok(s.includes('가격 12/11(금) 종가'));
   assert.doesNotMatch(s, /\bundefined\b|\bNaN\b/);
 });
+
+test('신호 채점: 시장 신호(MARKET)는 QQQ 가격으로 채점', () => {
+  const b1 = brief([row({ ticker: 'QQQ', price: 100 })], { date: '2026-01-05', signals: [{ ticker: 'MARKET', kind: 'gate', price: null, rule: '가짜 게이트' }, { ticker: 'AAA', kind: 'buy', price: 10, rule: '가짜' }] });
+  const b2 = brief([row({ ticker: 'QQQ', price: 105 }), row({ ticker: 'AAA', price: 9 })], { date: '2026-01-06' });
+  const s = scoreSignals([b1, b2]).signals.filter((x) => x.date === '2026-01-05');
+  assert.deepEqual(s.map((x) => [x.kind, x.ticker, x.price, x.hit[1]]), [['gate_go', 'QQQ', 100, true], ['buy', 'AAA', 10, false]]);
+});
+
+test('브리핑 화면: signals[]가 있으면 오늘 신호 목록, 없으면 안 보임', () => {
+  const idx = { daily: [{ date: '2026-01-05', weekday: '월' }], weekly: [] };
+  const base = readJson('data/briefing/2026-12-11.json');
+  const fake = { ...base, date: '2026-01-05', signals: [{ ticker: 'MARKET', kind: 'gate', rule: '가짜 게이트 규칙' }, { ticker: 'AAA', kind: 'alert', rule: '가짜 이탈' }], signals_note: '가짜 메모' };
+  const t = textOf(renderDaily(fake, idx));
+  assert.ok(t.includes('오늘 신호'));
+  assert.ok(t.includes('시장 전체') && t.includes('가짜 게이트 규칙') && t.includes('가짜 메모'));
+  assert.ok(t.includes('VAL 이탈·신규 보류'));
+  assert.ok(!textOf(renderDaily({ ...base, date: '2026-01-05' }, idx)).includes('오늘 신호'));
+});

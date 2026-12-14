@@ -380,6 +380,36 @@ def parse_news(sec_lines: list[str]) -> dict:
     return {"top": top, "groups": groups}
 
 
+SIGNAL_KINDS = ("buy", "take_profit", "alert", "gate", "gate_go", "gate_red")
+
+
+def parse_signals(sig_lines: list[str], date: str, rows: list[dict]) -> tuple[list[dict], str | None]:
+    """'🔔 신호' 섹션: "- `kind` **TICKER** — 규칙". 가격은 마스터 테이블 현재가에서 채운다.
+    끝에 붙은 *(…)* 괄호 메모는 규칙에서 떼어 따로 돌려준다."""
+    price = {r["ticker"]: r.get("price") for r in rows if isinstance(r.get("price"), (int, float))}
+    out, notes = [], []
+    for ln in sig_lines:
+        u = unescape(ln).strip()
+        m = re.match(r"^[-*]\s+`([a-z_]+)`\s+\*\*([A-Z0-9.\-^=]+)\*\*\s*[—–-]\s*(.*)$", u)
+        if not m or m.group(1) not in SIGNAL_KINDS:
+            continue
+        kind, ticker, rest = m.groups()
+        nm = re.search(r"\s*\*\(([^)]*)\)\*\s*$", rest)
+        if nm:
+            notes.append(clean(nm.group(1)))
+            rest = rest[: nm.start()]
+        out.append({
+            "id": f"{date}-{ticker}-{kind}",
+            "date": date,
+            "ticker": ticker,
+            "kind": kind,
+            "price": price.get(ticker),
+            "rule": plain(clean(rest)) or None,
+        })
+    return out, ("; ".join(notes) or None)
+
+
+
 def parse_beta(sec_lines: list[str]) -> dict:
     blocks = parse_blocks(sec_lines)
     tbl = next(b for b in blocks if b["type"] == "table")
@@ -658,9 +688,13 @@ def daily(md: str) -> dict:
     _, news_lines = find("📰")
     beta_lines = find_any("🎯 매크로 민감도", "🎯 베타 매트릭스")
     review_lines = find_any("🧾 어제 신호 채점")
+    sig_lines = find_any("🔔 신호")
     _, pb_lines = find("🎯 눌림 매수")
     _, kr_lines = find("🇰🇷 국장 한 줄")
     _, pt_lines = find("💡 오늘의 투자 포인트")
+
+    mt = parse_master_table(mt_tbl)
+    signals, signals_note = parse_signals(sig_lines, date, mt["rows"]) if sig_lines else ([], None)
 
     return {
         "schema_version": SCHEMA_VERSION,
@@ -677,7 +711,7 @@ def daily(md: str) -> dict:
         "us_review": parse_us_review(us_lines),
         "schedule": schedule,
         "scenarios": parse_scenarios(scen_items),
-        "master_table": {"note": deck_note, "legend": mt_legend, "extra": mt_extra, **parse_master_table(mt_tbl)},
+        "master_table": {"note": deck_note, "legend": mt_legend, "extra": mt_extra, **mt},
         "themes": parse_themes(theme_lines),
         "theme_ranking": ranking["ranking"],
         "theme_neglected": ranking["neglected"],
@@ -687,6 +721,8 @@ def daily(md: str) -> dict:
         "news": parse_news(news_lines),
         "beta": parse_beta(beta_lines) if beta_lines else None,
         **({"signal_review": [it for b in parse_blocks(review_lines) if b["type"] == "bullets" for it in b["items"]]} if review_lines else {}),
+        **({"signals": signals} if sig_lines else {}),
+        **({"signals_note": signals_note} if signals_note else {}),
         "pullback_candidates": parse_pullback(pb_lines),
         "korea": [it for b in parse_blocks(kr_lines) if b["type"] == "bullets" for it in b["items"]],
         "points": parse_points([it for b in parse_blocks(pt_lines) if b["type"] == "ordered" for it in b["items"]]),

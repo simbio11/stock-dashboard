@@ -2,6 +2,7 @@
 import { esc, inline, fmtDate, icon, stripEmoji } from '../format.js';
 import { nameTag } from '../names.js';
 import { checksList } from './checks.js';
+import { KINDS } from '../signals.js';
 import {
   card, fold, list, para, table, blocks, indicators, thermometerAndGate, regimeItems, action,
   schedule, scenarios, points, news, pullback, closing, sourcesBlock, breadth,
@@ -85,7 +86,7 @@ export function renderDaily(d, idx, { checks = [], openChecks = false } = {}) {
   const nav = jumpNav([
     checks.length && ['checks', '점검'], ['indicators', '지표'], ['regime', '체온계'], ['us-review', '미장 리뷰'], ['schedule', '일정'],
     ['scenarios', '시나리오'], ['stocks', '종목·테마'], d.flows && ['flows', '수급'], d.popular && ['popular', '인기'],
-    ['news', '뉴스'], d.signal_review && d.signal_review.length && ['review', '어제 채점'], d.beta && ['beta', '베타'], ['pullback', '눌림'], d.korea && d.korea.length && ['korea', '국장'],
+    ['news', '뉴스'], Array.isArray(d.signals) && d.signals.length && ['signals', '신호'], d.signal_review && d.signal_review.length && ['review', '어제 채점'], d.beta && ['beta', '베타'], ['pullback', '눌림'], d.korea && d.korea.length && ['korea', '국장'],
     ['points', '투자 포인트'],
   ]);
   return `${renderPager('briefing', idx.daily, d.date)}
@@ -105,6 +106,7 @@ export function renderDaily(d, idx, { checks = [], openChecks = false } = {}) {
     ${d.flows ? fold(d.flows.title || '시장 수급', flowsBody(d.flows), { id: 'flows', icon: 'waves' }) : ''}
     ${d.popular ? fold('실시간 인기', popularTable(d.popular), { id: 'popular', icon: 'flame' }) : ''}
     ${fold('오늘의 시장 뉴스', news(d.news), { id: 'news', icon: 'news' })}
+    ${Array.isArray(d.signals) && d.signals.length ? fold('오늘 신호', signalList(d), { id: 'signals', icon: 'bolt', sub: `${d.signals.length}개` }) : ''}
     ${d.signal_review && d.signal_review.length ? fold('어제 신호 채점', `${list(d.signal_review)}<a class="more-link small-link" href="#/signals">앱의 신호 채점 보기${icon('chev-r')}</a>`, { id: 'review', icon: 'check' }) : ''}
     ${d.beta ? fold(d.beta.basis === 'QQQ' ? '베타 매트릭스(QQQ 기준)' : '매크로 민감도(Beta)', betaTable(d.beta), { id: 'beta', icon: 'target' }) : ''}
     ${fold('눌림 매수 후보', pullback(d.pullback_candidates), { id: 'pullback', icon: 'dip' })}
@@ -135,4 +137,14 @@ export function renderWeekly(w, idx) {
     ${fold('다음 주 관점', points(w.outlook), { open: true, icon: 'bulb' })}
     ${closing(w.closing_line)}
     ${fold('출처', sourcesBlock(w.meta), { icon: 'list' })}`;
+}
+
+// 브리핑이 기계가 읽게 낸 신호(signals[]) 목록
+const SIGNAL_LABEL = { gate: '시장 게이트', buy: KINDS.buy.name, take_profit: KINDS.take_profit.name, alert: KINDS.alert.name, gate_go: KINDS.gate_go.name, gate_red: KINDS.gate_red.name };
+function signalList(d) {
+  const rows = d.signals.map((x) => {
+    const who = x.ticker === 'MARKET' ? '<b>시장 전체</b>' : `<a href="#/stock/${esc(x.ticker)}">${nameTag(x.ticker, {}, esc)}</a>`;
+    return `<li class="sig-row sig-${esc(x.kind)}"><span class="sig-kind">${esc(SIGNAL_LABEL[x.kind] || x.kind)}</span> ${who}${x.rule ? ` <span class="muted">${esc(x.rule)}</span>` : ''}</li>`;
+  }).join('');
+  return `<ul class="sig-list">${rows}</ul>${d.signals_note ? `<p class="small muted">${esc(d.signals_note)}</p>` : ''}<a class="more-link small-link" href="#/signals">앱의 신호 채점 보기${icon('chev-r')}</a>`;
 }

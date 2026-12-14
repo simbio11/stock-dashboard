@@ -19,6 +19,7 @@ import publish  # noqa: E402
 FIX = os.path.join(ROOT, "tests", "fixtures", "drive")
 DAILY = os.path.join(FIX, "주식 브리핑-2026-12-11.md")
 DAILY_1214 = os.path.join(FIX, "주식 브리핑-2026-12-14.md")
+DAILY_1214_FIRST = os.path.join(FIX, "주식 브리핑-2026-12-14-첫판.md")
 WEEKLY = os.path.join(FIX, "미장 주간 마감-2026-12-12.md")
 
 
@@ -91,6 +92,7 @@ class NewFields1214(unittest.TestCase):
         self.assertNotIn("action_code", old["regime"])
         self.assertNotIn("price_date", old["master_table"])
         self.assertNotIn("signal_review", old)
+        self.assertNotIn("signals", old)
         self.assertNotIn("basis", old["beta"])
 
 
@@ -167,6 +169,71 @@ class Publish(unittest.TestCase):
                 f.write("# 🌙 미장 주간 마감 ｜ 2026-12-19 (토)\n\n본문이 비었음\n")
             with self.assertRaises(SystemExit):
                 publish.build([bad], d)
+
+
+class Signals1214(unittest.TestCase):
+    """12/14 다시 만든 문서부터 들어온 '🔔 신호' 섹션."""
+
+    def setUp(self):
+        self.d = md_to_json.convert(read(DAILY_1214))
+
+    def test_signals(self):
+        sig = self.d["signals"]
+        self.assertEqual(sig[0], {"id": "2026-12-14-MARKET-gate", "date": "2026-12-14", "ticker": "MARKET",
+                                  "kind": "gate", "price": None, "rule": "게이트 매수기회 — 신규 위험자산 분할 매수 허용(추격 금지)"})
+        self.assertEqual([s["ticker"] for s in sig if s["kind"] == "buy"],
+                         ["NBIS", "SMCI", "JPM", "MSTR", "QLD", "QQQ", "SPY"])
+        nvda = next(s for s in sig if s["ticker"] == "NVDA")
+        self.assertEqual((nvda["kind"], nvda["price"]), ("alert", 127.53))
+        for s in sig:  # 괄호 메모와 굵게 표시는 규칙에서 빠진다
+            self.assertNotIn("*", s["rule"])
+            self.assertNotIn("take_profit", s["rule"])
+        self.assertIn("take_profit", self.d["signals_note"])
+
+    def test_first_version_has_no_signals(self):
+        d = md_to_json.convert(read(DAILY_1214_FIRST))
+        self.assertNotIn("signals", d)
+        self.assertNotIn("signals_note", d)
+        self.assertEqual(publish.schema_errors(d), [])
+
+    def test_fake_lines(self):
+        lines = ["- `buy` **AAA** — 가짜 규칙 **굵게**", "- `nope` **BBB** — 모르는 종류", "그냥 글", "- `alert` **CCC** — 이탈"]
+        rows = [{"ticker": "AAA", "price": 10.0}]
+        sig, note = md_to_json.parse_signals(lines, "2026-01-05", rows)
+        self.assertEqual([(s["ticker"], s["kind"], s["price"], s["rule"]) for s in sig],
+                         [("AAA", "buy", 10.0, "가짜 규칙 굵게"), ("CCC", "alert", None, "이탈")])
+        self.assertIsNone(note)
+
+
+class SameDatePick(unittest.TestCase):
+    """같은 날짜 문서가 둘이면 가장 늦게 고친 것만 쓰고, 시각을 data/sources.json 에 적는다."""
+
+    def test_latest_modified_wins(self):
+        with tempfile.TemporaryDirectory() as d:
+            items = [{"path": DAILY_1214, "modified": "2026-12-14T02:41:36Z"},
+                     {"path": DAILY_1214_FIRST, "modified": "2026-12-14T00:15:00Z"}]
+            out = publish.build_items(items, d)
+        self.assertEqual(len(out), 1)
+        self.assertEqual(out[0][2]["path"], DAILY_1214)
+        self.assertIn("signals", out[0][1])
+
+    def test_no_times_last_wins(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = publish.build_items([{"path": DAILY_1214}, {"path": DAILY_1214_FIRST}], d)
+        self.assertEqual(out[0][2]["path"], DAILY_1214_FIRST)
+
+    def test_args_and_sources(self):
+        items = publish.parse_args(["a.md", "--created", "C1", "--modified", "M1", "b.md"])
+        self.assertEqual(items, [{"path": "a.md", "created": "C1", "modified": "M1"}, {"path": "b.md"}])
+        with self.assertRaises(SystemExit):
+            publish.parse_args(["--modified", "M1"])
+        with tempfile.TemporaryDirectory() as d:
+            out = publish.build_items([{"path": DAILY_1214, "created": "C", "modified": "M"}, {"path": WEEKLY}], d)
+            publish.record_sources(out, d)
+            with open(os.path.join(d, "sources.json"), encoding="utf-8") as f:
+                src = json.load(f)
+        self.assertEqual(src, {"briefing/2026-12-14": {"drive_created": "C", "drive_modified": "M"}})
+        self.assertNotIn("1m13", json.dumps(src))  # 문서 id 는 적지 않는다
 
 
 if __name__ == "__main__":

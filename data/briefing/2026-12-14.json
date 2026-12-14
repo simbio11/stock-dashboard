@@ -1861,8 +1861,8 @@
       {
         "ticker": "QQQ",
         "values": [
-          "—",
-          "—",
+          "+1.00",
+          "+1.00",
           "250일"
         ]
       },
@@ -1893,6 +1893,81 @@
     "직전 거래일(2026-12-11) 장세 점수 **+2** 기록 이후 **QQQ가 +1.26%($632.60 → $640.57)** 반등하며 1일차 상승을 기록했습니다.",
     "2026-12-12(토) 첫 기록된 **`SPLIT_BUY`**(매수기회) 행동 코드는 주말 휴장으로 아직 거래일이 경과하지 않아 미결산 상태이며, 오늘 밤(12/14) 종가 기준으로 1일차 첫 채점이 반영됩니다."
   ],
+  "signals": [
+    {
+      "id": "2026-12-14-MARKET-gate",
+      "date": "2026-12-14",
+      "ticker": "MARKET",
+      "kind": "gate",
+      "price": null,
+      "rule": "게이트 매수기회 — 신규 위험자산 분할 매수 허용(추격 금지)"
+    },
+    {
+      "id": "2026-12-14-NBIS-buy",
+      "date": "2026-12-14",
+      "ticker": "NBIS",
+      "kind": "buy",
+      "price": 84.29,
+      "rule": "VAL 지지 확인 — 분할 매수 구간"
+    },
+    {
+      "id": "2026-12-14-SMCI-buy",
+      "date": "2026-12-14",
+      "ticker": "SMCI",
+      "kind": "buy",
+      "price": 21.58,
+      "rule": "VAL 지지 확인 — 분할 매수 구간"
+    },
+    {
+      "id": "2026-12-14-NVDA-alert",
+      "date": "2026-12-14",
+      "ticker": "NVDA",
+      "kind": "alert",
+      "price": 127.53,
+      "rule": "VAL 대비 -21.6% — 신규 금지"
+    },
+    {
+      "id": "2026-12-14-JPM-buy",
+      "date": "2026-12-14",
+      "ticker": "JPM",
+      "kind": "buy",
+      "price": 302.9,
+      "rule": "VAL 지지 확인 — 분할 매수 구간"
+    },
+    {
+      "id": "2026-12-14-MSTR-buy",
+      "date": "2026-12-14",
+      "ticker": "MSTR",
+      "kind": "buy",
+      "price": 60.16,
+      "rule": "VAL 지지 확인 — 분할 매수 구간"
+    },
+    {
+      "id": "2026-12-14-QLD-buy",
+      "date": "2026-12-14",
+      "ticker": "QLD",
+      "kind": "buy",
+      "price": 69.11,
+      "rule": "VAL 지지 확인 — 분할 매수 구간"
+    },
+    {
+      "id": "2026-12-14-QQQ-buy",
+      "date": "2026-12-14",
+      "ticker": "QQQ",
+      "kind": "buy",
+      "price": 640.57,
+      "rule": "VAL 지지 확인 — 분할 매수 구간"
+    },
+    {
+      "id": "2026-12-14-SPY-buy",
+      "date": "2026-12-14",
+      "ticker": "SPY",
+      "kind": "buy",
+      "price": 705.29,
+      "rule": "VAL 지지 확인 — 분할 매수 구간"
+    }
+  ],
+  "signals_note": "take_profit 신호는 계좌 평단·수량 입력 전까지 생성하지 않음",
   "pullback_candidates": {
     "note": null,
     "rows": [

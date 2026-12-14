@@ -66,7 +66,9 @@ export function scoreSignals(briefings) {
       for (const x of d.signals) {
         if (!x || !x.ticker) continue;
         const kind = x.kind === 'gate' ? (sig === 'red' ? 'gate_red' : 'gate_go') : x.kind;
-        if (KINDS[kind]) add(kind, x.ticker, x.rule || '', typeof x.price === 'number' ? x.price : null);
+        // 시장 전체 신호(MARKET)는 나스닥100(QQQ)으로 채점한다
+        const ticker = x.ticker === 'MARKET' ? 'QQQ' : x.ticker;
+        if (KINDS[kind]) add(kind, ticker, x.rule || '', typeof x.price === 'number' && x.ticker !== 'MARKET' ? x.price : null);
       }
       return;
     }

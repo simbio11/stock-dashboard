@@ -40,7 +40,8 @@
 | `news` | 📰 오늘의 시장 뉴스 | `top[]`(핵심 5건), `groups[]{title, items[]}` |
 | `beta` | 🎯 매크로 민감도 / 🎯 베타 매트릭스 | `note`, `columns[]`, `rows[]{ticker, values[]}`, `notes[]` · 12/14부터 QQQ 기준 회귀(`β · 상관 · 표본`)면 `basis: "QQQ"` |
 | `signal_review` | 🧾 어제 신호 채점 | 글머리표 그대로 `[]` (12/14부터, 없으면 키가 없음) |
-| `signals` | (브리핑 쪽에서 넣으면) | `[{id, date, ticker, kind: buy\|take_profit\|alert\|gate, price, rule}]` · 있으면 앱 신호 채점이 글에서 고르지 않고 이것만 쓴다. 지금 마크다운에는 없음 |
+| `signals` | `## 🔔 신호` 섹션 (12/14 다시 만든 문서부터) | `[{id, date, ticker, kind: buy\|take_profit\|alert\|gate, price, rule}]` · 한 줄 모양 "- \`kind\` **TICKER** — 규칙". 시장 신호는 ticker `MARKET`(앱은 QQQ로 채점). price는 마스터 테이블 현재가, id는 `날짜-티커-kind`. 있으면 앱 신호 채점이 글에서 고르지 않고 이것만 쓴다 |
+| `signals_note` | 신호 줄 끝 `*(…)*` 메모 | 문자열, 없으면 키 없음 |
 | `pullback_candidates` | 🎯 눌림 매수 후보 | `note`, `rows[]{ticker, price, avg_cost, gap, val, profit_zone, m1, volatility, verdict}`, `notes[]`, `source` |
 | `korea[]` | 🇰🇷 국장 한 줄 | 글자 목록 |
 | `points[]` | 💡 오늘의 투자 포인트 | `{title, text}` |
