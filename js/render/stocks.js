@@ -1,4 +1,5 @@
 // 종목 탭: 마스터 테이블 → 종목 카드(관심 고정·정렬·검색), 테마 덱
+import { valuationChip } from './briefing.js';
 import { esc, inline, fmtNum, fmtDate, icon, stripEmoji, hue } from '../format.js';
 import { card, para } from './parts.js';
 import { ACTION_META } from './home.js';
@@ -122,7 +123,7 @@ export function stockCard(r, extra = {}, { fav = false, sort = 'brief', date = '
       ${favButton(r.ticker, fav)}</header>
     ${levelBar(r)}
     ${hasLevels(r) ? `<div class="lv-row"><span class="down">지지 ${r.support.map(fmtNum).join(' · ') || '—'}</span><span class="up">저항 ${r.resistance.map(fmtNum).join(' · ') || '—'}</span></div>` : valLine(r)}
-    ${r.sector ? `<p class="sector small muted">${esc(r.sector)}</p>` : ''}
+    ${r.sector || r.valuation ? `<p class="sector small muted">${esc(r.sector || '')}${r.valuation ? ` ${valuationChip(`밸류 ${r.valuation}`, r.valuation_type)}` : ''}</p>` : ''}
     ${stopChip(r) || distLabel ? `<div class="chip-row">${stopChip(r)}${distLabel ? `<span class="dist-chip">${esc(distLabel)}</span>` : ''}</div>` : ''}
     <p class="act">${inline(stripEmoji(r.action))}</p>
     ${r.flow ? `<p class="flow">${icon('waves')}<span>${inline(r.flow)}</span></p>` : ''}

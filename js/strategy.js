@@ -132,9 +132,13 @@ export function todayTodos({ d, state, pf, quotes = {}, highs = {} }) {
     const tp = tpBy[r.ticker];
     if (tp && !r.noPrice && r.plPct >= tp) out.push({ key: `mytp-${r.id}`, ticker: r.ticker, level: 'go', title: `${r.ticker} 내 익절 기준 도달`, text: `평단 대비 +${r.plPct.toFixed(1)}%예요. 계획에 적은 익절 기준은 +${tp}%예요.`, link: `#/stock/${r.ticker}` });
   }
+  // 브리핑 익절 신호(코스트 상단 VAH 도달)는 내가 가진 종목만 할 일로. 평단 기준이 아니라 시장 거래량 기준이다.
+  const tpSig = Object.fromEntries(((d && d.signals) || []).filter((x) => x && x.kind === 'take_profit').map((x) => [x.ticker, x]));
   const seen = new Set();
   for (const r of pf.rows) {
     if (seen.has(r.ticker)) continue;
+    const ts = tpSig[r.ticker];
+    if (ts && r.action_type !== 'take_profit' && !r.noPrice) out.push({ key: `tps-${r.ticker}`, ticker: r.ticker, level: 'go', title: `${r.ticker} 익절 검토`, text: `브리핑이 코스트 상단${typeof ts.level === 'number' ? `(${ts.level_name || 'VAH'} ${usd(ts.level)})` : ''} 도달로 봐요. 시장 거래량 기준이라 내 평단(${typeof r.plPct === 'number' ? `${r.plPct >= 0 ? '+' : ''}${r.plPct.toFixed(1)}%` : '—'})과는 따로 판단해요.`, link: `#/stock/${r.ticker}` });
     seen.add(r.ticker);
     if (r.action_type === 'take_profit') out.push({ key: `tp-${r.ticker}`, ticker: r.ticker, level: 'go', title: `${r.ticker} 익절 검토`, text: '브리핑 마스터 테이블이 20% 분할 익절 구간으로 봐요.', link: `#/stock/${r.ticker}` });
     if (r.action_type === 'alert') out.push({ key: `al-${r.ticker}`, ticker: r.ticker, level: 'stop', title: `${r.ticker} VAL 이탈`, text: '브리핑이 이탈 경보를 냈어요. 손절 기준을 확인해요.', link: `#/stock/${r.ticker}` });

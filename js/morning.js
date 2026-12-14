@@ -104,5 +104,6 @@ export function morningSummary({ d, pf = null, plan = null, risk = null, checks 
     cautions: cautions.slice(0, 3),
     events: upcomingEvents(d.schedule, now),
     indicators,
+    radar: d.radar && d.radar.overall ? { label: d.radar.overall, type: d.radar.overall_type || 'neutral', note: d.radar.overall_note || '' } : null,
   };
 }

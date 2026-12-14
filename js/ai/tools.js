@@ -103,11 +103,16 @@ export function briefingDigest(d, tickers = []) {
   const rows = ((d.master_table && d.master_table.rows) || [])
     .filter((r) => !want.size || want.has(r.ticker))
     .slice(0, 20)
-    .map((r) => ({ ticker: r.ticker, sector: r.sector || null, price: r2(r.price), change_pct: r2(r.change_pct), verdict: r.action || null, stop: r2(r.stop), val_gap_pct: r2(r.val_gap_pct) }));
+    .map((r) => ({ ticker: r.ticker, sector: r.sector || null, price: r2(r.price), change_pct: r2(r.change_pct), verdict: r.action || null, stop: r2(r.stop), val_gap_pct: r2(r.val_gap_pct), ...(r.valuation ? { valuation: r.valuation } : {}) }));
+  const valuation = ((d.valuation && d.valuation.rows) || [])
+    .filter((r) => !want.size || want.has(r.ticker))
+    .slice(0, 20)
+    .map((r) => ({ ticker: r.ticker, per: r2(r.per), peg: r2(r.peg), target_upside_pct: r2(r.upside_pct), analyst: r.analyst || null, analyst_count: r.analyst_count ?? null, roe_pct: r2(r.roe_pct), verdict: r.verdict || null }));
+  const rd = d.radar;
   const signals = (Array.isArray(d.signals) ? d.signals : [])
     .filter((s) => !want.size || want.has(s.ticker) || s.ticker === 'MARKET')
     .slice(0, 12)
-    .map((s) => ({ ticker: s.ticker, kind: s.kind, price: r2(s.price), rule: String(s.rule || '').slice(0, 160) }));
+    .map((s) => ({ ticker: s.ticker, kind: s.kind, price: r2(s.price), ...(typeof s.level === 'number' ? { level: r2(s.level), level_name: s.level_name || null } : {}), rule: String(s.rule || '').slice(0, 160) }));
   const g = d.regime && d.regime.gate;
   return {
     available: true,
@@ -118,6 +123,8 @@ export function briefingDigest(d, tickers = []) {
     summary: typeof d.summary === 'string' ? d.summary.replace(/\*\*/g, '').slice(0, 700) : null,
     rows,
     signals,
+    ...(valuation.length ? { valuation, valuation_note: '판정은 관심 종목 안의 점수 순위(상·하위 1/3), 목표가는 애널 컨센서스라 낙관적이에요.' } : {}),
+    ...(rd ? { radar: { overall: rd.overall || null, note: rd.overall_note || null, axes: (rd.axes || []).map((a) => ({ axis: a.axis, value: a.value, verdict: a.verdict })) } } : {}),
     note: '공용 시장 브리핑이에요. 판정은 참고 자료이고 사용자 계좌 기준이 아니에요.',
   };
 }

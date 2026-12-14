@@ -17,7 +17,7 @@ export function renderMorning(m, { pf = null, fx = 0 } = {}) {
   }
   const f = pf && pf.rows.length ? pfFields(pf, fx) : null;
   const rows = [];
-  rows.push(row('shield', '시장', `<div class="chips">${m.signals.map((s) => signalChip(s.signal, s.label, s.kind)).join('')}</div>${m.code ? `<p class="mn-code"><code>${esc(m.code.code)}</code> ${esc(m.code.label)}</p>` : m.action ? `<p>${esc(m.action)}</p>` : ''}`, `#/briefing/${m.date}`));
+  rows.push(row('shield', '시장', `<div class="chips">${m.signals.map((s) => signalChip(s.signal, s.label, s.kind)).join('')}</div>${m.code ? `<p class="mn-code"><code>${esc(m.code.code)}</code> ${esc(m.code.label)}</p>` : m.action ? `<p>${esc(m.action)}</p>` : ''}${m.radar ? `<p class="mn-sub">고점·바닥 레이더 ${esc(m.radar.label)}${m.radar.note ? ` · ${esc(m.radar.note)}` : ''}</p>` : ''}`, `#/briefing/${m.date}`));
   if (m.indicators.length) {
     rows.push(row('pulse', '지수', `<div class="mn-ind">${m.indicators.map((x) => `<span><small>${esc(x.name)}</small> ${x.name === 'VIX' && x.price ? `${esc(x.price)} ` : ''}<b class="${dirClass(x.dir)}">${esc(x.change || '')}</b></span>`).join('')}</div><p class="mn-sub">${md(m.date)} 브리핑 · 직전 마감</p>`, '#/chart'));
   }

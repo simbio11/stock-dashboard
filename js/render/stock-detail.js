@@ -1,5 +1,6 @@
 // 종목 상세: 카드를 누르면 열리는 한 종목 화면
 // 오늘 판정·지지/저항·손절 + 애널 목표·실적 + 테마 + 눌림·베타·인기 + 날짜별 판정 흐름
+import { valuationChip } from './briefing.js';
 import { esc, inline, fmtNum, fmtDate, icon, stripEmoji } from '../format.js';
 import { card } from './parts.js';
 import { ACTION_META } from './home.js';
@@ -8,6 +9,8 @@ import { avatar, favButton, levelBar, stopOf, distances, hasLevels, valLine, sto
 import { usd, usdSigned, pct, dirOf, stopWhose } from '../portfolio.js';
 import { accountName } from '../store.js';
 import { tickerScoreLines } from './signals.js';
+
+const SIG_NAME = { buy: '매수 구간', take_profit: '익절 검토', alert: '이탈 경보', gate: '시장 게이트' };
 import { checksList } from './checks.js';
 import { fundCard } from '../fundamentals.js';
 
@@ -132,6 +135,14 @@ export function renderStockDetail(d, ticker, { history = [], fav = false, date =
     <div class="date-line inset">${icon('clock')}${esc(fmtDate(d.date, d.weekday))} 브리핑 기준${priceDateText(d)}</div>
   </section>`;
 
+  const vr = d.valuation && d.valuation.rows.find((x) => x.ticker === ticker);
+  const sigs = (d.signals || []).filter((x) => x.ticker === ticker);
+  const pctTxt = (v) => (typeof v === 'number' ? `${v > 0 ? '+' : ''}${v}%` : '—');
+  const valCard = vr ? card('브리핑 밸류에이션', `<p>${valuationChip(vr.verdict, vr.verdict_type)}</p>
+    <div class="dstats four">${stat('PER', typeof vr.per === 'number' ? fmtNum(vr.per) : '—')}${stat('PEG', typeof vr.peg === 'number' ? fmtNum(vr.peg) : '—')}${stat('목표가 여력', pctTxt(vr.upside_pct))}${stat('ROE', typeof vr.roe_pct === 'number' ? `${vr.roe_pct}%` : '—')}</div>
+    ${vr.analyst ? `<p class="small">애널리스트 ${esc(vr.analyst)}${vr.analyst_count ? ` (${vr.analyst_count}명)` : ''}</p>` : ''}
+    <p class="small muted">판정은 브리핑 관심 종목 안의 점수 순위(상·하위 1/3)예요. 목표가는 낙관적으로 나오는 편이에요.</p>`, { icon: 'sort', sub: d.valuation.as_of ? `${d.valuation.as_of.slice(5)} 조사` : '' }) : '';
+  const sigCard = sigs.length ? card('오늘 신호', `<ul class="sig-list">${sigs.map((x) => `<li class="sig-row sig-${esc(x.kind)}"><span class="sig-kind">${esc(SIG_NAME[x.kind] || x.kind)}</span> <span class="muted">${esc(x.rule || '')}</span></li>`).join('')}</ul>`, { icon: 'bolt' }) : '';
   const analystCard = analyst ? card('애널 목표 · 실적', `<p class="small">${inline(analyst)}</p>`, { icon: 'target' }) : '';
   const themeCards = themes.map(({ t, s }) => card(`${t.name}`, `
     ${field('순위', `${t.kind === 'lead' ? '주도' : '변동'} 테마 ${t.rank}위 안 ${s.rank}번`)}
@@ -157,5 +168,5 @@ export function renderStockDetail(d, ticker, { history = [], fav = false, date =
   const other = checks.filter((c) => !(pbConflict && (c.kind === 'verdict' || c.kind === 'val')));
   const checkCard = other.length ? card('브리핑 점검', `${checksList(other)}<p class="small muted">브리핑을 만드는 쪽에서 고쳐야 할 부분이에요. 그 전까지는 더 조심스러운 쪽을 기준으로 보세요.</p>`, { icon: 'alert', sub: '이 종목' }) : '';
   const fundBlock = fundCard(ticker, fund || { status: 'loading' }, typeof r.price === 'number' ? r.price : null);
-  return `${back}${head}${checkCard}${mineCard(mine)}${fundBlock}${analystCard}${themeCards}${pbCard}${betaCard}${popCard}${histCard}`;
+  return `${back}${head}${checkCard}${sigCard}${mineCard(mine)}${valCard}${fundBlock}${analystCard}${themeCards}${pbCard}${betaCard}${popCard}${histCard}`;
 }

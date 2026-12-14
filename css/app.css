@@ -1029,3 +1029,21 @@ a.plan-fact { outline: 1px dashed color-mix(in srgb, var(--accent) 45%, transpar
 .mini-h { font-size: 13px; font-weight: 700; color: var(--faint); margin: 14px 0 0; }
 .ai-raw summary { cursor: pointer; font-size: 13px; color: var(--faint); }
 @media (prefers-reduced-motion: reduce) { .dots i { animation: none; opacity: .6; } }
+
+/* 밸류에이션·고점/바닥 레이더 (12/14 저녁 브리핑부터). 가격 색(빨강·파랑)은 쓰지 않는다 */
+.val-chip { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap; background: var(--surface-3); color: var(--text-2); }
+.val-under { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+.val-over { background: color-mix(in srgb, var(--amber) 16%, transparent); color: var(--amber); }
+.val-skip { background: transparent; border: 1px dashed var(--line-2); color: var(--sub); }
+.val-table td, .val-table th { white-space: nowrap; }
+.radar-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.radar-row { border: 1px solid var(--line); border-radius: var(--r-sm); padding: 9px 12px; }
+.radar-row p { margin: 3px 0 0; }
+.radar-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.radar-v { font-size: 12.5px; font-weight: 700; color: var(--sub); }
+.radar-head .radar-v { white-space: nowrap; }
+.radar-row.radar-top { border-color: color-mix(in srgb, var(--amber) 45%, var(--line)); }
+.radar-row.radar-top .radar-v { color: var(--amber); }
+.radar-row.radar-bottom { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.radar-row.radar-bottom .radar-v { color: var(--accent); }
+.stock .val-chip { margin-left: 4px; }

@@ -394,11 +394,13 @@ def parse_signals(sig_lines: list[str], date: str, rows: list[dict]) -> tuple[li
         if not m or m.group(1) not in SIGNAL_KINDS:
             continue
         kind, ticker, rest = m.groups()
-        nm = re.search(r"\s*\*\(([^)]*)\)\*\s*$", rest)
+        nm = re.search(r"\s*\*\((.*)\)\*\s*$", rest)
         if nm:
-            notes.append(clean(nm.group(1)))
+            notes.append(plain(clean(nm.group(1))))
             rest = rest[: nm.start()]
+        lv = re.search(r"\b(VAH|VAL)\s*([\d,]+(?:\.\d+)?)", unescape(rest))
         out.append({
+            **({"level": num(lv.group(2)), "level_name": lv.group(1)} if lv else {}),
             "id": f"{date}-{ticker}-{kind}",
             "date": date,
             "ticker": ticker,
@@ -485,8 +487,113 @@ def master_row_v2(cols: list[str], r: list[str]) -> dict:
             "price": num(plain(cell.get("현재가", ""))), "change_pct": pct_num(cell.get("전일비", "")),
             "val": num(plain(cell.get("VAL", ""))), "val_gap_pct": pct_num(cell.get("VAL 대비", "")),
             "atr14": num(plain(cell.get("ATR14", ""))),
+            **valuation_cell(cell.get("밸류")),
             "flow": None, "support": [], "resistance": [],
             "action": action, "action_type": verdict_type(action), "stop": None}
+
+
+VALUATION_TYPES = (("저평가", "under"), ("고평가", "over"), ("보류", "skip"), ("적정", "fair"))
+
+
+def valuation_label(s: str | None) -> tuple[str | None, str | None]:
+    """'🟢 저평가' · '▫️ 적정' · '🔴 고평가' · '⚠️ 보류(EPS 왜곡)' → (글, 종류). '—'·빈칸은 (None, None)."""
+    t = re.sub(r"^[^\w(가-힣]+", "", plain(s or "")).strip()
+    if not t or t in ("—", "-"):
+        return None, None
+    for word, kind in VALUATION_TYPES:
+        if word in t:
+            return t, kind
+    return t, None
+
+
+def valuation_cell(s: str | None) -> dict:
+    """12/14 저녁 문서부터 마스터 테이블에 붙은 '밸류' 열. 열이 없으면 아무것도 안 넣는다."""
+    if s is None:
+        return {}
+    label, kind = valuation_label(s)
+    return {"valuation": label, "valuation_type": kind}
+
+
+def parse_valuation(sec_lines: list[str]) -> dict | None:
+    """'🏷️ 밸류에이션 (기업 조사)': 종목 | PER | PEG | 목표가 여력 | 애널 | ROE | 판정 + 요약·출처 줄."""
+    blocks = parse_blocks(sec_lines)
+    tbl = next((b for b in blocks if b["type"] == "table"), None)
+    if not tbl:
+        return None
+    cols = [plain(c) for c in tbl["columns"]]
+    rows = []
+    for r in tbl["rows"]:
+        cell = {c: (r[i] if i < len(r) else "") for i, c in enumerate(cols)}
+        t = plain(cell.get("종목", ""))
+        if not t or t.startswith("("):
+            continue
+        an = re.match(r"^\s*([A-Za-z]+)\s*\((\d+)\)", plain(cell.get("애널", "")))
+        label, kind = valuation_label(cell.get("판정"))
+        rows.append({
+            "ticker": t,
+            "per": num(plain(cell.get("PER", ""))),
+            "peg": num(plain(cell.get("PEG", ""))),
+            "upside_pct": pct_num(cell.get("목표가 여력", "")),
+            "analyst": an.group(1) if an else (plain(cell.get("애널", "")) or None),
+            "analyst_count": int(an.group(2)) if an else None,
+            "roe_pct": pct_num(cell.get("ROE", "")),
+            "verdict": label,
+            "verdict_type": kind,
+        })
+    summary = source = as_of = None
+    for ln in sec_lines:
+        u = clean(unescape(ln))
+        if u.startswith("요약") or plain(u).startswith("요약"):
+            summary = plain(u).replace("요약:", "").strip()
+        elif "출처" in u:
+            source = u.strip("*()").strip()
+            m = re.search(r"(\d{4}-\d{2}-\d{2} \d{2}:\d{2}) KST", u)
+            as_of = m.group(1) if m else None
+    return {"rows": rows, "summary": summary, "source": source, "as_of": as_of}
+
+
+RADAR_TYPES = (("고점", "top"), ("바닥", "bottom"), ("중립", "neutral"))
+
+
+def radar_type(s: str) -> str | None:
+    for word, kind in RADAR_TYPES:
+        if word in s:
+            return kind
+    return None
+
+
+def parse_radar(sec_lines: list[str]) -> dict | None:
+    """'🚨 고점/바닥 레이더': 축 | 현재 수치 | 판정 | 근거, '종합:' 줄, 경계 목록, 출처."""
+    blocks = parse_blocks(sec_lines)
+    tbl = next((b for b in blocks if b["type"] == "table"), None)
+    if not tbl:
+        return None
+    axes = []
+    for r in tbl["rows"]:
+        if len(r) < 3 or not plain(r[0]):
+            continue
+        verdict = re.sub(r"^[^\w가-힣]+", "", plain(r[2])).strip()
+        axes.append({"axis": plain(r[0]), "value": plain(r[1]) or None, "verdict": verdict or None,
+                     "verdict_type": radar_type(verdict), "reason": plain(r[3]) if len(r) > 3 else None})
+    overall = overall_note = source = as_of = None
+    flags, cur = [], None
+    for ln in sec_lines:
+        u = clean(unescape(ln)).strip()
+        pu = plain(u)
+        if pu.startswith("종합:"):
+            body = pu.split(":", 1)[1].strip()
+            head, _, tail = body.partition(" — ")
+            overall, overall_note = head.strip() or None, tail.strip() or None
+        elif "출처" in u and u.startswith("*("):
+            source = u.strip("*()").strip()
+            m = re.search(r"(\d{4}-\d{2}-\d{2} \d{2}:\d{2}) KST", u)
+            as_of = m.group(1) if m else None
+        elif re.match(r"^\S*\s*\*\*(고점|바닥)", u) or re.match(r"^[^\w가-힣]*(고점|바닥)\s*(경계|신호)", pu):
+            cur = radar_type(pu)
+        elif u.startswith(("- ", "* ")) and cur:
+            flags.append({"type": cur, "text": plain(u[2:])})
+    return {"axes": axes, "overall": overall, "overall_type": radar_type(overall or ""),
+            "overall_note": overall_note, "flags": flags, "source": source, "as_of": as_of}
 
 
 def parse_master_table(tbl: dict) -> dict:
@@ -689,6 +796,8 @@ def daily(md: str) -> dict:
     beta_lines = find_any("🎯 매크로 민감도", "🎯 베타 매트릭스")
     review_lines = find_any("🧾 어제 신호 채점")
     sig_lines = find_any("🔔 신호")
+    val_lines = find_any("🏷️ 밸류에이션")
+    radar_lines = find_any("🚨 고점/바닥 레이더")
     _, pb_lines = find("🎯 눌림 매수")
     _, kr_lines = find("🇰🇷 국장 한 줄")
     _, pt_lines = find("💡 오늘의 투자 포인트")
@@ -723,6 +832,8 @@ def daily(md: str) -> dict:
         **({"signal_review": [it for b in parse_blocks(review_lines) if b["type"] == "bullets" for it in b["items"]]} if review_lines else {}),
         **({"signals": signals} if sig_lines else {}),
         **({"signals_note": signals_note} if signals_note else {}),
+        **({"valuation": v} if val_lines and (v := parse_valuation(val_lines)) else {}),
+        **({"radar": rd} if radar_lines and (rd := parse_radar(radar_lines)) else {}),
         "pullback_candidates": parse_pullback(pb_lines),
         "korea": [it for b in parse_blocks(kr_lines) if b["type"] == "bullets" for it in b["items"]],
         "points": parse_points([it for b in parse_blocks(pt_lines) if b["type"] == "ordered" for it in b["items"]]),

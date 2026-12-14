@@ -20,6 +20,7 @@ FIX = os.path.join(ROOT, "tests", "fixtures", "drive")
 DAILY = os.path.join(FIX, "주식 브리핑-2026-12-11.md")
 DAILY_1214 = os.path.join(FIX, "주식 브리핑-2026-12-14.md")
 DAILY_1214_FIRST = os.path.join(FIX, "주식 브리핑-2026-12-14-첫판.md")
+DAILY_1214_SECOND = os.path.join(FIX, "주식 브리핑-2026-12-14-둘째판.md")  # 11:41 판 (밸류·레이더 전)
 WEEKLY = os.path.join(FIX, "미장 주간 마감-2026-12-12.md")
 
 
@@ -172,10 +173,10 @@ class Publish(unittest.TestCase):
 
 
 class Signals1214(unittest.TestCase):
-    """12/14 다시 만든 문서부터 들어온 '🔔 신호' 섹션."""
+    """12/14 다시 만든 문서(11:41 판)부터 들어온 '🔔 신호' 섹션."""
 
     def setUp(self):
-        self.d = md_to_json.convert(read(DAILY_1214))
+        self.d = md_to_json.convert(read(DAILY_1214_SECOND))
 
     def test_signals(self):
         sig = self.d["signals"]
@@ -203,6 +204,61 @@ class Signals1214(unittest.TestCase):
         self.assertEqual([(s["ticker"], s["kind"], s["price"], s["rule"]) for s in sig],
                          [("AAA", "buy", 10.0, "가짜 규칙 굵게"), ("CCC", "alert", None, "이탈")])
         self.assertIsNone(note)
+
+
+class Evening1214(unittest.TestCase):
+    """12/14 저녁(22:54) 판: 종목표 '밸류' 열, '🏷️ 밸류에이션', '🚨 고점/바닥 레이더', VAH 익절 신호."""
+
+    def setUp(self):
+        self.d = md_to_json.convert(read(DAILY_1214))
+
+    def test_master_valuation_column(self):
+        by = {r["ticker"]: r for r in self.d["master_table"]["rows"]}
+        self.assertEqual((by["PG"]["valuation"], by["PG"]["valuation_type"]), ("고평가", "over"))
+        self.assertEqual((by["NVDA"]["valuation"], by["NVDA"]["valuation_type"]), ("저평가", "under"))
+        self.assertEqual((by["DIS"]["valuation"], by["DIS"]["valuation_type"]), ("적정", "fair"))
+        self.assertEqual(by["MSTR"]["valuation_type"], "skip")
+        self.assertIsNone(by["QLD"]["valuation"])  # '—'
+        self.assertEqual(len(by), 30)
+
+    def test_valuation_section(self):
+        v = self.d["valuation"]
+        self.assertEqual(len(v["rows"]), 26)
+        mu = v["rows"][0]
+        self.assertEqual(mu, {"ticker": "MU", "per": 5.8, "peg": 0.01, "upside_pct": 88.0, "analyst": "strongBuy",
+                              "analyst_count": 49, "roe_pct": 32.0, "verdict": "저평가", "verdict_type": "under"})
+        nbis = next(r for r in v["rows"] if r["ticker"] == "NBIS")
+        self.assertIsNone(nbis["per"])
+        self.assertIsNone(nbis["roe_pct"])
+        counts = {}
+        for r in v["rows"]:
+            counts[r["verdict_type"]] = counts.get(r["verdict_type"], 0) + 1
+        self.assertEqual(counts, {"under": 7, "skip": 2, "fair": 9, "over": 8})
+        self.assertIn("총 26종목", v["summary"])
+        self.assertEqual(v["as_of"], "2026-12-14 22:46")
+
+    def test_radar(self):
+        r = self.d["radar"]
+        self.assertEqual([a["axis"] for a in r["axes"]], ["장단기 금리차", "변동성", "유동성", "신용 양극화", "채권변동성(MOVE)"])
+        vol = r["axes"][1]
+        self.assertEqual((vol["verdict"], vol["verdict_type"]), ("고점 경계", "top"))
+        self.assertIn("VIX 23.68", vol["value"])
+        self.assertEqual((r["overall"], r["overall_type"]), ("중립(경계 1)", "neutral"))
+        self.assertEqual(r["overall_note"], "고점 경계 1개 — 추격매수 자제")
+        self.assertEqual(r["flags"], [{"type": "top", "text": "변동성: VVIX 106.2 — 100 이상"}])
+
+    def test_take_profit_signals(self):
+        tp = [s for s in self.d["signals"] if s["kind"] == "take_profit"]
+        self.assertEqual([(s["ticker"], s["level"]) for s in tp],
+                         [("PG", 157.25), ("COST", 1021.15), ("DIS", 111.65), ("META", 678.16), ("LLY", 1240.97)])
+        for s in self.d["signals"]:  # 괄호 안 괄호가 있는 메모도 규칙에서 떨어진다
+            self.assertNotIn("*", s["rule"])
+            self.assertNotIn("평단 미입력", s["rule"])
+        self.assertIn("VAL 재안착", self.d["signals_note"])
+        self.assertNotIn("**", self.d["signals_note"])
+
+    def test_schema(self):
+        self.assertEqual(publish.schema_errors(self.d), [])
 
 
 class SameDatePick(unittest.TestCase):

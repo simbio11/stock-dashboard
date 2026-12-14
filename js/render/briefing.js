@@ -86,7 +86,7 @@ export function renderDaily(d, idx, { checks = [], openChecks = false } = {}) {
   const nav = jumpNav([
     checks.length && ['checks', '점검'], ['indicators', '지표'], ['regime', '체온계'], ['us-review', '미장 리뷰'], ['schedule', '일정'],
     ['scenarios', '시나리오'], ['stocks', '종목·테마'], d.flows && ['flows', '수급'], d.popular && ['popular', '인기'],
-    ['news', '뉴스'], Array.isArray(d.signals) && d.signals.length && ['signals', '신호'], d.signal_review && d.signal_review.length && ['review', '어제 채점'], d.beta && ['beta', '베타'], ['pullback', '눌림'], d.korea && d.korea.length && ['korea', '국장'],
+    ['news', '뉴스'], Array.isArray(d.signals) && d.signals.length && ['signals', '신호'], d.valuation && ['valuation', '밸류'], d.radar && ['radar', '고점·바닥'], d.signal_review && d.signal_review.length && ['review', '어제 채점'], d.beta && ['beta', '베타'], ['pullback', '눌림'], d.korea && d.korea.length && ['korea', '국장'],
     ['points', '투자 포인트'],
   ]);
   return `${renderPager('briefing', idx.daily, d.date)}
@@ -107,6 +107,8 @@ export function renderDaily(d, idx, { checks = [], openChecks = false } = {}) {
     ${d.popular ? fold('실시간 인기', popularTable(d.popular), { id: 'popular', icon: 'flame' }) : ''}
     ${fold('오늘의 시장 뉴스', news(d.news), { id: 'news', icon: 'news' })}
     ${Array.isArray(d.signals) && d.signals.length ? fold('오늘 신호', signalList(d), { id: 'signals', icon: 'bolt', sub: `${d.signals.length}개` }) : ''}
+    ${d.valuation ? fold('밸류에이션', valuationTable(d.valuation), { id: 'valuation', icon: 'sort', sub: d.valuation.summary ? noEmoji(d.valuation.summary).replace(/\s*\(총.*$/, '') : '' }) : ''}
+    ${d.radar ? fold('고점·바닥 레이더', radarBody(d.radar), { id: 'radar', icon: 'shield', sub: d.radar.overall || '' }) : ''}
     ${d.signal_review && d.signal_review.length ? fold('어제 신호 채점', `${list(d.signal_review)}<a class="more-link small-link" href="#/signals">앱의 신호 채점 보기${icon('chev-r')}</a>`, { id: 'review', icon: 'check' }) : ''}
     ${d.beta ? fold(d.beta.basis === 'QQQ' ? '베타 매트릭스(QQQ 기준)' : '매크로 민감도(Beta)', betaTable(d.beta), { id: 'beta', icon: 'target' }) : ''}
     ${fold('눌림 매수 후보', pullback(d.pullback_candidates), { id: 'pullback', icon: 'dip' })}
@@ -147,4 +149,33 @@ function signalList(d) {
     return `<li class="sig-row sig-${esc(x.kind)}"><span class="sig-kind">${esc(SIGNAL_LABEL[x.kind] || x.kind)}</span> ${who}${x.rule ? ` <span class="muted">${esc(x.rule)}</span>` : ''}</li>`;
   }).join('');
   return `<ul class="sig-list">${rows}</ul>${d.signals_note ? `<p class="small muted">${esc(d.signals_note)}</p>` : ''}<a class="more-link small-link" href="#/signals">앱의 신호 채점 보기${icon('chev-r')}</a>`;
+}
+
+// 밸류에이션(기업 조사) 표. 판정은 점수 순위 상·하위 1/3이라 절대 기준이 아니다.
+const noEmoji = (t) => String(t || '').replace(/[\u{1F000}-\u{1FAFF}\u{2190}-\u{27BF}\u{25A0}-\u{25FF}\u{FE0F}]/gu, '').replace(/\s{2,}/g, ' ').trim();
+export const VALUATION_META = { under: '저평가', fair: '적정', over: '고평가', skip: '보류' };
+export function valuationChip(label, type) {
+  if (!label) return '';
+  return `<span class="val-chip val-${esc(type || 'fair')}">${esc(label)}</span>`;
+}
+const n1 = (v, suf = '') => (typeof v === 'number' ? `${v.toLocaleString('en-US', { maximumFractionDigits: 2 })}${suf}` : '—');
+function valuationTable(v) {
+  const rows = v.rows.map((r) => `<tr>
+    <td><a href="#/stock/${esc(r.ticker)}">${esc(r.ticker)}</a></td>
+    <td class="r">${n1(r.per)}</td><td class="r">${n1(r.peg)}</td>
+    <td class="r">${typeof r.upside_pct === 'number' ? `${r.upside_pct > 0 ? '+' : ''}${r.upside_pct}%` : '—'}</td>
+    <td class="r">${typeof r.roe_pct === 'number' ? `${r.roe_pct}%` : '—'}</td>
+    <td>${valuationChip(r.verdict, r.verdict_type)}</td></tr>`).join('');
+  return `<div class="table-wrap"><table class="val-table"><thead><tr><th>종목</th><th class="r">PER</th><th class="r">PEG</th><th class="r">목표가 여력</th><th class="r">ROE</th><th>판정</th></tr></thead><tbody>${rows}</tbody></table></div>
+    ${v.summary ? `<p class="small">${esc(noEmoji(v.summary))}</p>` : ''}
+    <p class="small muted">판정은 이 목록 안의 점수 순위(상위·하위 1/3)예요. 애널리스트 목표가는 낙관적으로 나오는 편이에요.${v.as_of ? ` · ${esc(v.as_of)} KST` : ''}</p>`;
+}
+const RADAR_LABEL = { top: '고점 경계', bottom: '바닥 신호', neutral: '중립' };
+function radarBody(r) {
+  const rows = r.axes.map((a) => `<li class="radar-row radar-${esc(a.verdict_type || 'neutral')}">
+    <div class="radar-head"><b>${esc(a.axis)}</b><span class="radar-v">${esc(a.verdict || RADAR_LABEL[a.verdict_type] || '')}</span></div>
+    <p class="small muted">${esc(a.value || '')}${a.reason && a.reason !== '규칙 미충족' ? ` · ${esc(a.reason)}` : ''}</p></li>`).join('');
+  return `${r.overall ? `<div class="notice">${icon('info')}<div><b>종합 ${esc(r.overall)}</b>${r.overall_note ? ` · ${esc(r.overall_note)}` : ''}</div></div>` : ''}
+    <ul class="radar-list">${rows}</ul>
+    ${r.as_of ? `<p class="small muted">${esc(r.as_of)} KST 기준</p>` : ''}`;
 }
