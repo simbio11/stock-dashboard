@@ -76,6 +76,9 @@ export function defaults() {
       stopNearPct: 3, // 손절가 위 몇 % 안이면 '손절선 근처'
       myStopPct: 0, // 평단 기준 손절(%). 0이면 안 씀 → 브리핑 손절가로 본다
       atrStopMult: 0, // 브리핑 종가 − ATR14×이 값. 0이면 안 씀(평단 기준이 먼저)
+      aiProvider: 'gemini', // 비서가 쓸 AI: gemini(무료 사용분 있음)·claude
+      aiKey: '', // 사용자 본인 AI 키 (이 기기에만, 백업 파일엔 빠짐)
+      aiModel: '', // 비우면 알맞은 모델을 고른다
     },
     holdings: [], // {id, ticker, account, qty, avg, stop}
     trades: [], // 증권사 파일에서 읽은 매매 기록 {account, date, side, isin, name, qty, price, fee, tax, bal, cash, currency}
@@ -110,6 +113,9 @@ export function normalize(raw) {
   s.stopNearPct = num(s.stopNearPct, 3);
   s.myStopPct = Math.min(50, Math.max(0, num(s.myStopPct)));
   s.atrStopMult = Math.min(10, Math.max(0, num(s.atrStopMult)));
+  s.aiProvider = s.aiProvider === 'claude' ? 'claude' : 'gemini';
+  s.aiKey = String(s.aiKey || '').trim();
+  s.aiModel = String(s.aiModel || '').trim().replace(/[^A-Za-z0-9.\-_]/g, '').slice(0, 60);
   const holdings = (Array.isArray(r.holdings) ? r.holdings : [])
     .map((h) => ({
       id: String(h.id || newId()), ticker: cleanTicker(h.ticker), account: ACCOUNTS.some(([k]) => k === h.account) ? h.account : 'other',
@@ -226,11 +232,12 @@ export function createStore(backend = null, initial = null) {
     removeRound(id) { this.setStrategy({ plans: state.strategy.plans.map((y) => ({ ...y, done: y.done.filter((x) => x.id !== id) })) }); },
     // 기기 백업 파일 (내보내기·되살리기). API 키는 파일에 넣지 않는다.
     exportJson() {
-      return JSON.stringify({ ...state, settings: { ...state.settings, finnhubKey: '' }, exported_at: new Date().toISOString() }, null, 2);
+      return JSON.stringify({ ...state, settings: { ...state.settings, finnhubKey: '', aiKey: '' }, exported_at: new Date().toISOString() }, null, 2);
     },
     importJson(text) {
       const next = normalize(JSON.parse(text));
       next.settings.finnhubKey = state.settings.finnhubKey;
+      next.settings.aiKey = state.settings.aiKey;
       state = next;
       save();
     },

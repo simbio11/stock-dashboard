@@ -12,6 +12,10 @@ import { namesFrom } from './names.js';
 import { demoState } from './demo.js';
 import { watchUpdates } from './update.js';
 import { loadFundamentals, demoFundamentals, hydrateFund, fundHighs } from './fundamentals.js';
+import { createAiStore } from './ai/state.js';
+import { createAssistant } from './ai/assistant.js';
+import { PROVIDERS } from './ai/providers.js';
+import { readAiForm } from './render/assistant.js';
 
 export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSettings }) {
   setupChrome(document);
@@ -24,6 +28,7 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
   } catch (e) { /* 저장소를 못 읽으면 그냥 홈 */ }
   const store = demo ? createStore(null, demoState()) : createStore(window.localStorage);
   const hub = createHub();
+  const ai = createAiStore(demo ? null : window.localStorage);
 
   const FAV_KEY = 'favs';
   const readFavs = () => { try { return JSON.parse(localStorage.getItem(FAV_KEY)) || []; } catch (e) { return []; } };
@@ -81,6 +86,7 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
     demo,
     theme,
     highs: () => (demo ? {} : fundHighs(window.localStorage)),
+    ai,
     onRendered: (el, route) => {
       afterRender(el, route);
       if (route.kind === 'guide') { try { localStorage.setItem(GUIDE_KEY, '1'); } catch (e) { /* 다음에 또 보임 */ } }
@@ -97,6 +103,21 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
       const res = await fetch(new URL(path, document.baseURI), { cache: 'no-cache' });
       if (!res.ok) throw new Error(`${path}: ${res.status}`);
       return res.json();
+    },
+  });
+
+  // ---- 투자 비서 ----
+  const onAssistant = () => parseRoute(location.hash).tab === 'assistant';
+  const assistant = createAssistant({
+    app, store, ai, prefs, storage: demo ? null : window.localStorage,
+    onChange: (what) => {
+      if (!onAssistant()) { if (what === 'end') toast(ai.run.error || '비서가 답했어요'); return; }
+      if (what === 'status') { const el = main().querySelector('[data-ai-status]'); if (el) el.textContent = ai.run.status; return; }
+      go({ keepScroll: true }).then(() => {
+        const last = main().querySelector('.msgs > li:last-child');
+        if (last && what !== 'start') last.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        else if (last) last.scrollIntoView({ block: 'end', behavior: 'smooth' });
+      });
     },
   });
 
@@ -178,6 +199,30 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
       form.elements.stop.value = v;
       return;
     }
+    const a = e.target.closest('[data-ai-save],[data-ai-dismiss],[data-ai-brief],[data-ai-clear],[data-ai-prompt]');
+    if (a) {
+      if (a.dataset.aiSave) {
+        try {
+          const p = assistant.save(a.dataset.aiSave);
+          if (p) toast(p.kind === 'plan' ? `${p.data.ticker} 계획을 저장했어요` : '관심 종목에 넣었어요');
+          if (p && p.kind === 'plan') connect();
+        } catch (err) { toast(err.message); }
+        go({ keepScroll: true });
+      } else if (a.dataset.aiDismiss) {
+        assistant.dismiss(a.dataset.aiDismiss);
+        go({ keepScroll: true });
+      } else if (a.hasAttribute('data-ai-brief')) {
+        assistant.brief();
+      } else if (a.hasAttribute('data-ai-clear')) {
+        if (!confirm('비서와 나눈 대화를 지울까요? 저장한 계획은 그대로예요.')) return;
+        ai.clear();
+        go({ keepScroll: true });
+      } else if (a.dataset.aiPrompt) {
+        const box = main().querySelector('form[data-form="ai-chat"] textarea');
+        if (box) { box.value = a.dataset.aiPrompt; box.focus(); }
+      }
+      return;
+    }
     const t = e.target.closest('[data-del-holding],[data-del-round],[data-del-plan],[data-backup="export"],[data-reset],[data-reveal]');
     if (!t) return;
     if (t.dataset.delHolding) {
@@ -240,6 +285,16 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
         const held = r.positions.filter((p) => p.ticker && p.qty > 0).length;
         toast(`매매 ${r.added}건을 반영했어요 · 보유 ${held}종목`);
         go({ keepScroll: false });
+      } else if (form.dataset.form === 'ai-settings') {
+        const v = readAiForm(fd);
+        if (!v.aiKey.trim()) throw new Error('API 키를 넣어 주세요.');
+        store.setSettings(v);
+        toast('비서를 연결했어요');
+        go({ keepScroll: false });
+      } else if (form.dataset.form === 'ai-chat') {
+        const q = String(fd.get('q') || '').trim();
+        if (!q) return;
+        assistant.ask(q);
       } else if (form.dataset.form === 'plan') {
         const p = store.upsertPlan(readPlanForm(fd));
         toast(`${p.ticker} 계획을 저장했어요`);
@@ -257,6 +312,19 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
 
   document.addEventListener('change', async (e) => {
     if (e.target.matches('.stock-sort')) { location.hash = e.target.value; return; }
+    if (e.target.matches('[data-ai-provider]')) {
+      const p = PROVIDERS[e.target.value] || PROVIDERS.gemini;
+      const form = e.target.form;
+      const link = form.querySelector('[data-ai-keylink]');
+      if (link) link.href = p.keyUrl;
+      const note = form.querySelector('[data-ai-note]');
+      if (note) note.textContent = p.note;
+      const model = form.elements.aiModel;
+      if (model) { model.value = ''; model.placeholder = e.target.value === 'claude' ? 'claude-opus-5-5' : '자동 (최신 Gemini Flash)'; }
+      const dl = form.querySelector('#ai-models');
+      if (dl) dl.innerHTML = (p.models || []).map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+      return;
+    }
     const file = e.target.files && e.target.files[0];
     if (!file) return;
     try {
@@ -282,6 +350,13 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
       toast(err.message);
     } finally {
       e.target.value = '';
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && e.target.matches('form[data-form="ai-chat"] textarea')) {
+      e.preventDefault();
+      e.target.form.requestSubmit();
     }
   });
 

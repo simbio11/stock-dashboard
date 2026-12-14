@@ -22,8 +22,11 @@ import { renderMorning, morningLink } from './render/morning.js';
 import { card } from './render/parts.js';
 import { renderGuide, welcomeCard } from './render/guide.js';
 import { esc, icon } from './format.js';
+import { renderAssistant } from './render/assistant.js';
+import { createAiStore } from './ai/state.js';
+import { kstDay } from './ai/assistant.js';
 
-const TABS = ['home', 'briefing', 'stocks', 'chart', 'portfolio'];
+const TABS = ['home', 'briefing', 'stocks', 'chart', 'portfolio', 'assistant'];
 const cache = new Map();
 const HISTORY_DAYS = 30; // 판정 흐름에 쓸 최근 브리핑 수
 const SIGNAL_DAYS = 120; // 신호 채점에 쓸 최근 브리핑 수
@@ -40,6 +43,7 @@ export function parseRoute(hash) {
   if (tab === 'signals') return { tab: 'briefing', kind: 'signals', date: null, params };
   if (tab === 'morning') return { tab: 'home', kind: 'morning', date: null, params };
   if (tab === 'guide') return { tab: 'home', kind: 'guide', date: null, params };
+  if (tab === 'assistant' || tab === 'ai') return { tab: 'assistant', date: null, params };
   if (tab === 'settings') return { tab: 'portfolio', kind: 'settings', date: null, params };
   if (tab === 'plan') return { tab: 'portfolio', kind: 'plan', id: parts[1] && parts[1] !== 'new' ? decodeURIComponent(parts[1]) : '', date: null, params };
   if (tab === 'portfolio' && parts[1] === 'add') return { tab: 'portfolio', kind: 'add', date: null, params };
@@ -84,7 +88,7 @@ export function liveContext({ d, state, quotes, now = Date.now(), highs = {} }) 
 
 export function createApp({
   fetchJson, root, onRendered = () => {}, prefs = memoryPrefs(), store = createStore(), hub = createHub(),
-  demo = false, theme = () => 'light', now = () => Date.now(), highs = () => ({}),
+  demo = false, theme = () => 'light', now = () => Date.now(), highs = () => ({}), ai = createAiStore(),
 }) {
   let seeded = '';
   async function load(path) {
@@ -106,6 +110,10 @@ export function createApp({
 
   async function view(route) {
     if (route.kind === 'guide') return renderGuide({ hasKey: !!store.get().settings.finnhubKey });
+    if (route.tab === 'assistant') {
+      const st = store.get();
+      return renderAssistant({ settings: st.settings, ai: ai.get(), run: ai.run, today: kstDay(now()), plans: st.strategy.plans, demo });
+    }
     const { idx, d } = await latest();
     if (route.kind === 'morning') {
       const c = ctx(d);
@@ -209,7 +217,7 @@ export function createApp({
     return route;
   }
 
-  return { render, parseRoute, prefs, store, hub, latest, context: ctx };
+  return { render, parseRoute, prefs, store, hub, ai, latest, context: ctx };
 }
 
 // 지금 화면과 보유 종목에 필요한 미국 종목 기호 (QQQ는 글라이드 앞당김 계산에 늘 필요)

@@ -2,7 +2,7 @@
 // - 카드가 차례로 떠오르기, 숫자 올라가기, 탭 밑줄 미끄러지기, 접기/펼치기, 밝기 바꾸기
 // - 기기 설정에서 '동작 줄이기'를 켜면 움직임 없이 바로 보여 준다
 
-const TABS = ['home', 'briefing', 'stocks', 'chart', 'portfolio'];
+const TABS = ['home', 'briefing', 'stocks', 'chart', 'portfolio', 'assistant'];
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // 카드들이 위에서부터 차례로 떠오르게 순서값을 준다

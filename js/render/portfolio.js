@@ -10,6 +10,7 @@ import { glideStatus, sgovWeight, GATE_NAME } from '../strategy.js';
 import { statusRow, srcBadge } from './live-parts.js';
 import { planCard } from './today.js';
 import { LEVERAGE, TECH_GROUPS, BASIS_NAME } from '../risk.js';
+import { aiFields, readAiForm } from './assistant.js';
 
 // 위험 요약 카드: 실제 노출, 묶음별(섹터) 쏠림, 기준 지수 하락 시나리오, 손절가까지 남은 손실
 export function riskCard(rk) {
@@ -341,6 +342,7 @@ export function renderSettings(state, { status = {} } = {}) {
         <label><span>환율(원) <small>중계 서버 없을 때</small></span><input name="usdkrw" inputmode="decimal" value="${s.usdkrw || ''}" placeholder="브리핑 값"></label>
         ${statusRow(status)}
         <p class="small muted">${icon('lock')}키는 이 기기에만 저장되고 Finnhub에만 보내요.</p>`, { icon: 'bolt' })}
+      ${card('AI 비서', aiFields(s), { icon: 'spark', id: 'ai' })}
       ${card('손절 기준', `
         <div class="form-2">
           <label><span>평단 기준 손절(%) <small>비우면 안 씀</small></span><input name="myStopPct" inputmode="decimal" value="${s.myStopPct || ''}" placeholder="예: 8"></label>
@@ -372,7 +374,10 @@ export function renderSettings(state, { status = {} } = {}) {
 export function readSettingsForm(fd) {
   const g = (k) => (fd.get(k) ?? '').toString();
   return {
-    settings: { finnhubKey: g('finnhubKey'), relayUrl: g('relayUrl'), usdkrw: g('usdkrw'), stopNearPct: g('stopNearPct') || 3, myStopPct: g('myStopPct') || 0, atrStopMult: g('atrStopMult') || 0 },
+    settings: {
+      finnhubKey: g('finnhubKey'), relayUrl: g('relayUrl'), usdkrw: g('usdkrw'), stopNearPct: g('stopNearPct') || 3, myStopPct: g('myStopPct') || 0, atrStopMult: g('atrStopMult') || 0,
+      ...(fd.get('aiProvider') !== null && fd.get('aiProvider') !== undefined ? readAiForm(fd) : {}),
+    },
     strategy: {
       sgovTarget: g('sgovTarget'),
       extraCash: g('extraCash'),
