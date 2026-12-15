@@ -1,8 +1,16 @@
 {
   "schema_version": 1,
-  "latest_daily": "2026-12-14",
+  "latest_daily": "2026-12-15",
   "latest_weekly": "2026-12-12",
   "daily": [
+    {
+      "date": "2026-12-15",
+      "weekday": "화",
+      "path": "briefing/2026-12-15.json",
+      "summary": "밤사이 미장은 무살렘 세인트루이스 연은 총재의 추가 금리 인상 시사와 AI 인프라 자금난 우려(Nscale 합병 결렬 · 메타 −4.10% · 엔비디아 −3.07%)·보잉 GE9X 엔진 검증 실패(−5.44%)가 겹",
+      "thermometer": "red",
+      "gate": "매수기회"
+    },
     {
       "date": "2026-12-14",
       "weekday": "월",

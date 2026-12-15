@@ -41,7 +41,9 @@
         "generated_at": { "type": "string", "description": "PC 스크립트가 만든 시각(ISO 8601, KST). 샘플엔 없음." },
         "sources": { "$ref": "#/$defs/texts" },
         "collection_failures": { "$ref": "#/$defs/texts" },
-        "data_notes": { "$ref": "#/$defs/nullableText" }
+        "data_notes": { "$ref": "#/$defs/nullableText" },
+        "updated": { "type": "string", "description": "본문 위 '갱신:' 줄 (다시 만든 판)" },
+        "updated_at": { "type": "string", "description": "앱용 데이터 블록의 updated_at (ISO 8601)" }
       }
     },
     "indicator": {

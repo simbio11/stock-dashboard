@@ -56,6 +56,7 @@
               "prev_close": { "type": ["number", "null"], "description": "그 전 거래일 종가 (있으면)" },
               "val": { "type": ["number", "null"], "description": "코스트 분포 70% 레인지 하단" },
               "val_gap_pct": { "type": ["number", "null"], "description": "VAL 대비(%)" },
+              "vah": { "type": ["number", "null"], "description": "코스트 분포 70% 레인지 상단 (12/14 밤부터)" },
               "atr14": { "type": ["number", "null"], "description": "ATR14(달러)" },
               "valuation": { "type": ["string", "null"], "description": "밸류 열 글(저평가·적정·고평가·보류(…)), 지수·ETF는 null" },
               "valuation_type": { "enum": ["under", "fair", "over", "skip", null] }
@@ -149,6 +150,18 @@
     },
     "news": { "$ref": "common.schema.json#/$defs/news" },
     "signal_review": { "$ref": "common.schema.json#/$defs/texts", "description": "어제 신호 채점 (글)" },
+    "signal_scores": {
+      "type": "array", "description": "어제 신호 채점 표 (12/15부터)",
+      "items": {
+        "type": "object", "required": ["ticker", "result"],
+        "properties": {
+          "date": { "type": ["string", "null"] }, "ticker": { "type": "string" }, "kind": { "type": ["string", "null"] },
+          "price": { "type": ["number", "null"] }, "close": { "type": ["number", "null"] },
+          "change_pct": { "type": ["number", "null"] }, "result": { "enum": ["hit", "miss", null] }
+        }
+      }
+    },
+    "final_action": { "type": "string", "description": "앱용 데이터 블록의 최종 행동 코드 (예: SPLIT_BUY)" },
     "signals_note": { "type": ["string", "null"], "description": "신호 섹션 끝 괄호 메모" },
     "signals": {
       "type": "array",
@@ -159,7 +172,8 @@
           "id": { "type": "string" }, "date": { "type": "string" }, "ticker": { "type": "string", "description": "시장 전체 신호(gate)는 MARKET" },
           "kind": { "enum": ["buy", "take_profit", "alert", "gate", "gate_go", "gate_red"] },
           "price": { "type": ["number", "null"] }, "rule": { "type": ["string", "null"] },
-          "level": { "type": ["number", "null"], "description": "규칙에 적힌 기준가(익절은 VAH)" }, "level_name": { "enum": ["VAH", "VAL"] }
+          "level": { "type": ["number", "null"], "description": "규칙에 적힌 기준가(익절은 VAH)" }, "level_name": { "enum": ["VAH", "VAL"] },
+          "deep_value": { "const": true, "description": "딥 밸류 후보(이탈 + 저평가) 알림" }
         }
       }
     },

@@ -36,7 +36,9 @@ export function stopOf(r) {
 export const CASH_LIKE = new Set(['SGOV', 'BIL', 'SHV', 'USFR', 'TFLO', 'BILS', 'SCHO']);
 // 손절가가 VAL에서 계산한 값인지
 export function stopIsVal(r) {
-  return typeof r.stop !== 'number' && !/[\d,]+\.\d+\s*손절/.test(String(r.action || '')) && typeof r.val === 'number' && r.val > 0 && !CASH_LIKE.has(r.ticker);
+  // 12/14 밤부터 브리핑이 '손절선' 열(VAL −3%)을 직접 준다: 그 값이 VAL −3%와 같으면 같은 기준으로 본다
+  if (typeof r.stop === 'number') return typeof r.val === 'number' && r.val > 0 && !CASH_LIKE.has(r.ticker) && Math.abs(r.stop - r.val * (1 - VAL_STOP_PCT / 100)) <= 0.02;
+  return !/[\d,]+\.\d+\s*손절/.test(String(r.action || '')) && typeof r.val === 'number' && r.val > 0 && !CASH_LIKE.has(r.ticker);
 }
 
 // 그 전 거래일 종가: 브리핑에 있으면 그 값, 없으면 전일비(%)로 되짚는다

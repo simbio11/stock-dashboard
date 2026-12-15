@@ -1047,3 +1047,7 @@ a.plan-fact { outline: 1px dashed color-mix(in srgb, var(--accent) 45%, transpar
 .radar-row.radar-bottom { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
 .radar-row.radar-bottom .radar-v { color: var(--accent); }
 .stock .val-chip { margin-left: 4px; }
+/* 딥 밸류 후보(이탈 + 저평가) 알림, 브리핑 채점 표 결과 — 가격 방향색(빨강·파랑)과 안 겹치게 */
+.sig-deep .sig-kind{color:var(--amber)}
+.score-table td.res-hit{color:var(--accent);font-weight:600}
+.score-table td.res-miss{color:var(--amber);font-weight:600}

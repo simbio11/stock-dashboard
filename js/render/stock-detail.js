@@ -12,6 +12,7 @@ import { tickerScoreLines } from './signals.js';
 
 const SIG_NAME = { buy: '매수 구간', take_profit: '익절 검토', alert: '이탈 경보', gate: '시장 게이트' };
 import { checksList } from './checks.js';
+import { sigRule } from './briefing.js';
 import { fundCard } from '../fundamentals.js';
 
 // 내 보유: 수량·평단·손익과 내 기준 손절가. 브리핑 손절가와 따로 보여 준다.
@@ -142,7 +143,7 @@ export function renderStockDetail(d, ticker, { history = [], fav = false, date =
     <div class="dstats four">${stat('PER', typeof vr.per === 'number' ? fmtNum(vr.per) : '—')}${stat('PEG', typeof vr.peg === 'number' ? fmtNum(vr.peg) : '—')}${stat('목표가 여력', pctTxt(vr.upside_pct))}${stat('ROE', typeof vr.roe_pct === 'number' ? `${vr.roe_pct}%` : '—')}</div>
     ${vr.analyst ? `<p class="small">애널리스트 ${esc(vr.analyst)}${vr.analyst_count ? ` (${vr.analyst_count}명)` : ''}</p>` : ''}
     <p class="small muted">판정은 브리핑 관심 종목 안의 점수 순위(상·하위 1/3)예요. 목표가는 낙관적으로 나오는 편이에요.</p>`, { icon: 'sort', sub: d.valuation.as_of ? `${d.valuation.as_of.slice(5)} 조사` : '' }) : '';
-  const sigCard = sigs.length ? card('오늘 신호', `<ul class="sig-list">${sigs.map((x) => `<li class="sig-row sig-${esc(x.kind)}"><span class="sig-kind">${esc(SIG_NAME[x.kind] || x.kind)}</span> <span class="muted">${esc(x.rule || '')}</span></li>`).join('')}</ul>`, { icon: 'bolt' }) : '';
+  const sigCard = sigs.length ? card('오늘 신호', `<ul class="sig-list">${sigs.map((x) => `<li class="sig-row sig-${esc(x.kind)}${x.deep_value ? ' sig-deep' : ''}"><span class="sig-kind">${esc(x.deep_value ? '딥 밸류 후보' : SIG_NAME[x.kind] || x.kind)}</span> <span class="muted">${esc(sigRule(x))}</span></li>`).join('')}</ul>`, { icon: 'bolt' }) : '';
   const analystCard = analyst ? card('애널 목표 · 실적', `<p class="small">${inline(analyst)}</p>`, { icon: 'target' }) : '';
   const themeCards = themes.map(({ t, s }) => card(`${t.name}`, `
     ${field('순위', `${t.kind === 'lead' ? '주도' : '변동'} 테마 ${t.rank}위 안 ${s.rank}번`)}

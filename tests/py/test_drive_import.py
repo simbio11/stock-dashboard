@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -21,6 +22,8 @@ DAILY = os.path.join(FIX, "주식 브리핑-2026-12-11.md")
 DAILY_1214 = os.path.join(FIX, "주식 브리핑-2026-12-14.md")
 DAILY_1214_FIRST = os.path.join(FIX, "주식 브리핑-2026-12-14-첫판.md")
 DAILY_1214_SECOND = os.path.join(FIX, "주식 브리핑-2026-12-14-둘째판.md")  # 11:41 판 (밸류·레이더 전)
+DAILY_1214_THIRD = os.path.join(FIX, "주식 브리핑-2026-12-14-셋째판.md")  # 22:54 판 (밸류·레이더, 앱용 데이터 전)
+DAILY_1215 = os.path.join(FIX, "주식 브리핑-2026-12-15.md")
 WEEKLY = os.path.join(FIX, "미장 주간 마감-2026-12-12.md")
 
 
@@ -210,7 +213,12 @@ class Evening1214(unittest.TestCase):
     """12/14 저녁(22:54) 판: 종목표 '밸류' 열, '🏷️ 밸류에이션', '🚨 고점/바닥 레이더', VAH 익절 신호."""
 
     def setUp(self):
-        self.d = md_to_json.convert(read(DAILY_1214))
+        self.d = md_to_json.convert(read(DAILY_1214_THIRD))
+
+    def test_frozen_json_for_js_tests(self):
+        """JS 테스트(evening1214)가 읽는 22:54 판 JSON이 변환기 결과와 같다."""
+        with open(os.path.join(ROOT, "tests", "fixtures", "briefing", "2026-12-14-셋째판.json"), encoding="utf-8") as f:
+            self.assertEqual(self.d, json.load(f))
 
     def test_pullback_columns_by_name(self):
         """'VAL 대비' 열이 끼어도 이익권·1개월·변동성·판정이 밀리지 않는다."""
@@ -266,6 +274,66 @@ class Evening1214(unittest.TestCase):
 
     def test_schema(self):
         self.assertEqual(publish.schema_errors(self.d), [])
+
+
+class AppData1215(unittest.TestCase):
+    """12/14 밤(23:21)·12/15 판: 전일 종가·VAH·손절선 열, 가격 기준일 줄, 기준가 신호, 딥 밸류, 채점 표, 앱용 데이터 블록."""
+
+    def setUp(self):
+        self.d = md_to_json.convert(read(DAILY_1215))
+        self.d14 = md_to_json.convert(read(DAILY_1214))
+
+    def test_same_as_published_json(self):
+        for d, day in ((self.d, "2026-12-15"), (self.d14, "2026-12-14")):
+            with open(os.path.join(ROOT, "data", "briefing", day + ".json"), encoding="utf-8") as f:
+                self.assertEqual(d, json.load(f), day)
+
+    def test_schema(self):
+        self.assertEqual(publish.schema_errors(self.d), [])
+        self.assertEqual(publish.schema_errors(self.d14), [])
+
+    def test_master_new_columns(self):
+        mt = self.d["master_table"]
+        self.assertEqual(mt["price_date"], "2026-12-14")
+        self.assertTrue(mt["footnote"].startswith("가격 기준일"))
+        rows = mt["rows"]
+        self.assertEqual(len(rows), 31)
+        for r in rows:
+            for k in ("prev_close", "vah", "stop"):
+                self.assertIsInstance(r[k], float, (r["ticker"], k))
+            # 손절선 = VAL −3%
+            self.assertAlmostEqual(r["stop"], r["val"] * 0.97, delta=0.02)
+
+    def test_signals_base_price_and_deep_value(self):
+        s = {x["ticker"]: x for x in self.d["signals"]}
+        self.assertEqual(s["NBIS"]["price"], 84.40)
+        self.assertEqual(s["NBIS"]["rule"], "VAL 지지 — 분할 매수 구간 · 밸류 보류")
+        self.assertTrue(s["NVDA"]["deep_value"])
+        self.assertTrue(s["NVDA"]["rule"].startswith("딥 밸류 후보"))
+        self.assertNotIn("deep_value", s["NBIS"])
+        for x in self.d["signals"]:
+            self.assertNotIn("기준가", x["rule"] or "")
+        t14 = {x["ticker"] for x in self.d14["signals"]}
+        self.assertTrue({"CAT", "SLB"} <= t14)
+
+    def test_signal_scores(self):
+        sc = self.d["signal_scores"]
+        self.assertEqual(len(sc), 16)
+        self.assertEqual(sc[1], {"date": "2026-12-14", "ticker": "NBIS", "kind": "buy", "price": 84.29,
+                                 "close": 84.4, "change_pct": 0.13, "result": "hit"})
+        self.assertEqual({x["result"] for x in sc} - {"hit", "miss", None}, set())
+        self.assertNotIn("signal_scores", self.d14)  # 12/14엔 채점할 전날 신호가 없음
+
+    def test_app_data_and_updated(self):
+        self.assertEqual(self.d["final_action"], "SPLIT_BUY")
+        self.assertEqual(self.d["meta"]["updated_at"], "2026-12-15T09:08:35+09:00")
+        self.assertTrue(self.d14["meta"]["updated"].startswith("2026-12-14 23:25 KST"))
+
+    def test_fake_doc(self):
+        md = read(DAILY_1215)
+        # 가격 기준일 줄이 없으면 앱용 데이터 블록의 price_date를 쓴다
+        md2 = re.sub(r"^.*가격 기준일:.*$", "", md, count=1, flags=re.M)
+        self.assertEqual(md_to_json.convert(md2)["master_table"]["price_date"], "2026-12-14")
 
 
 class SameDatePick(unittest.TestCase):

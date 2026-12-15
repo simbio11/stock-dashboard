@@ -90,5 +90,6 @@ test('앱: 상세 화면은 지난 브리핑을 읽어 흐름을 그리고, 별�
   assert.match(view.innerHTML, /브리핑 \d+회/);
   await app.render('#/stocks');
   assert.match(view.innerHTML, /관심 종목<\/h3>/);
-  assert.ok(view.innerHTML.indexOf('data-search="마이크로소프트 msft"') < view.innerHTML.indexOf('data-search="p&amp;g pg"'));
+  // 별 표시한 MSFT가 목록 맨 앞 (가장 최근 브리핑 기준)
+  assert.equal(view.innerHTML.match(/data-search="([^"]*)"/)[1], '마이크로소프트 msft');
 });

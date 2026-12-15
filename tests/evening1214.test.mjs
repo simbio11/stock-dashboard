@@ -13,7 +13,8 @@ import { renderMorning } from '../js/render/morning.js';
 import { normalize } from '../js/store.js';
 import { briefingDigest } from '../js/ai/tools.js';
 
-const d = readJson('data/briefing/2026-12-14.json');
+// 22:54 판(12/14 저녁)을 고정해 둔 것. 23:21 판은 tests/app-data1215.test.mjs
+const d = readJson('tests/fixtures/briefing/2026-12-14-셋째판.json');
 const idx = readJson('data/index.json');
 
 test('브리핑 탭: 밸류에이션 표와 고점·바닥 레이더', () => {

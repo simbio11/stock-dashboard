@@ -86,7 +86,7 @@ export function renderDaily(d, idx, { checks = [], openChecks = false } = {}) {
   const nav = jumpNav([
     checks.length && ['checks', '점검'], ['indicators', '지표'], ['regime', '체온계'], ['us-review', '미장 리뷰'], ['schedule', '일정'],
     ['scenarios', '시나리오'], ['stocks', '종목·테마'], d.flows && ['flows', '수급'], d.popular && ['popular', '인기'],
-    ['news', '뉴스'], Array.isArray(d.signals) && d.signals.length && ['signals', '신호'], d.valuation && ['valuation', '밸류'], d.radar && ['radar', '고점·바닥'], d.signal_review && d.signal_review.length && ['review', '어제 채점'], d.beta && ['beta', '베타'], ['pullback', '눌림'], d.korea && d.korea.length && ['korea', '국장'],
+    ['news', '뉴스'], Array.isArray(d.signals) && d.signals.length && ['signals', '신호'], d.valuation && ['valuation', '밸류'], d.radar && ['radar', '고점·바닥'], ((d.signal_review && d.signal_review.length) || (d.signal_scores && d.signal_scores.length)) && ['review', '어제 채점'], d.beta && ['beta', '베타'], ['pullback', '눌림'], d.korea && d.korea.length && ['korea', '국장'],
     ['points', '투자 포인트'],
   ]);
   return `${renderPager('briefing', idx.daily, d.date)}
@@ -95,7 +95,8 @@ export function renderDaily(d, idx, { checks = [], openChecks = false } = {}) {
     ${checks.length ? fold('브리핑 점검', `${checksList(checks)}<p class="small muted">같은 브리핑 안에서 표끼리 다르게 말하거나, 가격이 갱신 안 된 것 같은 곳이에요. 브리핑을 만드는 쪽에서 고칠 부분이고, 앱은 안전장치로 알려 줘요.</p>`, { id: 'checks', icon: 'alert', sub: `${checks.filter((c) => c.level === 'warn').length}곳 확인`, open: openChecks }) : ''}
     ${fold('시장 지표', `${indicators(d.indicators)}
       ${d.indicators_extra ? `<details class="sub"><summary>추가 지표 (선물·채권·크레딧·실물)${icon('chev-d')}</summary><p class="small">${inline(d.indicators_extra)}</p></details>` : ''}
-      ${para(d.meta.data_notes, 'small muted')}`, { open: true, id: 'indicators', icon: 'pulse' })}
+      ${para(d.meta.data_notes, 'small muted')}
+      ${d.meta.updated ? `<p class="small muted">다시 만든 판: ${esc(d.meta.updated)}</p>` : ''}`, { open: true, id: 'indicators', icon: 'pulse' })}
     ${fold('체온계 · 장세 온도계', `${thermometerAndGate(d)}<p class="small">${inline(d.thermometer.text)}</p>
       ${regimeItems(d.regime)}${action(d.regime)}`, { open: true, id: 'regime', icon: 'thermo' })}
     ${fold('미장 리뷰', d.us_review.map((s) => `<h3 class="sub-h">${s.no ? `<span class="sub-no">${ROUND[s.no - 1] || s.no}</span>` : ''}${esc(s.title)}</h3>${blocks(s.blocks)}`).join(''), { id: 'us-review', icon: 'globe' })}
@@ -109,7 +110,7 @@ export function renderDaily(d, idx, { checks = [], openChecks = false } = {}) {
     ${Array.isArray(d.signals) && d.signals.length ? fold('오늘 신호', signalList(d), { id: 'signals', icon: 'bolt', sub: `${d.signals.length}개` }) : ''}
     ${d.valuation ? fold('밸류에이션', valuationTable(d.valuation), { id: 'valuation', icon: 'sort', sub: d.valuation.summary ? noEmoji(d.valuation.summary).replace(/\s*\(총.*$/, '') : '' }) : ''}
     ${d.radar ? fold('고점·바닥 레이더', radarBody(d.radar), { id: 'radar', icon: 'shield', sub: d.radar.overall || '' }) : ''}
-    ${d.signal_review && d.signal_review.length ? fold('어제 신호 채점', `${list(d.signal_review)}<a class="more-link small-link" href="#/signals">앱의 신호 채점 보기${icon('chev-r')}</a>`, { id: 'review', icon: 'check' }) : ''}
+    ${(d.signal_review && d.signal_review.length) || (d.signal_scores && d.signal_scores.length) ? fold('어제 신호 채점', `${scoreTable(d.signal_scores)}${list(d.signal_review || [])}<a class="more-link small-link" href="#/signals">앱의 신호 채점 보기${icon('chev-r')}</a>`, { id: 'review', icon: 'check' }) : ''}
     ${d.beta ? fold(d.beta.basis === 'QQQ' ? '베타 매트릭스(QQQ 기준)' : '매크로 민감도(Beta)', betaTable(d.beta), { id: 'beta', icon: 'target' }) : ''}
     ${fold('눌림 매수 후보', pullback(d.pullback_candidates), { id: 'pullback', icon: 'dip' })}
     ${d.korea && d.korea.length ? fold('국장 한 줄', list(d.korea), { id: 'korea', icon: 'flag' }) : ''}
@@ -141,12 +142,36 @@ export function renderWeekly(w, idx) {
     ${fold('출처', sourcesBlock(w.meta), { icon: 'list' })}`;
 }
 
+// 딥 밸류 후보는 배지가 이름을 말하니 규칙 글 앞머리는 뺀다
+export function sigRule(x) {
+  const r = x.rule || '';
+  return x.deep_value ? r.replace(/^딥 밸류 후보\s*[—–-]\s*/, '') : r;
+}
+
+// 브리핑의 '어제 신호 채점' 표 (12/15부터)
+const RESULT = { hit: ['맞음', 'res-hit'], miss: ['틀림', 'res-miss'] };
+function scoreTable(rows) {
+  if (!rows || !rows.length) return '';
+  const hit = rows.filter((r) => r.result === 'hit').length;
+  const miss = rows.filter((r) => r.result === 'miss').length;
+  const n = (v) => (typeof v === 'number' ? v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—');
+  const body = rows.map((r) => {
+    const ch = typeof r.change_pct === 'number' ? `${r.change_pct > 0 ? '+' : ''}${r.change_pct.toFixed(2)}%` : '—';
+    const cls = typeof r.change_pct === 'number' ? (r.change_pct > 0 ? 'up' : r.change_pct < 0 ? 'down' : 'flat') : '';
+    const [label, rc] = RESULT[r.result] || ['—', 'muted'];
+    return `<tr><td>${nameTag(r.ticker, {}, esc)}</td><td>${esc(SIGNAL_LABEL[r.kind] || r.kind || '')}</td><td class="r">${n(r.price)} → ${n(r.close)}</td><td class="r ${cls}">${ch}</td><td class="${rc}">${label}</td></tr>`;
+  }).join('');
+  return `<p class="small">맞음 <b>${hit}</b> · 틀림 <b>${miss}</b> · 아직 ${rows.length - hit - miss} <span class="muted">(${esc(rows[0].date || '')} 신호)</span></p>
+    <div class="table-wrap"><table class="score-table"><thead><tr><th>종목</th><th>종류</th><th class="r">기준가 → 종가</th><th class="r">등락</th><th>결과</th></tr></thead><tbody>${body}</tbody></table></div>`;
+}
+
 // 브리핑이 기계가 읽게 낸 신호(signals[]) 목록
 const SIGNAL_LABEL = { gate: '시장 게이트', buy: KINDS.buy.name, take_profit: KINDS.take_profit.name, alert: KINDS.alert.name, gate_go: KINDS.gate_go.name, gate_red: KINDS.gate_red.name };
 function signalList(d) {
   const rows = d.signals.map((x) => {
     const who = x.ticker === 'MARKET' ? '<b>시장 전체</b>' : `<a href="#/stock/${esc(x.ticker)}">${nameTag(x.ticker, {}, esc)}</a>`;
-    return `<li class="sig-row sig-${esc(x.kind)}"><span class="sig-kind">${esc(SIGNAL_LABEL[x.kind] || x.kind)}</span> ${who}${x.rule ? ` <span class="muted">${esc(x.rule)}</span>` : ''}</li>`;
+    const rule = sigRule(x);
+    return `<li class="sig-row sig-${esc(x.kind)}${x.deep_value ? ' sig-deep' : ''}"><span class="sig-kind">${esc(x.deep_value ? '딥 밸류 후보' : SIGNAL_LABEL[x.kind] || x.kind)}</span> ${who}${rule ? ` <span class="muted">${esc(rule)}</span>` : ''}</li>`;
   }).join('');
   return `<ul class="sig-list">${rows}</ul>${d.signals_note ? `<p class="small muted">${esc(d.signals_note)}</p>` : ''}<a class="more-link small-link" href="#/signals">앱의 신호 채점 보기${icon('chev-r')}</a>`;
 }

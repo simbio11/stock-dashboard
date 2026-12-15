@@ -13,8 +13,11 @@
     "collection_failures": [
       "유튜브 STT: DLL 로드 접근 거부"
     ],
-    "data_notes": "미국 지수·개별종목·금리·HYG/IEF·VIX = **직전 정규장(12/11 금) Yahoo 실시간 종가 기준**. 지수선물·금·WTI·달러·BTC = **12/14 09:04~09:07 KST 실시간 호가**. 코스피·코스닥 = **12/14 09:07 KST 네이버 금융 장중**(전일 12/11 종가 5,064.32 / 707.88 대비). TradingView 위젯은 약 15분 지연."
+    "data_notes": "미국 지수·개별종목·금리·HYG/IEF·VIX = **직전 정규장(12/11 금) Yahoo 실시간 종가 기준**. 지수선물·금·WTI·달러·BTC = **12/14 09:04~09:07 KST 실시간 호가**. 코스피·코스닥 = **12/14 09:07 KST 네이버 금융 장중**(전일 12/11 종가 5,064.32 / 707.88 대비). TradingView 위젯은 약 15분 지연.",
+    "updated": "2026-12-14 23:25 KST · 밸류에이션·고점/바닥 레이더·마스터·신호 표만 23:15 KST 재수집, 나머지는 09:07 KST",
+    "updated_at": "2026-12-14T23:17:59+09:00"
   },
+  "final_action": "SPLIT_BUY",
   "summary": "직전 거래일(12/11 금) 미장은 미 하원의 이란 전쟁 중단 결의와 이스라엘 네타냐후 총리 실각으로 **WTI 유가가 $76.95(−6.06%)** 급락하고 미 상원이 임시예산안을 **82–14**로 통과시켜 셧다운을 회피한 가운데, 반도체(**필라델피아 반도체 +4.24% · AVGO +8.72% · MU +6.62%**)와 **META(+5.85%)** 가 반등하며 **나스닥 +1.09% · S&P 500 +0.28%** 로 마감했습니다. 오늘 밤(12/14 월)은 미국 공식 거시지표가 비어 있는 대신 **무살렘 세인트루이스 연은 총재 발언(22:30 KST) · 백악관 리사 쿡 연준 이사 청문회 · 마이애미 G20 개막(트럼프·시진핑 회담 주목) · 장후 오라클(ORCL) 실적(06:05 KST경)** 이 대기하며, 장세 판정 기록의 오늘 행동 코드 **`SPLIT_BUY`**(게이트 매수기회 — 신규 위험자산 분할 매수 허용, 추격 금지)에 맞춰 지지 확인 종목만 선별 대응합니다.",
   "indicators": [
     {
@@ -147,7 +150,7 @@
       "signal": "yellow",
       "label": "매수기회"
     },
-    "action": "게이트 매수기회 — 신규 위험자산 **분할 매수 허용**(추격 금지)",
+    "action": "게이트 매수기회 · 체온계 +2점 · 신용 🟡 주의(하위등급 확대 · HY 3.76%) ⓘ **최종 행동:** `SPLIT_BUY` — 게이트 매수기회가 우선, 신용 주의라 1회 금액은 절반",
     "action_code": "SPLIT_BUY",
     "notes": []
   },
@@ -226,7 +229,7 @@
               "9,167.84",
               "🔴 **+4.24%**",
               "VIX",
-              "23.25",
+              "23.25(09:07)",
               "🔵 **−11.36%**"
             ]
           ]
@@ -602,7 +605,7 @@
     "legend": null,
     "extra": null,
     "price_date": "2026-12-11",
-    "footnote": "(가격 2026-12-11 종가 · VAL=코스트 분포 70% 레인지 하단 · ATR14=달러)",
+    "footnote": "가격 기준일: 2026-12-11 (정규장 종가) · VAL=코스트 분포 70% 레인지 하단 · ATR14=달러 · 손절선=VAL −3%",
     "rows": [
       {
         "ticker": "PG",
@@ -612,6 +615,8 @@
         "val": 139.31,
         "val_gap_pct": 24.2,
         "atr14": 2.42,
+        "prev_close": 173.73,
+        "vah": 157.25,
         "valuation": "고평가",
         "valuation_type": "over",
         "flow": null,
@@ -619,7 +624,7 @@
         "resistance": [],
         "action": "⚠️ VAL +24.2% — 추격 금지",
         "action_type": "hold",
-        "stop": null
+        "stop": 135.13
       },
       {
         "ticker": "WMT",
@@ -629,6 +634,8 @@
         "val": 102.43,
         "val_gap_pct": 21.2,
         "atr14": 2.63,
+        "prev_close": 124.62,
+        "vah": 124.71,
         "valuation": "고평가",
         "valuation_type": "over",
         "flow": null,
@@ -636,7 +643,7 @@
         "resistance": [],
         "action": "⚠️ VAL +21.2% — 추격 금지",
         "action_type": "hold",
-        "stop": null
+        "stop": 99.36
       },
       {
         "ticker": "COST",
@@ -646,6 +653,8 @@
         "val": 897.65,
         "val_gap_pct": 16.9,
         "atr14": 18.67,
+        "prev_close": 1066.32,
+        "vah": 1021.15,
         "valuation": "고평가",
         "valuation_type": "over",
         "flow": null,
@@ -653,7 +662,7 @@
         "resistance": [],
         "action": "⚠️ VAL +16.9% — 추격 금지",
         "action_type": "hold",
-        "stop": null
+        "stop": 870.72
       },
       {
         "ticker": "DIS",
@@ -663,6 +672,8 @@
         "val": 95.31,
         "val_gap_pct": 38.2,
         "atr14": 2.57,
+        "prev_close": 132.41,
+        "vah": 111.65,
         "valuation": "적정",
         "valuation_type": "fair",
         "flow": null,
@@ -670,7 +681,7 @@
         "resistance": [],
         "action": "⚠️ VAL +38.2% — 추격 금지",
         "action_type": "hold",
-        "stop": null
+        "stop": 92.45
       },
       {
         "ticker": "META",
@@ -680,6 +691,8 @@
         "val": 570.01,
         "val_gap_pct": 20.6,
         "atr14": 27.23,
+        "prev_close": 649.34,
+        "vah": 678.16,
         "valuation": "적정",
         "valuation_type": "fair",
         "flow": null,
@@ -687,7 +700,7 @@
         "resistance": [],
         "action": "⚠️ VAL +20.6% — 추격 금지",
         "action_type": "hold",
-        "stop": null
+        "stop": 552.91
       },
       {
         "ticker": "NBIS",
@@ -697,14 +710,16 @@
         "val": 82.95,
         "val_gap_pct": 1.6,
         "atr14": 11.5,
-        "valuation": "적정",
-        "valuation_type": "fair",
+        "prev_close": 90.23,
+        "vah": 107.47,
+        "valuation": "보류(적자·PER 없음)",
+        "valuation_type": "skip",
         "flow": null,
         "support": [],
         "resistance": [],
         "action": "✅ VAL 지지 — 분할 매수 가능",
         "action_type": "buy",
-        "stop": null
+        "stop": 80.46
       },
       {
         "ticker": "MCD",
@@ -714,6 +729,8 @@
         "val": 239.52,
         "val_gap_pct": 18.5,
         "atr14": 5.07,
+        "prev_close": 283.32,
+        "vah": 288.29,
         "valuation": "고평가",
         "valuation_type": "over",
         "flow": null,
@@ -721,7 +738,7 @@
         "resistance": [],
         "action": "⚠️ VAL +18.5% — 추격 금지",
         "action_type": "hold",
-        "stop": null
+        "stop": 232.33
       },
       {
         "ticker": "HD",
@@ -731,6 +748,8 @@
         "val": 307.27,
         "val_gap_pct": 12.6,
         "atr14": 7.98,
+        "prev_close": 345.15,
+        "vah": 359.48,
         "valuation": "고평가",
         "valuation_type": "over",
         "flow": null,
@@ -738,7 +757,7 @@
         "resistance": [],
         "action": "⚠️ VAL +12.6% — 추격 금지",
         "action_type": "hold",
-        "stop": null
+        "stop": 298.05
       },
       {
         "ticker": "AMZN",
@@ -748,6 +767,8 @@
         "val": 237.02,
         "val_gap_pct": 6.5,
         "atr14": 8.53,
+        "prev_close": 249.89,
+        "vah": 272.73,
         "valuation": "적정",
         "valuation_type": "fair",
         "flow": null,
@@ -755,7 +776,7 @@
         "resistance": [],
         "action": "⏳ VAL +6.5% — 눌림 대기",
         "action_type": "wait",
-        "stop": null
+        "stop": 229.91
       },
       {
         "ticker": "COP",
@@ -765,6 +786,8 @@
         "val": 114.04,
         "val_gap_pct": 12.6,
         "atr14": 3.43,
+        "prev_close": 135.2,
+        "vah": 142.1,
         "valuation": "적정",
         "valuation_type": "fair",
         "flow": null,
@@ -772,7 +795,7 @@
         "resistance": [],
         "action": "⚠️ VAL +12.6% — 추격 금지",
         "action_type": "hold",
-        "stop": null
+        "stop": 110.62
       },
       {
         "ticker": "SLB",
@@ -782,14 +805,16 @@
         "val": 46.29,
         "val_gap_pct": -4.7,
         "atr14": 1.58,
+        "prev_close": 46.58,
+        "vah": 53.76,
         "valuation": "적정",
         "valuation_type": "fair",
         "flow": null,
         "support": [],
         "resistance": [],
-        "action": "❌ VAL 이탈",
+        "action": "❌ VAL -4.7% 이탈 — 신규 금지",
         "action_type": "alert",
-        "stop": null
+        "stop": 44.9
       },
       {
         "ticker": "CVX",
@@ -799,6 +824,8 @@
         "val": 179.49,
         "val_gap_pct": 10.6,
         "atr14": 4.38,
+        "prev_close": 210.08,
+        "vah": 215.48,
         "valuation": "저평가",
         "valuation_type": "under",
         "flow": null,
@@ -806,7 +833,7 @@
         "resistance": [],
         "action": "⚠️ VAL +10.6% — 추격 금지",
         "action_type": "hold",
-        "stop": null
+        "stop": 174.1
       },
       {
         "ticker": "AVGO",
@@ -816,6 +843,8 @@
         "val": 306.93,
         "val_gap_pct": 14.3,
         "atr14": 18.28,
+        "prev_close": 322.66,
+        "vah": 382.88,
         "valuation": "저평가",
         "valuation_type": "under",
         "flow": null,
@@ -823,7 +852,7 @@
         "resistance": [],
         "action": "⚠️ VAL +14.3% — 추격 금지",
         "action_type": "hold",
-        "stop": null
+        "stop": 297.73
       },
       {
         "ticker": "MU",
@@ -833,6 +862,8 @@
         "val": 652.24,
         "val_gap_pct": 16.0,
         "atr14": 65.56,
+        "prev_close": 709.77,
+        "vah": 945.01,
         "valuation": "저평가",
         "valuation_type": "under",
         "flow": null,
@@ -840,7 +871,7 @@
         "resistance": [],
         "action": "⚠️ VAL +16.0% — 추격 금지",
         "action_type": "hold",
-        "stop": null
+        "stop": 632.67
       },
       {
         "ticker": "SMCI",
@@ -850,14 +881,16 @@
         "val": 21.35,
         "val_gap_pct": 1.1,
         "atr14": 1.97,
-        "valuation": "저평가",
-        "valuation_type": "under",
+        "prev_close": 22.37,
+        "vah": 28.0,
+        "valuation": "보류(EPS 왜곡)",
+        "valuation_type": "skip",
         "flow": null,
         "support": [],
         "resistance": [],
         "action": "✅ VAL 지지 — 분할 매수 가능",
         "action_type": "buy",
-        "stop": null
+        "stop": 20.71
       },
       {
         "ticker": "NVDA",
@@ -867,14 +900,16 @@
         "val": 162.71,
         "val_gap_pct": -21.6,
         "atr14": 11.29,
+        "prev_close": 125.57,
+        "vah": 231.42,
         "valuation": "저평가",
         "valuation_type": "under",
         "flow": null,
         "support": [],
         "resistance": [],
-        "action": "❌ VAL 이탈",
+        "action": "❌ VAL -21.6% 이탈 — 신규 금지",
         "action_type": "alert",
-        "stop": null
+        "stop": 157.83
       },
       {
         "ticker": "MSFT",
@@ -884,6 +919,8 @@
         "val": 356.2,
         "val_gap_pct": 23.5,
         "atr14": 15.64,
+        "prev_close": 441.6,
+        "vah": 490.92,
         "valuation": "저평가",
         "valuation_type": "under",
         "flow": null,
@@ -891,7 +928,7 @@
         "resistance": [],
         "action": "⚠️ VAL +23.5% — 추격 금지",
         "action_type": "hold",
-        "stop": null
+        "stop": 345.51
       },
       {
         "ticker": "AAPL",
@@ -901,6 +938,8 @@
         "val": 282.56,
         "val_gap_pct": 19.9,
         "atr14": 7.04,
+        "prev_close": 341.43,
+        "vah": 358.87,
         "valuation": "고평가",
         "valuation_type": "over",
         "flow": null,
@@ -908,7 +947,7 @@
         "resistance": [],
         "action": "⚠️ VAL +19.9% — 추격 금지",
         "action_type": "hold",
-        "stop": null
+        "stop": 274.08
       },
       {
         "ticker": "JPM",
@@ -918,6 +957,8 @@
         "val": 298.04,
         "val_gap_pct": 1.6,
         "atr14": 7.27,
+        "prev_close": 303.18,
+        "vah": 345.38,
         "valuation": "적정",
         "valuation_type": "fair",
         "flow": null,
@@ -925,7 +966,7 @@
         "resistance": [],
         "action": "✅ VAL 지지 — 분할 매수 가능",
         "action_type": "buy",
-        "stop": null
+        "stop": 289.1
       },
       {
         "ticker": "LLY",
@@ -935,6 +976,8 @@
         "val": 918.19,
         "val_gap_pct": 49.7,
         "atr14": 37.88,
+        "prev_close": 1369.98,
+        "vah": 1240.97,
         "valuation": "고평가",
         "valuation_type": "over",
         "flow": null,
@@ -942,7 +985,7 @@
         "resistance": [],
         "action": "⚠️ VAL +49.7% — 추격 금지",
         "action_type": "hold",
-        "stop": null
+        "stop": 890.64
       },
       {
         "ticker": "XOM",
@@ -952,14 +995,16 @@
         "val": 144.17,
         "val_gap_pct": 5.8,
         "atr14": 3.33,
-        "valuation": "적정",
-        "valuation_type": "fair",
+        "prev_close": 161.01,
+        "vah": 169.41,
+        "valuation": "저평가",
+        "valuation_type": "under",
         "flow": null,
         "support": [],
         "resistance": [],
         "action": "⏳ VAL +5.8% — 눌림 대기",
         "action_type": "wait",
-        "stop": null
+        "stop": 139.84
       },
       {
         "ticker": "CAT",
@@ -969,14 +1014,16 @@
         "val": 607.05,
         "val_gap_pct": -12.7,
         "atr14": 23.39,
+        "prev_close": 530.2,
+        "vah": 960.39,
         "valuation": "저평가",
         "valuation_type": "under",
         "flow": null,
         "support": [],
         "resistance": [],
-        "action": "❌ VAL 이탈",
+        "action": "❌ VAL -12.7% 이탈 — 신규 금지",
         "action_type": "alert",
-        "stop": null
+        "stop": 588.83
       },
       {
         "ticker": "NEM",
@@ -986,6 +1033,8 @@
         "val": 103.49,
         "val_gap_pct": 4.5,
         "atr14": 4.44,
+        "prev_close": 107.53,
+        "vah": 129.47,
         "valuation": "적정",
         "valuation_type": "fair",
         "flow": null,
@@ -993,7 +1042,7 @@
         "resistance": [],
         "action": "⏳ VAL +4.5% — 눌림 대기",
         "action_type": "wait",
-        "stop": null
+        "stop": 100.38
       },
       {
         "ticker": "KO",
@@ -1003,6 +1052,8 @@
         "val": 78.92,
         "val_gap_pct": 19.3,
         "atr14": 1.7,
+        "prev_close": 95.18,
+        "vah": 99.73,
         "valuation": "고평가",
         "valuation_type": "over",
         "flow": null,
@@ -1010,7 +1061,7 @@
         "resistance": [],
         "action": "⚠️ VAL +19.3% — 추격 금지",
         "action_type": "hold",
-        "stop": null
+        "stop": 76.56
       },
       {
         "ticker": "RKLB",
@@ -1020,14 +1071,16 @@
         "val": 49.38,
         "val_gap_pct": 13.1,
         "atr14": 4.17,
-        "valuation": "적정",
-        "valuation_type": "fair",
+        "prev_close": 56.67,
+        "vah": 71.15,
+        "valuation": "보류(적자·PER 없음)",
+        "valuation_type": "skip",
         "flow": null,
         "support": [],
         "resistance": [],
         "action": "⚠️ VAL +13.1% — 추격 금지",
         "action_type": "hold",
-        "stop": null
+        "stop": 47.9
       },
       {
         "ticker": "MSTR",
@@ -1037,6 +1090,8 @@
         "val": 60.13,
         "val_gap_pct": 0.1,
         "atr14": 7.29,
+        "prev_close": 64.33,
+        "vah": 88.64,
         "valuation": "보류(EPS 왜곡)",
         "valuation_type": "skip",
         "flow": null,
@@ -1044,7 +1099,7 @@
         "resistance": [],
         "action": "✅ VAL 지지 — 분할 매수 가능",
         "action_type": "buy",
-        "stop": null
+        "stop": 58.33
       },
       {
         "ticker": "QLD",
@@ -1054,6 +1109,8 @@
         "val": 67.48,
         "val_gap_pct": 2.4,
         "atr14": 3.94,
+        "prev_close": 67.44,
+        "vah": 72.35,
         "valuation": null,
         "valuation_type": null,
         "flow": null,
@@ -1061,7 +1118,7 @@
         "resistance": [],
         "action": "✅ VAL 지지 — 분할 매수 가능",
         "action_type": "buy",
-        "stop": null
+        "stop": 65.45
       },
       {
         "ticker": "QQQ",
@@ -1071,6 +1128,8 @@
         "val": 633.32,
         "val_gap_pct": 1.1,
         "atr14": 18.23,
+        "prev_close": 632.6,
+        "vah": 654.05,
         "valuation": null,
         "valuation_type": null,
         "flow": null,
@@ -1078,7 +1137,7 @@
         "resistance": [],
         "action": "✅ VAL 지지 — 분할 매수 가능",
         "action_type": "buy",
-        "stop": null
+        "stop": 614.32
       },
       {
         "ticker": "SPY",
@@ -1088,6 +1147,8 @@
         "val": 701.64,
         "val_gap_pct": 0.5,
         "atr14": 13.28,
+        "prev_close": 703.5,
+        "vah": 724.49,
         "valuation": null,
         "valuation_type": null,
         "flow": null,
@@ -1095,7 +1156,7 @@
         "resistance": [],
         "action": "✅ VAL 지지 — 분할 매수 가능",
         "action_type": "buy",
-        "stop": null
+        "stop": 680.59
       },
       {
         "ticker": "SGOV",
@@ -1105,14 +1166,16 @@
         "val": 100.47,
         "val_gap_pct": 0.1,
         "atr14": 0.04,
+        "prev_close": 100.5,
+        "vah": 100.61,
         "valuation": null,
         "valuation_type": null,
         "flow": null,
         "support": [],
         "resistance": [],
-        "action": "✅ VAL 지지 — 분할 매수 가능",
-        "action_type": "buy",
-        "stop": null
+        "action": "💵 현금성 — 신호 제외",
+        "action_type": "hold",
+        "stop": 97.46
       }
     ]
   },
@@ -1950,8 +2013,7 @@
     "basis": "QQQ"
   },
   "signal_review": [
-    "직전 거래일(2026-12-11) 장세 점수 **+2** 기록 이후 **QQQ가 +1.26%($632.60 → $640.57)** 반등하며 1일차 상승을 기록했습니다.",
-    "2026-12-12(토) 첫 기록된 **`SPLIT_BUY`**(매수기회) 행동 코드는 주말 휴장으로 아직 거래일이 경과하지 않아 미결산 상태이며, 오늘 밤(12/14) 종가 기준으로 1일차 첫 채점이 반영됩니다."
+    "지난주 금요일(12/11) 브리핑에는 개별 신호 목록이 없었고, **신호 로그를 12/14부터 남기기 시작**했어요 → 오늘부터 매일 채점 표가 쌓입니다. 위 12/11 QQQ 행은 행동 코드(`SPLIT_BUY`) 기준 채점이에요."
   ],
   "signals": [
     {
@@ -1963,30 +2025,49 @@
       "rule": "게이트 매수기회 — 신규 위험자산 분할 매수 허용(추격 금지)"
     },
     {
+      "level": 82.95,
+      "level_name": "VAL",
       "id": "2026-12-14-NBIS-buy",
       "date": "2026-12-14",
       "ticker": "NBIS",
       "kind": "buy",
       "price": 84.29,
-      "rule": "VAL 지지 + 밸류 적정 — 분할 매수 구간"
+      "rule": "VAL 지지 — 분할 매수 구간 · 밸류 보류"
     },
     {
+      "level": 46.29,
+      "level_name": "VAL",
+      "id": "2026-12-14-SLB-alert",
+      "date": "2026-12-14",
+      "ticker": "SLB",
+      "kind": "alert",
+      "price": 44.11,
+      "rule": "VAL 대비 -4.7% 이탈 — 신규 금지"
+    },
+    {
+      "level": 21.35,
+      "level_name": "VAL",
       "id": "2026-12-14-SMCI-buy",
       "date": "2026-12-14",
       "ticker": "SMCI",
       "kind": "buy",
       "price": 21.58,
-      "rule": "VAL 지지 + 밸류 ⚠️ 보류(EPS 왜곡) — 분할 매수 구간"
+      "rule": "VAL 지지 — 분할 매수 구간 · 밸류 보류"
     },
     {
+      "level": 162.71,
+      "level_name": "VAL",
       "id": "2026-12-14-NVDA-alert",
       "date": "2026-12-14",
       "ticker": "NVDA",
       "kind": "alert",
       "price": 127.53,
-      "rule": "VAL 대비 -21.6% — 신규 금지"
+      "rule": "딥 밸류 후보 — VAL 대비 -21.6% 이탈 + 🟢 저평가 · 분할 1차 소액 검토",
+      "deep_value": true
     },
     {
+      "level": 298.04,
+      "level_name": "VAL",
       "id": "2026-12-14-JPM-buy",
       "date": "2026-12-14",
       "ticker": "JPM",
@@ -1995,30 +2076,49 @@
       "rule": "VAL 지지 + 밸류 적정 — 분할 매수 구간"
     },
     {
+      "level": 607.05,
+      "level_name": "VAL",
+      "id": "2026-12-14-CAT-alert",
+      "date": "2026-12-14",
+      "ticker": "CAT",
+      "kind": "alert",
+      "price": 530.0,
+      "rule": "딥 밸류 후보 — VAL 대비 -12.7% 이탈 + 🟢 저평가 · 분할 1차 소액 검토",
+      "deep_value": true
+    },
+    {
+      "level": 60.13,
+      "level_name": "VAL",
       "id": "2026-12-14-MSTR-buy",
       "date": "2026-12-14",
       "ticker": "MSTR",
       "kind": "buy",
       "price": 60.16,
-      "rule": "VAL 지지 + 밸류 ⚠️ 보류(EPS 왜곡) — 분할 매수 구간"
+      "rule": "VAL 지지 — 분할 매수 구간 · 밸류 보류"
     },
     {
+      "level": 67.48,
+      "level_name": "VAL",
       "id": "2026-12-14-QLD-buy",
       "date": "2026-12-14",
       "ticker": "QLD",
       "kind": "buy",
       "price": 69.11,
-      "rule": "VAL 재안착 — 5거래일 내 종가 회복(이탈→복귀) · 분할 매수"
+      "rule": "VAL 재안착 — 5거래일 내 종가 회복 · 분할 매수 · 12/18까지"
     },
     {
+      "level": 633.32,
+      "level_name": "VAL",
       "id": "2026-12-14-QQQ-buy",
       "date": "2026-12-14",
       "ticker": "QQQ",
       "kind": "buy",
       "price": 640.57,
-      "rule": "VAL 재안착 — 5거래일 내 종가 회복(이탈→복귀) · 분할 매수"
+      "rule": "VAL 재안착 — 5거래일 내 종가 회복 · 분할 매수 · 12/18까지"
     },
     {
+      "level": 701.64,
+      "level_name": "VAL",
       "id": "2026-12-14-SPY-buy",
       "date": "2026-12-14",
       "ticker": "SPY",
@@ -2034,7 +2134,7 @@
       "ticker": "PG",
       "kind": "take_profit",
       "price": 173.06,
-      "rule": "코스트 상단(VAH 157.25) 도달 — 보유 시 분할 익절 검토"
+      "rule": "코스트 상단 도달 — 보유 시 분할 익절 검토"
     },
     {
       "level": 1021.15,
@@ -2044,7 +2144,7 @@
       "ticker": "COST",
       "kind": "take_profit",
       "price": 1048.88,
-      "rule": "코스트 상단(VAH 1,021.15) 도달 — 보유 시 분할 익절 검토"
+      "rule": "코스트 상단 도달 — 보유 시 분할 익절 검토"
     },
     {
       "level": 111.65,
@@ -2054,7 +2154,7 @@
       "ticker": "DIS",
       "kind": "take_profit",
       "price": 131.7,
-      "rule": "코스트 상단(VAH 111.65) 도달 — 보유 시 분할 익절 검토"
+      "rule": "코스트 상단 도달 — 보유 시 분할 익절 검토"
     },
     {
       "level": 678.16,
@@ -2064,7 +2164,7 @@
       "ticker": "META",
       "kind": "take_profit",
       "price": 687.34,
-      "rule": "코스트 상단(VAH 678.16) 도달 — 보유 시 분할 익절 검토"
+      "rule": "코스트 상단 도달 — 보유 시 분할 익절 검토"
     },
     {
       "level": 1240.97,
@@ -2074,10 +2174,9 @@
       "ticker": "LLY",
       "kind": "take_profit",
       "price": 1374.86,
-      "rule": "코스트 상단(VAH 1,240.97) 도달 — 보유 시 분할 익절 검토"
+      "rule": "코스트 상단 도달 — 보유 시 분할 익절 검토"
     }
   ],
-  "signals_note": "take_profit은 계좌 평단 미입력이라 코스트 상단(VAH) 도달 기준으로만 생성 · 평단·수량 입력 시 평단 기준으로 교체 · buy에는 VAL 재안착(5일 내 종가 회복)이 일반 지지보다 우선 적용",
   "valuation": {
     "rows": [
       {
@@ -2231,8 +2330,8 @@
         "analyst": "buy",
         "analyst_count": 24,
         "roe_pct": null,
-        "verdict": "적정",
-        "verdict_type": "fair"
+        "verdict": "보류(적자·PER 없음)",
+        "verdict_type": "skip"
       },
       {
         "ticker": "RKLB",
@@ -2242,8 +2341,8 @@
         "analyst": "buy",
         "analyst_count": 22,
         "roe_pct": null,
-        "verdict": "적정",
-        "verdict_type": "fair"
+        "verdict": "보류(적자·PER 없음)",
+        "verdict_type": "skip"
       },
       {
         "ticker": "JPM",
@@ -2367,9 +2466,9 @@
         "verdict_type": "over"
       }
     ],
-    "summary": "🟢 저평가 7 · ▫️ 적정 11 · 🔴 고평가 8 (총 26종목) — 판정은 점수 순위(상위·하위 1/3) 기준",
-    "source": "출처: Webull 애널리스트 컨센서스·목표주가·최근 분기 실적 · 2026-12-14 22:46 KST · 애널 목표가는 낙관 편향이 있어 상대 순위로 판정",
-    "as_of": "2026-12-14 22:46"
+    "summary": "🟢 저평가 7 · ▫️ 적정 7 · ⚠️ 보류 4 · 🔴 고평가 8 (총 26종목) — 판정은 점수 순위(상위·하위 1/3) 기준",
+    "source": "출처: Webull 애널리스트 컨센서스·목표주가·최근 분기 실적 · 2026-12-14 23:15 KST · PER·목표가 여력은 Webull 최근 종가 기준 · 애널 목표가는 낙관 편향이 있어 상대 순위로 판정",
+    "as_of": "2026-12-14 23:15"
   },
   "radar": {
     "axes": [
@@ -2382,7 +2481,7 @@
       },
       {
         "axis": "변동성",
-        "value": "VIX 23.68 · VIX/VIX3M 0.98 · VVIX 106.2",
+        "value": "VIX 23.41(12/14 23:15) · VIX/VIX3M 0.97 · VVIX 106.2",
         "verdict": "고점 경계",
         "verdict_type": "top",
         "reason": "VVIX 106.2 — 100 이상"
@@ -2403,7 +2502,7 @@
       },
       {
         "axis": "채권변동성(MOVE)",
-        "value": "MOVE 87.6",
+        "value": "MOVE 93.1",
         "verdict": "중립",
         "verdict_type": "neutral",
         "reason": "규칙 미충족"
@@ -2416,10 +2515,14 @@
       {
         "type": "top",
         "text": "변동성: VVIX 106.2 — 100 이상"
+      },
+      {
+        "type": "bottom",
+        "text": "없음"
       }
     ],
-    "source": "출처: FRED T10Y2Y·T10Y3M·BAMLH0A0HYM2·BAMLC0A0CM·BAMLH0A3HYC·BAMLC0A4CBBB·WALCL·WTREGEN·RRPONTSYD·NFCI · Yahoo ^VIX·^VIX3M·^VVIX·^MOVE · 2026-12-14 22:40 KST",
-    "as_of": "2026-12-14 22:40"
+    "source": "출처: FRED T10Y2Y·T10Y3M·BAMLH0A0HYM2·BAMLC0A0CM·BAMLH0A3HYC·BAMLC0A4CBBB·WALCL·WTREGEN·RRPONTSYD·NFCI · Yahoo ^VIX·^VIX3M·^VVIX·^MOVE · 2026-12-14 23:15 KST",
+    "as_of": "2026-12-14 23:15"
   },
   "pullback_candidates": {
     "note": null,
@@ -2446,7 +2549,7 @@
         "profit_zone": "0%",
         "m1": "-47.4%",
         "volatility": "107%",
-        "verdict": "⚠️ 보류(EPS 왜곡)"
+        "verdict": "✅ VAL 지지 — 분할 매수 가능"
       },
       {
         "ticker": "GS",

@@ -411,17 +411,69 @@ def parse_signals(sig_lines: list[str], date: str, rows: list[dict]) -> tuple[li
             notes.append(plain(clean(nm.group(1))))
             rest = rest[: nm.start()]
         lv = re.search(r"\b(VAH|VAL)\s*([\d,]+(?:\.\d+)?)", unescape(rest))
+        # 12/14 밤부터: "기준가 84.40 · VAL 82.95 — 규칙"
+        bp = re.match(r"^\s*기준가\s*([\d,]+(?:\.\d+)?)\s*(?:·\s*(?:VAH|VAL)\s*[\d,]+(?:\.\d+)?)?\s*[—–-]\s*", unescape(rest))
+        base = num(bp.group(1)) if bp else None
+        if bp:
+            rest = unescape(rest)[bp.end():]
+        deep = "딥 밸류" in rest
         out.append({
             **({"level": num(lv.group(2)), "level_name": lv.group(1)} if lv else {}),
             "id": f"{date}-{ticker}-{kind}",
             "date": date,
             "ticker": ticker,
             "kind": kind,
-            "price": price.get(ticker),
+            "price": base if base is not None else price.get(ticker),
             "rule": plain(clean(rest)) or None,
+            **({"deep_value": True} if deep else {}),
         })
     return out, ("; ".join(notes) or None)
 
+
+
+def parse_signal_scores(sec_lines: list[str]) -> list[dict] | None:
+    """'🧾 어제 신호 채점' 표: 신호일 | 종목 | 종류 | 기준가 | 오늘 종가 | 등락 | 결과."""
+    tbl = next((b for b in parse_blocks(sec_lines) if b["type"] == "table"), None)
+    if not tbl:
+        return None
+    cols = [plain(c) for c in tbl["columns"]]
+    if "종목" not in cols or "결과" not in cols:
+        return None
+    out = []
+    for r in tbl["rows"]:
+        c = {k: plain(r[i]) if i < len(r) else "" for i, k in enumerate(cols)}
+        res = c.get("결과", "")
+        if not re.search(r"[A-Za-z]", c["종목"]):
+            continue  # "—" 같은 빈 줄
+        out.append({"date": c.get("신호일") or None, "ticker": c["종목"], "kind": c.get("종류", "").replace("\\_", "_") or None,
+                    "price": num(c.get("기준가", "")), "close": num(c.get("오늘 종가", "")),
+                    "change_pct": pct_num(c.get("등락", "")),
+                    "result": "hit" if "맞" in res else "miss" if "틀" in res else None})
+    return out or None
+
+
+def parse_app_data(sec_lines: list[str] | None) -> dict | None:
+    """'📦 앱용 데이터' 의 ```json 블록. 앱이 쓰는 몇 칸만 꺼낸다(본문과 겹치는 신호·가격은 본문을 쓴다)."""
+    if not sec_lines:
+        return None
+    t = unescape("\n".join(sec_lines))
+    m = re.search(r"```json\s*\n(.*?)\n```", t, re.S)
+    if not m:
+        return None
+    try:
+        raw = json.loads(m.group(1).replace("\\_", "_"))
+    except ValueError:
+        return None
+    if not isinstance(raw, dict):
+        return None
+    out = {}
+    for k in ("updated_at", "price_date", "final_action"):
+        if isinstance(raw.get(k), str):
+            out[k] = raw[k]
+    v = raw.get("vix")
+    if isinstance(v, dict) and isinstance(v.get("value"), (int, float)):
+        out["vix"] = {"value": v["value"], "as_of": v.get("as_of") if isinstance(v.get("as_of"), str) else None}
+    return out or None
 
 
 def parse_beta(sec_lines: list[str]) -> dict:
@@ -499,9 +551,12 @@ def master_row_v2(cols: list[str], r: list[str]) -> dict:
             "price": num(plain(cell.get("현재가", ""))), "change_pct": pct_num(cell.get("전일비", "")),
             "val": num(plain(cell.get("VAL", ""))), "val_gap_pct": pct_num(cell.get("VAL 대비", "")),
             "atr14": num(plain(cell.get("ATR14", ""))),
+            **({"prev_close": num(plain(cell["전일 종가"]))} if "전일 종가" in cell else {}),
+            **({"vah": num(plain(cell["VAH"]))} if "VAH" in cell else {}),
             **valuation_cell(cell.get("밸류")),
             "flow": None, "support": [], "resistance": [],
-            "action": action, "action_type": verdict_type(action), "stop": None}
+            "action": action, "action_type": verdict_type(action),
+            "stop": num(plain(cell["손절선"])) if "손절선" in cell else None}
 
 
 VALUATION_TYPES = (("저평가", "under"), ("고평가", "over"), ("보류", "skip"), ("적정", "fair"))
@@ -608,7 +663,7 @@ def parse_radar(sec_lines: list[str]) -> dict | None:
             "overall_note": overall_note, "flags": flags, "source": source, "as_of": as_of}
 
 
-def parse_master_table(tbl: dict) -> dict:
+def parse_master_table(tbl: dict, lines: list[str] | None = None) -> dict:
     """표 머리로 옛 모양(지지/저항·손절)과 새 모양(섹터·VAL·ATR14)을 가른다.
     새 모양은 표 마지막 줄 *(가격 YYYY-MM-DD 종가 · …)* 에서 가격 기준일을 읽는다."""
     cols = [plain(c) for c in tbl["columns"]]
@@ -623,6 +678,13 @@ def parse_master_table(tbl: dict) -> dict:
                     price_date = m.group(1)
                 continue
             rows.append(master_row_v2(cols, r))
+        # 12/14 밤부터: 표 위 한 줄 "가격 기준일: YYYY-MM-DD (정규장 종가) · …"
+        for ln in lines or []:
+            u = plain(clean(unescape(ln)))
+            m = re.match(r"^가격 기준일:\s*(\d{4}-\d{2}-\d{2})", u)
+            if m:
+                price_date, foot = m.group(1), foot or u
+                break
         return {"price_date": price_date, "footnote": foot, "rows": rows}
     return {"rows": [master_row(r) for r in tbl["rows"]]}
 
@@ -814,7 +876,11 @@ def daily(md: str) -> dict:
     _, kr_lines = find("🇰🇷 국장 한 줄")
     _, pt_lines = find("💡 오늘의 투자 포인트")
 
-    mt = parse_master_table(mt_tbl)
+    mt = parse_master_table(mt_tbl, mt_lines)
+    app_data = parse_app_data(find_any("📦 앱용 데이터"))
+    if app_data and not mt.get("price_date") and app_data.get("price_date"):
+        mt["price_date"] = app_data["price_date"]
+    updated = next((clean(unescape(ln).lstrip("> ").split("갱신:", 1)[1]) for ln in head if "갱신:" in unescape(ln)), None)
     signals, signals_note = parse_signals(sig_lines, date, mt["rows"]) if sig_lines else ([], None)
 
     return {
@@ -823,7 +889,10 @@ def daily(md: str) -> dict:
         "date": date,
         "weekday": wd,
         "meta": {"title": clean(title_line[2:]), "sources": parse_frontmatter_sources(lines),
-                 "collection_failures": failures, "data_notes": notes},
+                 "collection_failures": failures, "data_notes": notes,
+                 **({"updated": updated} if updated else {}),
+                 **({"updated_at": app_data["updated_at"]} if app_data and app_data.get("updated_at") else {})},
+        **({"final_action": app_data["final_action"]} if app_data and app_data.get("final_action") else {}),
         "summary": summary,
         "indicators": indicators,
         "indicators_extra": extra,
@@ -842,6 +911,7 @@ def daily(md: str) -> dict:
         "news": parse_news(news_lines),
         "beta": parse_beta(beta_lines) if beta_lines else None,
         **({"signal_review": [it for b in parse_blocks(review_lines) if b["type"] == "bullets" for it in b["items"]]} if review_lines else {}),
+        **({"signal_scores": sc} if review_lines and (sc := parse_signal_scores(review_lines)) else {}),
         **({"signals": signals} if sig_lines else {}),
         **({"signals_note": signals_note} if signals_note else {}),
         **({"valuation": v} if val_lines and (v := parse_valuation(val_lines)) else {}),
