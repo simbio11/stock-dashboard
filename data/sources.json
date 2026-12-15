@@ -1,4 +1,24 @@
 {
+  "briefing/2026-12-07": {
+    "drive_created": "2026-12-07T00:10:26.297Z",
+    "drive_modified": "2026-12-07T00:10:31.920Z"
+  },
+  "briefing/2026-12-08": {
+    "drive_created": "2026-12-08T00:12:08.730Z",
+    "drive_modified": "2026-12-08T00:12:13.671Z"
+  },
+  "briefing/2026-12-09": {
+    "drive_created": "2026-12-09T00:12:51.032Z",
+    "drive_modified": "2026-12-09T00:12:55.733Z"
+  },
+  "briefing/2026-12-10": {
+    "drive_created": "2026-12-10T00:13:13.286Z",
+    "drive_modified": "2026-12-10T00:13:17.363Z"
+  },
+  "briefing/2026-12-11": {
+    "drive_created": "2026-12-11T00:12:14.523Z",
+    "drive_modified": "2026-12-11T00:12:17.917Z"
+  },
   "briefing/2026-12-14": {
     "drive_created": "2026-12-14T14:21:29.486Z",
     "drive_modified": "2026-12-14T14:21:34.917Z"
@@ -6,5 +26,9 @@
   "briefing/2026-12-15": {
     "drive_created": "2026-12-15T00:14:00.205Z",
     "drive_modified": "2026-12-15T00:14:07.881Z"
+  },
+  "weekly/2026-12-12": {
+    "drive_created": "2026-12-12T00:36:33.667Z",
+    "drive_modified": "2026-12-12T00:36:36.443Z"
   }
 }
