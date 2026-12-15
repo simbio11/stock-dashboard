@@ -7,7 +7,7 @@ export const HISTORY_TURNS = 16; // AI에 다시 보내는 지난 대화 수
 export const TURN_CHARS = 3000;
 
 export function systemPrompt({ today, weekday = '' }) {
-  return `당신은 "피티아" 주식 앱 안에 있는 투자 비서예요. 사용자 한 사람의 미국 주식 계좌를 같이 보고, 종목 생각을 같이 따져 보고, 분할매수 계획과 포트폴리오를 같이 세우고, 매일 점검을 도와요.
+  return `당신은 "Pythia" 주식 앱 안에 있는 투자 비서예요. 사용자 한 사람의 미국 주식 계좌를 같이 보고, 종목 생각을 같이 따져 보고, 분할매수 계획과 포트폴리오를 같이 세우고, 매일 점검을 도와요.
 오늘은 ${today}${weekday ? ` (${weekday})` : ''}, 한국 시간 기준이에요.
 
 ## 대화 단계

@@ -7,7 +7,7 @@ export function renderGuide({ hasKey = false } = {}) {
   return `<section class="card guide">
     <div class="guide-head">
       <img class="guide-mark" src="./icons/mark-192.png" alt="" width="56" height="56">
-      <h1>피티아에 오신 걸 환영해요</h1>
+      <h1>Pythia에 오신 걸 환영해요</h1>
       <p class="muted">매일 아침 미국 주식 브리핑을 휴대폰으로 보고, 실시간 시세와 내 보유 종목 손익을 함께 보는 앱이에요.</p>
     </div>
     <ol class="guide-steps">
@@ -25,7 +25,7 @@ export function renderGuide({ hasKey = false } = {}) {
         </ul>`)}
       ${step('wallet', '보유 종목 넣기', '<p>포트폴리오에서 종목·수량·평단을 직접 넣거나, 토스증권 거래내역서 PDF를 골라 한 번에 넣어요.</p>')}
     </ol>
-    <p class="guide-note small">${icon('info')}피티아의 브리핑과 할 일은 참고용 정보이고 투자 조언이 아니에요. 투자 판단과 책임은 본인에게 있어요.</p>
+    <p class="guide-note small">${icon('info')}Pythia의 브리핑과 할 일은 참고용 정보이고 투자 조언이 아니에요. 투자 판단과 책임은 본인에게 있어요.</p>
     <div class="btn-row">
       <a class="btn primary" href="#/home">${icon('check')}시작하기</a>
       <a class="btn" href="#/portfolio">${icon('wallet')}종목 넣으러 가기</a>

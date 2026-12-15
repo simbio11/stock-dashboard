@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "피티아 · Pythia",
-  "short_name": "피티아",
+  "name": "Pythia",
+  "short_name": "Pythia",
   "description": "매일 아침 주식 브리핑과 실시간 시세, 내 포트폴리오",
   "lang": "ko",
   "start_url": "./#/home",

@@ -1,4 +1,4 @@
-# 피티아 시세 중계 서버. 배포: worker/README.md 참고
+# Pythia 시세 중계 서버. 배포: worker/README.md 참고
 name = "pythia-relay"
 main = "src/index.js"
 compatibility_date = "2026-12-01"

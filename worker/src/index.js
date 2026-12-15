@@ -1,4 +1,4 @@
-// 피티아 시세 중계 서버 (Cloudflare Workers 무료 요금제용)
+// Pythia 시세 중계 서버 (Cloudflare Workers 무료 요금제용)
 // 야후 파이낸스 1분 봉에서 지수·선물·VIX·환율·종목 가격을 모아 앱에 돌려준다.
 // GET /quotes?s=^GSPC,ES=F,KRW=X  →  { updated, quotes: { "^GSPC": { price, prev, time, delay } } }
 // GET /health                    →  { ok: true }
@@ -9,7 +9,7 @@ export const MAX_SYMBOLS = 40;
 const SYMBOL_RE = /^[A-Z0-9^=.\-]{1,15}$/;
 const CACHE_SECONDS = 60;
 
-// 허용 출처: 환경 변수 ALLOWED_ORIGINS(쉼표 구분)가 있으면 그것, 없으면 피티아 사이트와 내 컴퓨터
+// 허용 출처: 환경 변수 ALLOWED_ORIGINS(쉼표 구분)가 있으면 그것, 없으면 Pythia 사이트와 내 컴퓨터
 export function allowedOrigin(origin, env = {}) {
   const list = String(env.ALLOWED_ORIGINS || 'https://simbio11.github.io,http://localhost:8080,http://127.0.0.1:8080')
     .split(',').map((s) => s.trim()).filter(Boolean);

@@ -12,7 +12,7 @@ test('manifest: 이름·시작 주소·아이콘', () => {
   assert.equal(m.display, 'standalone');
   assert.equal(m.lang, 'ko');
   assert.ok(m.start_url.startsWith('./'), 'Pages 하위 경로에서도 열리도록 상대 경로');
-  assert.equal(m.short_name, '피티아');
+  assert.equal(m.short_name, 'Pythia');
   for (const icon of m.icons) {
     assert.ok(existsSync(join(ROOT, icon.src)), icon.src);
     if (icon.type !== 'image/png') continue;

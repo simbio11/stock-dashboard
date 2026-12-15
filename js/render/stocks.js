@@ -205,7 +205,7 @@ export function renderStocks(d, filter = 'all', { sort = 'brief', favs = [], dat
       ${pinned.length ? `<h3 class="grid-label">${icon('star')}관심 종목</h3>${pinned.map(one).join('')}${rest.length ? '<h3 class="grid-label">나머지 종목</h3>' : ''}` : ''}
       ${rest.map(one).join('')}
       ${rows.length || showOutside ? '' : empty}
-      <div class="empty search-empty" hidden>찾는 종목이 없어요.</div>
+      <div class="empty search-empty" hidden>브리핑 종목 중에는 찾는 종목이 없어요.</div>
     </div>
     ${d.master_table.footnote ? para(d.master_table.footnote.replace(/^\(|\)$/g, ''), 'small muted legend') : ''}
     ${para(d.master_table.legend, 'small muted legend')}
