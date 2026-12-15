@@ -14,6 +14,7 @@ const SIG_NAME = { buy: '매수 구간', take_profit: '익절 검토', alert: '�
 import { checksList } from './checks.js';
 import { sigRule } from './briefing.js';
 import { fundCard } from '../fundamentals.js';
+import { fmtQuote, chgText } from './live-parts.js';
 
 // 내 보유: 수량·평단·손익과 내 기준 손절가. 브리핑 손절가와 따로 보여 준다.
 export function mineCard(rows = []) {
@@ -102,10 +103,10 @@ function historyList(hist) {
 
 const field = (label, v) => (v ? `<div class="kv"><span>${label}</span><div>${inline(v)}</div></div>` : '');
 
-export function renderStockDetail(d, ticker, { history = [], fav = false, date = '', mine = [], scores = [], checks = [], fund = null } = {}) {
+export function renderStockDetail(d, ticker, { history = [], fav = false, date = '', mine = [], scores = [], checks = [], fund = null, quote = null } = {}) {
   const back = `<a class="back-link" href="${date ? `#/stocks/${date}` : '#/stocks'}">${icon('back')}종목 목록</a>`;
   const r = d && d.master_table.rows.find((x) => x.ticker === ticker);
-  if (!r) return `${back}${mineCard(mine)}${card('종목', `<div class="empty">${icon('info')}<p>${esc(ticker)}은(는) 이 날 브리핑 종목표에 없어요.</p></div>`, { icon: 'star' })}`;
+  if (!r) return outsideDetail(d, ticker, { back, fav, mine, quote, fund, history, scores });
   const names = namesFrom(d);
   const name = nameOf(ticker, names);
   const stop = stopOf(r);
@@ -170,4 +171,19 @@ export function renderStockDetail(d, ticker, { history = [], fav = false, date =
   const checkCard = other.length ? card('브리핑 점검', `${checksList(other)}<p class="small muted">브리핑을 만드는 쪽에서 고쳐야 할 부분이에요. 그 전까지는 더 조심스러운 쪽을 기준으로 보세요.</p>`, { icon: 'alert', sub: '이 종목' }) : '';
   const fundBlock = fundCard(ticker, fund || { status: 'loading' }, typeof r.price === 'number' ? r.price : null);
   return `${back}${head}${checkCard}${sigCard}${mineCard(mine)}${valCard}${fundBlock}${analystCard}${themeCards}${pbCard}${betaCard}${popCard}${histCard}`;
+}
+
+// 브리핑 종목표에 없는 종목: 실시간 시세·기업 지표·차트만 (판정·VAL·신호는 브리핑 종목에만)
+function outsideDetail(d, ticker, { back, fav, mine, quote, fund, history, scores }) {
+  const name = nameOf(ticker, d ? namesFrom(d) : {});
+  const live = quote && quote.source !== 'briefing' && quote.source !== 'demo' && typeof quote.price === 'number';
+  const ch = live ? chgText(quote) : { text: '실시간 시세를 기다리는 중이에요', dir: 'flat' };
+  const head = `<section class="card detail-head xfav-head">
+    <div class="detail-top">${avatar(ticker)}<span class="nm-wrap"><b class="nm big">${esc(name)}</b>${name === ticker ? '' : `<small class="tk">${esc(ticker)}</small>`}</span>${favButton(ticker, fav)}</div>
+    <div class="detail-px ${ch.dir}" data-q="${esc(ticker)}"><b class="q-price">${live ? fmtQuote(ticker, quote.price) : '—'}</b><span class="q-chg small"><span>${esc(ch.text)}</span></span></div>
+    <p class="small muted">${fav ? '검색해서 넣은 관심 종목이에요.' : '별을 누르면 관심 종목에 넣어 종목 탭과 차트 탭에서 실시간으로 볼 수 있어요.'} 이 날 브리핑 종목표에는 없어서 판정·VAL·손절선·신호는 없어요.</p>
+    <a class="more-link small-link" href="#/chart/${encodeURIComponent(ticker)}">${icon('chart')}실시간 차트 보기${icon('chev-r')}</a>
+  </section>`;
+  const histCard = history.length ? card('지난 브리핑 판정', `${sparkline(history)}${historyList(history)}${tickerScoreLines(scores)}`, { icon: 'history', sub: `브리핑 ${history.length}회` }) : '';
+  return `${back}${head}${mineCard(mine)}${fundCard(ticker, fund || { status: 'loading' }, live ? quote.price : null)}${histCard}`;
 }

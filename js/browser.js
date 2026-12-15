@@ -8,7 +8,9 @@ import { paintQuotes, paintPortfolio, paintStatus } from './live/paint.js';
 import { importFile, readStatementPdf, browserInflate } from './importers.js';
 import { planTradeImport } from './store.js';
 import { renderImportPreview, readImportForm, readPlanForm } from './render/portfolio.js';
-import { namesFrom } from './names.js';
+import { namesFrom, useSavedNames } from './names.js';
+import { searchSymbols, readNames, saveName, normSymbol } from './symbols.js';
+import { symResults } from './render/stocks.js';
 import { demoState } from './demo.js';
 import { watchUpdates } from './update.js';
 import { loadFundamentals, demoFundamentals, hydrateFund, fundHighs } from './fundamentals.js';
@@ -41,6 +43,7 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
       return next.includes(t);
     },
   };
+  if (!demo) useSavedNames(readNames(window.localStorage));
   const theme = () => {
     const t = document.documentElement.dataset.theme;
     if (t === 'light' || t === 'dark') return t;
@@ -70,6 +73,26 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
 
   // ---- 화면 ----
   let searchText = '';
+  // 브리핑 밖 종목 찾기 (치는 동안 잠깐 기다렸다가 한 번만)
+  const symCache = new Map();
+  let symTimer = null;
+  let symSeq = 0;
+  const findOutside = (wait = 300) => {
+    clearTimeout(symTimer);
+    const box = main() && main().querySelector('[data-sym-results]');
+    if (!box) return;
+    const q = searchText.trim();
+    if (!q) { box.hidden = true; box.innerHTML = ''; return; }
+    const seq = ++symSeq;
+    symTimer = setTimeout(async () => {
+      const inTable = new Set([...main().querySelectorAll('.stock[data-t]')].map((el) => el.dataset.t));
+      const { d } = await app.latest();
+      const res = await searchSymbols(q, { key: demo ? '' : store.get().settings.finnhubKey, fetchFn: (u) => fetch(u), extra: namesFrom(d), cache: symCache });
+      if (seq !== symSeq || !box.isConnected) return;
+      box.innerHTML = symResults(res, { favs: prefs.favs(), inTable, query: q });
+      box.hidden = !box.innerHTML.trim();
+    }, wait);
+  };
   let app;
   const main = () => document.querySelector('#view');
   const repaintPortfolio = async () => {
@@ -91,7 +114,7 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
       afterRender(el, route);
       if (route.kind === 'guide') { try { localStorage.setItem(GUIDE_KEY, '1'); } catch (e) { /* 다음에 또 보임 */ } }
       const box = el.querySelector('.stock-search');
-      if (box && searchText) { box.value = searchText; applySearch(el, searchText); }
+      if (box && searchText) { box.value = searchText; applySearch(el, searchText); findOutside(0); }
       const date = el.querySelector('form[data-form="round"] input[name="date"]');
       if (date && !date.value) date.value = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
       paintQuotes(el, hub);
@@ -180,6 +203,17 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
 
   // ---- 버튼 ----
   document.addEventListener('click', (e) => {
+    const add = e.target.closest('[data-add-sym]');
+    if (add) {
+      e.preventDefault();
+      const sym = normSymbol(add.dataset.addSym);
+      if (!sym) return;
+      if (!demo) useSavedNames(saveName(window.localStorage, sym, add.dataset.name));
+      if (!prefs.favs().includes(sym)) prefs.toggleFav(sym);
+      toast(`${sym}을(를) 관심 종목에 넣었어요`);
+      go({ keepScroll: true });
+      return;
+    }
     const fav = e.target.closest('[data-fav]');
     if (fav) {
       e.preventDefault();
@@ -372,6 +406,7 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
     if (!e.target.matches('.stock-search')) return;
     searchText = e.target.value;
     applySearch(main(), searchText);
+    findOutside();
   });
   // 밝기를 바꾸면 차트(TradingView)도 다시 그린다
   new MutationObserver(() => { if (parseRoute(location.hash).kind === 'detail' && parseRoute(location.hash).tab === 'chart') go({ keepScroll: true }); })

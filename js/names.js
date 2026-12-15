@@ -33,8 +33,13 @@ export function namesFrom(d) {
   return out;
 }
 
+// 사용자가 검색해서 넣은 종목 이름 (기기에 저장, 브라우저가 시작할 때 채움)
+let SAVED = {};
+export function useSavedNames(o) { SAVED = o && typeof o === 'object' ? { ...o } : {}; }
+export function savedNames() { return { ...SAVED }; }
+
 export function nameOf(ticker, extra = {}) {
-  return KO_NAMES[ticker] || extra[ticker] || ticker;
+  return KO_NAMES[ticker] || extra[ticker] || SAVED[ticker] || ticker;
 }
 
 // 이름과 티커를 함께 보여주는 작은 HTML 조각 (이름이 없으면 티커만)

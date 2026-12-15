@@ -160,6 +160,7 @@ export function createApp({
       const past = await Promise.all(dates.map((x) => load(`data/briefing/${x}.json`).catch(() => null)));
       return renderStockDetail(dd, route.ticker, {
         history: historyOf(past, route.ticker), fav: prefs.favs().includes(route.ticker), date: route.date || '',
+        quote: hub.snapshot()[route.ticker] || null,
         mine: ctx(d).pf.rows.filter((x) => x.ticker === route.ticker),
         scores: tickerSignals(scoreSignals(past), route.ticker),
         checks: dd ? checksFor(briefingChecks(dd, past.find((b) => b && b.date < dd.date) || null), route.ticker) : [],
@@ -168,7 +169,7 @@ export function createApp({
     if (route.tab === 'stocks') {
       const date = route.date || idx.latest_daily;
       return renderStocks(date ? await load(`data/briefing/${date}.json`) : null, route.params.f || 'all', {
-        sort: route.params.s || 'brief', favs: prefs.favs(), date: route.date || '',
+        sort: route.params.s || 'brief', favs: prefs.favs(), date: route.date || '', quotes: hub.snapshot(),
       });
     }
     const state = store.get();

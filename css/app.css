@@ -1051,3 +1051,20 @@ a.plan-fact { outline: 1px dashed color-mix(in srgb, var(--accent) 45%, transpar
 .sig-deep .sig-kind{color:var(--amber)}
 .score-table td.res-hit{color:var(--accent);font-weight:600}
 .score-table td.res-miss{color:var(--amber);font-weight:600}
+
+/* 브리핑 밖 종목: 검색 결과 · 관심 카드 · 상세 */
+.sym-results { background: var(--surface); border-radius: var(--r-lg); box-shadow: var(--shadow); padding: 6px 14px 10px; margin: 10px 0 0; }
+.sym-results .grid-label { margin: 8px 0 4px; }
+.sym-results p { margin: 6px 0 0; }
+.sym-list { list-style: none; margin: 0; padding: 0; }
+.sym-item { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); }
+.sym-item:first-child { border-top: 0; }
+.sym-item .nm-wrap { flex: 1; }
+.sym-item .nm { font-size: 15px; }
+.sym-item .btn { flex: none; min-height: 36px; padding: 0 12px; font-size: 13px; }
+.outside-grid { margin-bottom: 6px; }
+.xfav.up, .xfav.down, .xfav.flat, .detail-px.up, .detail-px.down, .detail-px.flat { color: inherit; }
+.xfav.up .q-chg, .detail-px.up .q-chg { color: var(--up); }
+.xfav.down .q-chg, .detail-px.down .q-chg { color: var(--down); }
+.xfav-line { margin: 8px 0 0; }
+.xfav-head .more-link { margin-top: 10px; }

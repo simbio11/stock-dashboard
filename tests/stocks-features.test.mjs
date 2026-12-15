@@ -74,7 +74,7 @@ test('상세 화면: 주소, 애널·테마·눌림·베타, 날짜별 흐름', 
   assertBalanced(html);
   const t = textOf(html);
   for (const w of ['엔비디아', '손절가', '147.67', '반도체·AI', '눌림 매수 판정', '시장 민감도', '날짜별 판정 흐름']) assert.ok(t.includes(w), w);
-  assert.match(renderStockDetail(d, 'ZZZ'), /종목표에 없어요/);
+  assert.match(renderStockDetail(d, 'ZZZ'), /종목표에는 없어서 판정·VAL·손절선·신호는 없어요/);
   // 카드에서 상세로 가는 링크
   assert.match(renderStocks(d), /href="#\/stock\/NVDA"/);
 });

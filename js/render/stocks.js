@@ -4,6 +4,7 @@ import { esc, inline, fmtNum, fmtDate, icon, stripEmoji, hue } from '../format.j
 import { card, para } from './parts.js';
 import { ACTION_META } from './home.js';
 import { nameOf, namesFrom } from '../names.js';
+import { fmtQuote, chgText } from './live-parts.js';
 
 export const FILTERS = [
   ['all', '전체'],
@@ -117,7 +118,7 @@ export function stockCard(r, extra = {}, { fav = false, sort = 'brief', date = '
   const distLabel = sort === 'support' && dist.support !== null ? `${hasLevels(r) ? '지지선' : 'VAL'}까지 ${dist.support.toFixed(1)}%`
     : sort === 'resist' && dist.resist !== null ? `저항선까지 ${dist.resist.toFixed(1)}%` : '';
   const search = `${name} ${r.ticker}`.toLowerCase();
-  return `<article class="stock at-${r.action_type}${fav ? ' is-fav' : ''}" data-type="${r.action_type}" data-search="${esc(search)}">
+  return `<article class="stock at-${r.action_type}${fav ? ' is-fav' : ''}" data-t="${esc(r.ticker)}" data-type="${r.action_type}" data-search="${esc(search)}">
     <a class="stretch" href="${stockLink(r.ticker, date)}" aria-label="${esc(name)} 자세히 보기"></a>
     <header>${avatar(r.ticker)}<span class="nm-wrap"><b class="nm">${esc(name)}</b>${name === r.ticker ? '' : `<small class="tk">${esc(r.ticker)}</small>`}</span>
       <span class="badge at-${r.action_type}">${icon(meta.icon)}${esc(meta.label)}</span>
@@ -167,12 +168,15 @@ function query(filter, sort) {
   return s ? `?${s}` : '';
 }
 
-export function renderStocks(d, filter = 'all', { sort = 'brief', favs = [], date = '' } = {}) {
+export function renderStocks(d, filter = 'all', { sort = 'brief', favs = [], date = '', quotes = {} } = {}) {
   if (!d) return card('종목', '<div class="empty">아직 브리핑이 없어요.</div>', { icon: 'star' });
   const favSet = new Set(favs);
   const extra = namesFrom(d);
   const all = d.master_table.rows;
-  const counts = { all: all.length, fav: all.filter((r) => favSet.has(r.ticker)).length };
+  const tableSet = new Set(all.map((r) => r.ticker));
+  // 검색으로 넣은, 이 날 종목표에 없는 관심 종목
+  const outside = favs.filter((t) => !tableSet.has(t));
+  const counts = { all: all.length, fav: all.filter((r) => favSet.has(r.ticker)).length + outside.length };
   for (const r of all) counts[r.action_type] = (counts[r.action_type] || 0) + 1;
   let rows = filter === 'all' ? all : filter === 'fav' ? all.filter((r) => favSet.has(r.ticker)) : all.filter((r) => r.action_type === filter);
   rows = sortRows(rows, sort, extra);
@@ -184,20 +188,23 @@ export function renderStocks(d, filter = 'all', { sort = 'brief', favs = [], dat
     `<a class="fchip${k === filter ? ' on' : ''}" href="${base}${query(k, sort)}">${k === 'fav' ? icon('star', 'fchip-ic') : ''}${label}<b>${counts[k] || 0}</b></a>`).join('');
   const sortOpts = SORTS.map(([k, label]) => `<option value="${base}${query(filter, k)}"${k === sort ? ' selected' : ''}>${label}</option>`).join('');
   const one = (r) => stockCard(r, extra, { fav: favSet.has(r.ticker), sort, date });
-  const empty = filter === 'fav'
-    ? `<div class="empty">${icon('star')}<p>카드 오른쪽 위 별을 누르면 관심 종목으로 고정돼요.</p></div>`
+  const showOutside = (filter === 'all' || filter === 'fav') && outside.length > 0;
+  const empty = filter === 'fav' && !showOutside
+    ? `<div class="empty">${icon('star')}<p>카드 오른쪽 위 별을 누르면 관심 종목으로 고정돼요. 위 검색창에서 브리핑 밖 종목도 찾아 넣을 수 있어요.</p></div>`
     : '<div class="empty">해당 종목이 없어요.</div>';
   const inTable = new Set(all.map((r) => r.ticker));
   return `<div class="date-line">${icon('clock')}${esc(fmtDate(d.date, d.weekday))} 브리핑 기준${priceDateText(d)}</div>
     <div class="stock-tools">
-      <label class="search-box">${icon('search')}<input type="search" class="stock-search" placeholder="종목 이름이나 티커로 찾기" aria-label="종목 찾기" autocomplete="off"></label>
+      <label class="search-box">${icon('search')}<input type="search" class="stock-search" placeholder="이름·티커로 찾기, 다른 종목도 추가" aria-label="종목 찾기" autocomplete="off" enterkeyhint="search"></label>
       <label class="sort-box">${icon('sort')}<select class="stock-sort" aria-label="정렬">${sortOpts}</select></label>
     </div>
+    <section class="sym-results" data-sym-results aria-live="polite" hidden></section>
     <div class="fchips">${chips}</div>
+    ${showOutside ? `<div class="stock-grid outside-grid"><h3 class="grid-label">${icon('star')}브리핑 밖 관심 종목</h3>${outside.map((t) => outsideCard(t, quotes[t], extra)).join('')}</div>` : ''}
     <div class="stock-grid">
       ${pinned.length ? `<h3 class="grid-label">${icon('star')}관심 종목</h3>${pinned.map(one).join('')}${rest.length ? '<h3 class="grid-label">나머지 종목</h3>' : ''}` : ''}
       ${rest.map(one).join('')}
-      ${rows.length ? '' : empty}
+      ${rows.length || showOutside ? '' : empty}
       <div class="empty search-empty" hidden>찾는 종목이 없어요.</div>
     </div>
     ${d.master_table.footnote ? para(d.master_table.footnote.replace(/^\(|\)$/g, ''), 'small muted legend') : ''}
@@ -229,4 +236,46 @@ export function applySearch(root, q) {
   const none = root.querySelector('.search-empty');
   if (none) none.hidden = shown > 0 || !words.length;
   return shown;
+}
+
+// 브리핑 종목표에 없는 관심 종목 카드 (실시간 시세만, 판정 없음)
+export function outsideCard(t, q, extra = {}) {
+  const name = nameOf(t, extra);
+  const live = q && q.source !== 'briefing' && q.source !== 'demo' && typeof q.price === 'number';
+  const ch = live ? chgText(q) : { text: '시세 기다리는 중', dir: 'flat' };
+  return `<article class="stock xfav ${ch.dir}" data-q="${esc(t)}" data-search="${esc(`${name} ${t}`.toLowerCase())}">
+    <a class="stretch" href="${stockLink(t)}" aria-label="${esc(name)} 자세히 보기"></a>
+    <header>${avatar(t)}<span class="nm-wrap"><b class="nm">${esc(name)}</b>${name === t ? '' : `<small class="tk">${esc(t)}</small>`}</span>
+      <span class="px q-price">${live ? fmtQuote(t, q.price) : '—'}</span>
+      ${favButton(t, true)}</header>
+    <p class="small muted xfav-line"><span class="q-chg"><span>${esc(ch.text)}</span></span> · 브리핑 판정 없음</p>
+  </article>`;
+}
+
+const SEARCH_NOTE = {
+  nokey: '설정 &gt; 실시간 시세에 Finnhub 키를 넣으면 미국 상장 종목 전체에서 찾아요. 지금은 아는 이름이나 티커를 그대로 넣을 수 있어요.',
+  badkey: 'Finnhub 키가 맞지 않아 전체 검색을 못 했어요. 아는 이름이나 티커는 그대로 넣을 수 있어요.',
+  limit: 'Finnhub 무료 한도(분당 약 60회)에 걸렸어요. 잠시 뒤 다시 쳐 보세요.',
+  error: '검색을 못 했어요. 인터넷 연결을 확인해 주세요. 티커는 그대로 넣을 수 있어요.',
+};
+
+// 검색창 아래 "다른 종목" 결과. 종목표에 있는 건 목록에서 이미 걸러지므로 바로가기만
+export function symResults(res, { favs = [], inTable = new Set(), query = '' } = {}) {
+  if (!res || !query) return '';
+  const favSet = new Set(favs);
+  const items = (res.items || []).filter((x) => !inTable.has(x.symbol));
+  const row = (x) => {
+    const on = favSet.has(x.symbol);
+    const name = x.name || nameOf(x.symbol);
+    const sub = [x.symbol !== name ? x.symbol : '', x.type, x.typed ? '입력한 티커' : ''].filter(Boolean).join(' · ');
+    return `<li class="sym-item">${avatar(x.symbol)}<span class="nm-wrap"><b class="nm">${esc(name)}</b>${sub ? `<small class="tk">${esc(sub)}</small>` : ''}</span>
+      ${on ? `<a class="btn small" href="${stockLink(x.symbol)}">넣음 · 보기</a>`
+        : `<button class="btn small" type="button" data-add-sym="${esc(x.symbol)}" data-name="${esc(x.name || '')}">${icon('plus')}추가</button>`}</li>`;
+  };
+  const note = SEARCH_NOTE[res.status];
+  const link = res.status === 'nokey' || res.status === 'badkey' ? ` <a href="#/settings">설정 열기</a>` : '';
+  return `<h3 class="grid-label">${icon('search')}브리핑 밖에서 찾기</h3>
+    ${items.length ? `<ul class="sym-list">${items.map(row).join('')}</ul>` : `<p class="small muted">${res.status === 'loading' ? '찾는 중이에요…' : '브리핑 밖에서는 찾은 종목이 없어요.'}</p>`}
+    ${note ? `<p class="small muted">${note}${link}</p>` : ''}
+    <p class="small muted">추가한 종목은 관심 종목에 들어가 실시간 시세·기업 지표·차트를 볼 수 있어요. 브리핑 판정과 신호는 브리핑 종목에만 있어요.</p>`;
 }

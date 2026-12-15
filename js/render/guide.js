@@ -6,7 +6,7 @@ const step = (ic, title, body) => `<li class="guide-step"><span class="guide-ic"
 export function renderGuide({ hasKey = false } = {}) {
   return `<section class="card guide">
     <div class="guide-head">
-      <img class="guide-mark" src="./icons/icon.svg" alt="" width="56" height="56">
+      <img class="guide-mark" src="./icons/mark-192.png" alt="" width="56" height="56">
       <h1>피티아에 오신 걸 환영해요</h1>
       <p class="muted">매일 아침 미국 주식 브리핑을 휴대폰으로 보고, 실시간 시세와 내 보유 종목 손익을 함께 보는 앱이에요.</p>
     </div>
