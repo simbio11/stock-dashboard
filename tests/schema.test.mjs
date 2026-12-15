@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import Ajv2020 from 'ajv/dist/2020.js';
-import { ROOT, readJson, listJson } from './helpers.mjs';
+import { ROOT, readLiveJson as readJson, listLiveJson as listJson } from './helpers.mjs';
+// 실제 data/ 를 검사한다 (매일 자동으로 올라오는 파일 포함)
 
 const ajv = new Ajv2020({ allErrors: true, strict: false });
 ajv.addSchema(readJson('schema/common.schema.json'), 'common.schema.json');

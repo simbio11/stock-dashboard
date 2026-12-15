@@ -3,8 +3,13 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-export const readJson = (p) => JSON.parse(readFileSync(join(ROOT, p), 'utf8'));
-export const listJson = (dir) => readdirSync(join(ROOT, dir)).filter((f) => f.endsWith('.json')).sort().map((f) => `${dir}/${f}`);
+// 테스트는 data/ 대신 고정 사본(tests/fixtures/data/)을 읽는다. 매일 자동으로 브리핑이
+// 올라가거나 같은 날 판이 다시 올라와도 테스트가 깨지지 않게. 실제 data/는 live-data·schema 테스트가 본다.
+const snap = (p) => (p === 'data' || p.startsWith('data/') ? `tests/fixtures/${p}` : p);
+export const readJson = (p) => JSON.parse(readFileSync(join(ROOT, snap(p)), 'utf8'));
+export const listJson = (dir) => readdirSync(join(ROOT, snap(dir))).filter((f) => f.endsWith('.json')).sort().map((f) => `${dir}/${f}`);
+export const readLiveJson = (p) => JSON.parse(readFileSync(join(ROOT, p), 'utf8'));
+export const listLiveJson = (dir) => readdirSync(join(ROOT, dir)).filter((f) => f.endsWith('.json')).sort().map((f) => `${dir}/${f}`);
 
 const VOID = new Set(['br', 'img', 'input', 'meta', 'link', 'hr', 'source', 'wbr']);
 

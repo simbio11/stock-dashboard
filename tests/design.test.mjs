@@ -89,7 +89,7 @@ test('종목 이름: 티커 대신 한글 이름, 티커는 작게 함께', asyn
   assert.match(html, /class="tk">NVDA</);
   // 실제 브리핑의 고정 관심 종목은 모두 이름으로 보인다
   const fs = await import('node:fs');
-  const d = JSON.parse(fs.readFileSync(new URL('../data/briefing/2026-12-11.json', import.meta.url)));
+  const d = JSON.parse(fs.readFileSync(new URL('./fixtures/data/briefing/2026-12-11.json', import.meta.url)));
   const out = renderStocks(d);
   for (const r of d.master_table.rows) {
     if (['NVDA', 'MSFT', 'AAPL', 'JPM', 'KO', 'MSTR', 'QLD'].includes(r.ticker)) assert.ok(out.includes(`class="nm">${nameOf(r.ticker)}<`), r.ticker);

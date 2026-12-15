@@ -24,6 +24,8 @@ DAILY_1214_FIRST = os.path.join(FIX, "주식 브리핑-2026-12-14-첫판.md")
 DAILY_1214_SECOND = os.path.join(FIX, "주식 브리핑-2026-12-14-둘째판.md")  # 11:41 판 (밸류·레이더 전)
 DAILY_1214_THIRD = os.path.join(FIX, "주식 브리핑-2026-12-14-셋째판.md")  # 22:54 판 (밸류·레이더, 앱용 데이터 전)
 DAILY_1215 = os.path.join(FIX, "주식 브리핑-2026-12-15.md")
+# 테스트는 data/ 대신 고정 사본과 비교한다 (자동으로 다시 올라온 판에 테스트가 깨지지 않게)
+SNAP = os.path.join(ROOT, "tests", "fixtures", "data")
 WEEKLY = os.path.join(FIX, "미장 주간 마감-2026-12-12.md")
 
 
@@ -44,7 +46,7 @@ class DetectKind(unittest.TestCase):
 
 class DailyFromDrive(unittest.TestCase):
     def test_same_as_published_json(self):
-        with open(os.path.join(ROOT, "data", "briefing", "2026-12-11.json"), encoding="utf-8") as f:
+        with open(os.path.join(SNAP, "briefing", "2026-12-11.json"), encoding="utf-8") as f:
             expected = json.load(f)
         self.assertEqual(md_to_json.convert(read(DAILY)), expected)
 
@@ -65,7 +67,7 @@ class NewFields1214(unittest.TestCase):
         self.d = md_to_json.convert(read(DAILY_1214))
 
     def test_same_as_published_json(self):
-        with open(os.path.join(ROOT, "data", "briefing", "2026-12-14.json"), encoding="utf-8") as f:
+        with open(os.path.join(SNAP, "briefing", "2026-12-14.json"), encoding="utf-8") as f:
             self.assertEqual(self.d, json.load(f))
 
     def test_schema(self):
@@ -285,7 +287,7 @@ class AppData1215(unittest.TestCase):
 
     def test_same_as_published_json(self):
         for d, day in ((self.d, "2026-12-15"), (self.d14, "2026-12-14")):
-            with open(os.path.join(ROOT, "data", "briefing", day + ".json"), encoding="utf-8") as f:
+            with open(os.path.join(SNAP, "briefing", day + ".json"), encoding="utf-8") as f:
                 self.assertEqual(d, json.load(f), day)
 
     def test_schema(self):
