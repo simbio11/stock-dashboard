@@ -1,8 +1,16 @@
 {
   "schema_version": 1,
-  "latest_daily": "2026-12-15",
+  "latest_daily": "2026-12-16",
   "latest_weekly": "2026-12-12",
   "daily": [
+    {
+      "date": "2026-12-16",
+      "weekday": "수",
+      "path": "briefing/2026-12-16.json",
+      "summary": "밤사이 미장은 미국 11월 근원 PPI +0.4%(예상 +0.2%의 두 배)와 윌리엄스 뉴욕 연은 총재의 내년 추가 긴축 시사·유가 급락(−2.12%)·엔비디아 연저점(−3.56%)이 겹치며 S&P 500 −1.30",
+      "thermometer": "red",
+      "gate": "매수기회"
+    },
     {
       "date": "2026-12-15",
       "weekday": "화",
