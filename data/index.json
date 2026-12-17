@@ -1,8 +1,16 @@
 {
   "schema_version": 1,
-  "latest_daily": "2026-12-16",
+  "latest_daily": "2026-12-17",
   "latest_weekly": "2026-12-12",
   "daily": [
+    {
+      "date": "2026-12-17",
+      "weekday": "목",
+      "path": "briefing/2026-12-17.json",
+      "summary": "밤사이 미장은 미국 11월 소매판매 보합(0.0% · 통제그룹 +0.7%) 과 애플·마이크론 $85억 메모리 약정 · 자빌(JBL +20.99%) AI 매출 가이던스 · 앤트로픽 $170억 엔비디아 칩 조달 · 미·",
+      "thermometer": "red",
+      "gate": "매수기회"
+    },
     {
       "date": "2026-12-16",
       "weekday": "수",
