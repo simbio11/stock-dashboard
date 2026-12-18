@@ -1,8 +1,16 @@
 {
   "schema_version": 1,
-  "latest_daily": "2026-12-17",
+  "latest_daily": "2026-12-18",
   "latest_weekly": "2026-12-12",
   "daily": [
+    {
+      "date": "2026-12-18",
+      "weekday": "금",
+      "path": "briefing/2026-12-18.json",
+      "summary": "밤사이 미장은 영란은행(BoE) 4.00% 서프라이즈 동결·유럽중앙은행(ECB) 25bp 인상(예상 부합) 과 AI·반도체 저가 매수 폭발(NVDA +11.75% · 필라델피아 반도체 +8.65%)에 나스닥 +4.1",
+      "thermometer": "red",
+      "gate": "매수기회"
+    },
     {
       "date": "2026-12-17",
       "weekday": "목",
