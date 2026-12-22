@@ -55,13 +55,13 @@ test('실제 브리핑으로 채점 화면, 종목 상세 한 줄', () => {
   assert.equal(tickerScoreLines([]), '');
 });
 
-test('#/signals 주소와 브리핑 탭 세 칸', async () => {
+test('#/signals 주소와 브리핑 탭 네 칸', async () => {
   assert.deepEqual(parseRoute('#/signals').kind, 'signals');
   const view = { innerHTML: '' };
   const root = { view, querySelector: () => view, querySelectorAll: () => [] };
   const app = createApp({ root, fetchJson: async (p) => readJson(p) });
   await app.render('#/signals');
-  assert.ok(view.innerHTML.includes('data-active="2"'));
+  assert.ok(view.innerHTML.includes('data-active="3"'));
   assert.ok(textOf(view.innerHTML).includes('신호 채점'));
   await app.render('#/briefing');
   assert.ok(view.innerHTML.includes('href="#/signals"'));

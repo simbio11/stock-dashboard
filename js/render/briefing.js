@@ -28,19 +28,18 @@ export function renderPager(kind, list, current) {
   </div>`;
 }
 
-// 브리핑 탭 위 일간·주간·채점 전환
+// 브리핑 탭 위 일간·밤·주간·채점 전환
+const SEGS = [['briefing', '일간'], ['night', '밤'], ['weekly', '주간'], ['signals', '채점']];
 export function segNav(kind) {
-  const i = { briefing: 0, weekly: 1, signals: 2 }[kind] ?? 0;
-  return `<div class="seg seg3" role="tablist" data-active="${i}">
+  const i = Math.max(0, SEGS.findIndex(([k]) => k === kind));
+  return `<div class="seg seg4" role="tablist" data-active="${i}">
       <span class="seg-thumb" aria-hidden="true"></span>
-      <a role="tab" class="${i === 0 ? 'on' : ''}" href="#/briefing">일간</a>
-      <a role="tab" class="${i === 1 ? 'on' : ''}" href="#/weekly">주간</a>
-      <a role="tab" class="${i === 2 ? 'on' : ''}" href="#/signals">채점</a>
+      ${SEGS.map(([k, label], j) => `<a role="tab" class="${i === j ? 'on' : ''}" href="#/${k}">${label}</a>`).join('')}
     </div>`;
 }
 
 // 섹션 바로가기 띠 (해시 주소를 건드리지 않도록 버튼으로)
-function jumpNav(items) {
+export function jumpNav(items) {
   return `<nav class="jump" aria-label="섹션 바로가기">${items.filter(Boolean).map(([id, label]) =>
     `<button type="button" data-jump="${esc(id)}">${esc(label)}</button>`).join('')}</nav>`;
 }
@@ -91,6 +90,7 @@ export function renderDaily(d, idx, { checks = [], openChecks = false } = {}) {
   ]);
   return `${renderPager('briefing', idx.daily, d.date)}
     ${nav}
+    ${(idx.night || []).some((x) => x.date === d.date) ? `<a class="morning-link night-link" href="#/night/${esc(d.date)}">${icon('moon')}<span><b>미장 전 보고서</b> 이날 밤 1순위 행동과 레벨 표</span>${icon('chev-r')}</a>` : ''}
     ${summaryCard('오늘의 한 줄', d)}
     ${checks.length ? fold('브리핑 점검', `${checksList(checks)}<p class="small muted">같은 브리핑 안에서 표끼리 다르게 말하거나, 가격이 갱신 안 된 것 같은 곳이에요. 브리핑을 만드는 쪽에서 고칠 부분이고, 앱은 안전장치로 알려 줘요.</p>`, { id: 'checks', icon: 'alert', sub: `${checks.filter((c) => c.level === 'warn').length}곳 확인`, open: openChecks }) : ''}
     ${fold('시장 지표', `${indicators(d.indicators)}

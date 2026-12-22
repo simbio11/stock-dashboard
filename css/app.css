@@ -895,10 +895,11 @@ a.plan-fact { outline: 1px dashed color-mix(in srgb, var(--accent) 45%, transpar
 .risk-groups b { font-variant-numeric: tabular-nums; }
 
 /* 일간·주간·채점 세 칸 */
-.seg.seg3 { grid-template-columns: 1fr 1fr 1fr; }
-.seg.seg3 .seg-thumb { width: calc(33.333% - 2px); }
-.seg.seg3[data-active="1"] .seg-thumb { transform: translateX(100%); }
-.seg.seg3[data-active="2"] .seg-thumb { transform: translateX(200%); animation: none; }
+.seg.seg4 { grid-template-columns: repeat(4, 1fr); }
+.seg.seg4 .seg-thumb { width: calc(25% - 1.5px); }
+.seg.seg4[data-active="1"] .seg-thumb { transform: translateX(100%); }
+.seg.seg4[data-active="2"] .seg-thumb { transform: translateX(200%); animation: none; }
+.seg.seg4[data-active="3"] .seg-thumb { transform: translateX(300%); animation: none; }
 
 /* 신호 채점 */
 .sec-title small { margin-left: auto; font-size: 12px; font-weight: 600; }
@@ -1068,3 +1069,17 @@ a.plan-fact { outline: 1px dashed color-mix(in srgb, var(--accent) 45%, transpar
 .xfav.down .q-chg, .detail-px.down .q-chg { color: var(--down); }
 .xfav-line { margin: 8px 0 0; }
 .xfav-head .more-link { margin-top: 10px; }
+/* 미장 전 보고서(밤) */
+.night-warn { display: flex; gap: 6px; align-items: flex-start; color: var(--amber); }
+.night-warn .ic { flex: none; width: 15px; height: 15px; margin-top: 2px; }
+.night-table td { vertical-align: middle; }
+.night-table .carried { display: block; font-size: 11px; color: var(--amber); }
+.night-table s { color: var(--faint); }
+.nv { font-size: 12px; font-weight: 700; white-space: nowrap; color: var(--sub); }
+.nv-ok { color: var(--accent); }
+.nv-bad { color: var(--down); }
+.nv-far { color: var(--orange); }
+.scen-more { font-size: 12.5px; color: var(--sub); }
+.scen-more b { color: var(--text-2); margin-right: 4px; }
+.night-ind { margin: 10px 2px 0; }
+.morning-link.night-link { margin: 12px 0; }

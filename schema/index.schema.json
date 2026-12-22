@@ -10,7 +10,7 @@
       "properties": {
         "date": { "$ref": "common.schema.json#/$defs/date" },
         "weekday": { "$ref": "common.schema.json#/$defs/weekday" },
-        "path": { "type": "string", "pattern": "^(briefing|weekly)/\\d{4}-\\d{2}-\\d{2}\\.json$" },
+        "path": { "type": "string", "pattern": "^(briefing|weekly|night)/\\d{4}-\\d{2}-\\d{2}\\.json$" },
         "summary": { "type": "string" },
         "thermometer": { "$ref": "common.schema.json#/$defs/signal" },
         "gate": { "type": "string" }
@@ -23,6 +23,8 @@
     "latest_daily": { "oneOf": [{ "$ref": "common.schema.json#/$defs/date" }, { "type": "null" }] },
     "latest_weekly": { "oneOf": [{ "$ref": "common.schema.json#/$defs/date" }, { "type": "null" }] },
     "daily": { "type": "array", "items": { "$ref": "#/$defs/entry" } },
-    "weekly": { "type": "array", "items": { "$ref": "#/$defs/entry" } }
+    "weekly": { "type": "array", "items": { "$ref": "#/$defs/entry" } },
+    "latest_night": { "oneOf": [{ "$ref": "common.schema.json#/$defs/date" }, { "type": "null" }] },
+    "night": { "type": "array", "items": { "$ref": "#/$defs/entry" }, "description": "미장 전 보고서 (밤 23:10 KST, 2026-12-15부터)" }
   }
 }

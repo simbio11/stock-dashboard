@@ -19,6 +19,8 @@ import { briefingChecks, checksFor } from './checks.js';
 import { planCard } from './render/today.js';
 import { morningSummary } from './morning.js';
 import { renderMorning, morningLink } from './render/morning.js';
+import { nightView, nightPhase } from './night.js';
+import { renderNight, nightEmpty, nightCard } from './render/night.js';
 import { card } from './render/parts.js';
 import { renderGuide, welcomeCard } from './render/guide.js';
 import { esc, icon } from './format.js';
@@ -37,6 +39,7 @@ export function parseRoute(hash) {
   const params = Object.fromEntries(new URLSearchParams(query));
   const tab = parts[0] || 'home';
   if (tab === 'weekly') return { tab: 'briefing', kind: 'weekly', date: parts[1] || null, params };
+  if (tab === 'night') return { tab: 'briefing', kind: 'night', date: parts[1] || null, params };
   if (tab === 'briefing') return { tab: 'briefing', kind: 'daily', date: parts[1] || null, params };
   if (tab === 'stock') return { tab: 'stocks', kind: 'detail', ticker: decodeURIComponent(parts[1] || '').toUpperCase(), date: params.d || null, params };
   if (tab === 'chart' && parts[1]) return { tab: 'chart', kind: 'detail', symbol: decodeURIComponent(parts[1]).toUpperCase(), date: null, params };
@@ -106,6 +109,12 @@ export function createApp({
     const ds = (idx.daily || []).map((x) => x.date).filter((x) => x < date).sort();
     return ds.length ? load(`data/briefing/${ds[ds.length - 1]}.json`).catch(() => null) : null;
   }
+  // 미장 전 보고서 + 같은 날 아침 브리핑(등락률 다시 계산용)
+  async function nightOf(idx, date) {
+    const n = await load(`data/night/${date}.json`);
+    const has = (idx.daily || []).some((x) => x.date === date);
+    return { view: nightView(n, has ? await load(`data/briefing/${date}.json`).catch(() => null) : null), hasDaily: has };
+  }
   const ctx = (d) => liveContext({ d, state: store.get(), quotes: hub.snapshot(), now: now(), highs: highs() });
 
   async function view(route) {
@@ -136,13 +145,21 @@ export function createApp({
       const today = new Date(t + 9 * 3600 * 1000).toISOString().slice(0, 10);
       const weekly = idx.latest_weekly && d && idx.latest_weekly > d.date ? idx.latest_weekly : '';
       const checks = d ? briefingChecks(d, await prevOf(idx, d.date)) : [];
-      return renderHome(d, { account, extra, today, now: t, weekly, checks, morning: morningLink() });
+      const phase = nightPhase(idx.latest_night, d && d.date, t);
+      const night = phase ? nightCard((await nightOf(idx, idx.latest_night).catch(() => ({}))).view, phase) : '';
+      return renderHome(d, { account, extra, today, now: t, weekly, checks, morning: morningLink(), night });
     }
     if (route.tab === 'briefing') {
       if (route.kind === 'signals') {
         const dates = (idx.daily || []).map((x) => x.date).slice(0, SIGNAL_DAYS);
         const all = await Promise.all(dates.map((x) => load(`data/briefing/${x}.json`).catch(() => null)));
         return renderSignals(scoreSignals(all));
+      }
+      if (route.kind === 'night') {
+        const date = route.date || idx.latest_night;
+        if (!date) return nightEmpty(idx);
+        const { view: v, hasDaily } = await nightOf(idx, date);
+        return renderNight(v, idx, { hasDaily });
       }
       if (route.kind === 'weekly') {
         const date = route.date || idx.latest_weekly;

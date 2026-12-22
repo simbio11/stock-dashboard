@@ -6,6 +6,7 @@ PC의 브리핑 스크립트는 매일 아침 구글 드라이브 브리핑 폴�
 |---|---|---|
 | `주식 브리핑-YYYY-MM-DD` | 월~금 09:10쯤 | `data/briefing/YYYY-MM-DD.json` |
 | `미장 주간 마감-YYYY-MM-DD` | 토 09:35쯤 | `data/weekly/YYYY-MM-DD.json` |
+| `미장 전 보고서-YYYY-MM-DD` | 월~금 23:10쯤 | `data/night/YYYY-MM-DD.json` |
 
 ## 올리는 순서
 
@@ -13,7 +14,7 @@ PC의 브리핑 스크립트는 매일 아침 구글 드라이브 브리핑 폴�
 2. 받은 파일을 리포 밖(예: `/tmp/briefing/`)에 저장.
 3. `python3 tools/publish.py /tmp/briefing/<파일>.md --created <문서 createdTime> --modified <문서 modifiedTime>`
    - 두 시각은 드라이브 검색 결과의 값을 그대로 씁니다. 주면 `data/sources.json` 에 날짜별로 적힙니다(문서 id 는 공개 리포라 적지 않음).
-   - 제목 줄로 일간·주간을 가리고, 변환 → 스키마 검사 → `data/` 저장 → `data/index.json` 갱신.
+   - 제목 줄로 일간·주간·밤을 가리고, 변환 → 스키마 검사 → `data/` 저장 → `data/index.json` 갱신.
    - 변환이나 검사에서 틀리면 아무 파일도 쓰지 않고 종료 코드 1. 이때는 올리지 않습니다.
 4. `python3 tools/validate.py` 와 `python3 -m unittest discover -s tests/py` 통과 확인.
 5. `git add data && git commit -m "브리핑 YYYY-MM-DD" && git push` (main). Pages에 1~2분 뒤 반영.

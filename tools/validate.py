@@ -3,7 +3,7 @@
 
 필요: pip install jsonschema
 사용: python3 tools/validate.py            (전체 검사, 틀리면 종료 코드 1)
-      python3 tools/validate.py 파일.json  (파일 하나만, type 값으로 일간·주간 구분)
+      python3 tools/validate.py 파일.json  (파일 하나만, type 값으로 일간·주간·밤 구분)
 """
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ def validators() -> dict[str, Draft202012Validator]:
     common = load(os.path.join(ROOT, "schema", "common.schema.json"))
     registry = Registry().with_resource("common.schema.json", Resource.from_contents(common))
     out = {}
-    for key, name in [("daily", "briefing"), ("weekly", "weekly"), ("index", "index")]:
+    for key, name in [("daily", "briefing"), ("weekly", "weekly"), ("night", "night"), ("index", "index")]:
         schema = load(os.path.join(ROOT, "schema", f"{name}.schema.json"))
         schema = dict(schema)
         schema.pop("$id", None)  # 상대 참조를 로컬 레지스트리로 풀기 위해
@@ -56,6 +56,8 @@ def main() -> None:
             bad += check(v["daily"], path)
         for path in sorted(glob.glob(os.path.join(ROOT, "data", "weekly", "*.json"))):
             bad += check(v["weekly"], path)
+        for path in sorted(glob.glob(os.path.join(ROOT, "data", "night", "*.json"))):
+            bad += check(v["night"], path)
         bad += check(v["index"], os.path.join(ROOT, "data", "index.json"))
     print("통과" if bad == 0 else f"오류 {bad}건")
     sys.exit(1 if bad else 0)

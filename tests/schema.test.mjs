@@ -12,12 +12,13 @@ ajv.addSchema(readJson('schema/common.schema.json'), 'common.schema.json');
 const validators = {
   daily: ajv.compile(readJson('schema/briefing.schema.json')),
   weekly: ajv.compile(readJson('schema/weekly.schema.json')),
+  night: ajv.compile(readJson('schema/night.schema.json')),
   index: ajv.compile(readJson('schema/index.schema.json')),
 };
 const WD = ['일', '월', '화', '수', '목', '금', '토'];
 const fmt = (v) => JSON.stringify(v.errors?.slice(0, 5), null, 1);
 
-for (const [kind, dir] of [['daily', 'data/briefing'], ['weekly', 'data/weekly']]) {
+for (const [kind, dir] of [['daily', 'data/briefing'], ['weekly', 'data/weekly'], ['night', 'data/night']]) {
   for (const file of listJson(dir)) {
     test(`스키마 통과: ${file}`, () => {
       const d = readJson(file);
@@ -32,7 +33,7 @@ for (const [kind, dir] of [['daily', 'data/briefing'], ['weekly', 'data/weekly']
 test('index.json 스키마와 파일 목록 일치', () => {
   const idx = readJson('data/index.json');
   assert.ok(validators.index(idx), fmt(validators.index));
-  for (const [key, dir] of [['daily', 'data/briefing'], ['weekly', 'data/weekly']]) {
+  for (const [key, dir] of [['daily', 'data/briefing'], ['weekly', 'data/weekly'], ['night', 'data/night']]) {
     const dates = idx[key].map((e) => e.date);
     assert.deepEqual(dates, [...dates].sort().reverse(), `${key}는 최신순`);
     assert.deepEqual(idx[key].map((e) => `data/${e.path}`).sort(), listJson(dir), `${key} 목록 = 실제 파일`);
@@ -40,6 +41,7 @@ test('index.json 스키마와 파일 목록 일치', () => {
   }
   assert.equal(idx.latest_daily, idx.daily[0]?.date ?? null);
   assert.equal(idx.latest_weekly, idx.weekly[0]?.date ?? null);
+  assert.equal(idx.latest_night, idx.night[0]?.date ?? null);
 });
 
 test('스키마가 틀린 데이터를 걸러냄', () => {
@@ -69,7 +71,7 @@ test('12/11 샘플 값이 원문과 같음 (대표 값)', () => {
 });
 
 test('원문 내보내기 흔적(이미지 삽입·이스케이프)이 데이터에 없음', () => {
-  for (const file of [...listJson('data/briefing'), ...listJson('data/weekly')]) {
+  for (const file of [...listJson('data/briefing'), ...listJson('data/weekly'), ...listJson('data/night')]) {
     const raw = JSON.stringify(readJson(file));
     assert.doesNotMatch(raw, /!\[\[|\\\\[!\[\]*_~|+-]|frame:/, file);
   }

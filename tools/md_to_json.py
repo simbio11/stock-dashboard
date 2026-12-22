@@ -8,7 +8,8 @@ PC의 브리핑 스크립트가 구글 드라이브에 올리는 문서("주식 
 사용:
   python3 tools/md_to_json.py daily  <md 파일> <출력 json>
   python3 tools/md_to_json.py weekly <md 파일> <출력 json>
-  python3 tools/md_to_json.py auto   <md 파일> <출력 json>   (제목으로 일간·주간 구분)
+  python3 tools/md_to_json.py night  <md 파일> <출력 json>   (미장 전 보고서)
+  python3 tools/md_to_json.py auto   <md 파일> <출력 json>   (제목으로 일간·주간·밤 구분)
 
 새 브리핑을 앱에 올릴 때는 tools/publish.py 를 쓴다(변환·검사·목록 갱신을 한 번에).
 """
@@ -1049,6 +1050,8 @@ def detect_kind(md: str) -> str:
     title = next((ln for ln in md.split("\n") if ln.startswith("# ")), "")
     if "주간 마감" in title:
         return "weekly"
+    if "미장 전 보고서" in title:
+        return "night"
     if "브리핑" in title:
         return "daily"
     raise ValueError(f"브리핑 제목을 찾지 못했습니다: {title[:60]!r}")
@@ -1059,6 +1062,9 @@ def convert(md: str, kind: str = "auto") -> dict:
     md = md.lstrip("\ufeff").replace("\r\n", "\n")
     if kind == "auto":
         kind = detect_kind(md)
+    if kind == "night":
+        from night_to_json import night  # 서로 부르는 모듈이라 여기서 부른다
+        return night(md)
     return daily(md) if kind == "daily" else weekly(md)
 
 

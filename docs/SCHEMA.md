@@ -6,7 +6,8 @@
 |---|---|---|
 | `data/briefing/YYYY-MM-DD.json` | 일간 브리핑 (매일 아침) | `schema/briefing.schema.json` |
 | `data/weekly/YYYY-MM-DD.json` | 토요일 미장 주간 마감 | `schema/weekly.schema.json` |
-| `data/index.json` | 위 두 목록 (최신순) | `schema/index.schema.json` |
+| `data/night/YYYY-MM-DD.json` | 평일 밤 미장 전 보고서 (2026-12-15부터) | `schema/night.schema.json` |
+| `data/index.json` | 위 세 목록 (최신순) | `schema/index.schema.json` |
 | `schema/common.schema.json` | 공통 정의 (신호, 표, 일정 등) | |
 
 ## 공통 규칙

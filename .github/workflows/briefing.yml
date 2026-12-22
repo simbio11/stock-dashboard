@@ -1,6 +1,7 @@
 name: 브리핑 자동 올리기
 # 월~토 09:50부터 23:50(한국 시간)까지 매시 50분에 드라이브 브리핑 폴더를 본다.
 # 새 날짜이거나, 이미 올린 판보다 늦게 고친 문서가 있을 때만 변환·검사 후 data/ 를 올린다.
+# 문서 하나가 변환에 실패하면 나머지는 올리고, 맨 끝에서 실패로 끝내 메일로 알린다.
 # 필요한 리포 비밀값: GOOGLE_SA_KEY(서비스 계정 키 JSON), DRIVE_FOLDER_ID(브리핑 폴더 id)
 on:
   schedule:
@@ -54,3 +55,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh api -X POST "repos/${{ github.repository }}/pages/builds" || true
+      - if: steps.sync.outputs.failed != ''
+        name: 올리지 못한 문서가 있으면 실패로 알리기
+        env:
+          FAILED: ${{ steps.sync.outputs.failed }}
+        run: |
+          echo "::error::변환하지 못한 문서: $FAILED"
+          exit 1

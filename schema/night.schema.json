@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://simbio11.github.io/stock-dashboard/schema/night.schema.json",
+  "title": "미장 전 보고서 (data/night/YYYY-MM-DD.json)",
+  "description": "평일 밤 23:10 KST 보고서. 값은 문서 그대로다. change_pct 는 기준 종가가 틀릴 수 있어 앱(js/night.js)이 아침 브리핑 종가로 다시 계산해 보여 준다.",
+  "type": "object",
+  "required": ["schema_version", "type", "date", "weekday", "meta", "action", "top", "futures", "premarket", "levels", "strategy", "scenarios", "risks", "schedule", "korea", "report", "pullback", "closing"],
+  "additionalProperties": false,
+  "$defs": {
+    "ticker": { "type": "string", "pattern": "^[A-Z][A-Z0-9.\\-]{0,9}$" },
+    "nullableNumber": { "type": ["number", "null"] },
+    "blocks": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/block" } }
+  },
+  "properties": {
+    "schema_version": { "const": 1 },
+    "type": { "const": "night" },
+    "date": { "$ref": "common.schema.json#/$defs/date" },
+    "weekday": { "$ref": "common.schema.json#/$defs/weekday" },
+    "meta": {
+      "type": "object", "required": ["title", "as_of"], "additionalProperties": false,
+      "properties": { "title": { "type": "string" }, "as_of": { "type": ["string", "null"] } }
+    },
+    "action": {
+      "type": "object", "required": ["code", "text", "notes"], "additionalProperties": false,
+      "properties": {
+        "code": { "type": ["string", "null"], "pattern": "^[A-Z_]+$" },
+        "text": { "$ref": "common.schema.json#/$defs/nullableText" },
+        "notes": { "$ref": "common.schema.json#/$defs/texts" }
+      }
+    },
+    "top": { "$ref": "common.schema.json#/$defs/nullableText" },
+    "futures": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/indicator" } },
+    "premarket": {
+      "type": "object", "required": ["rows", "notes"], "additionalProperties": false,
+      "properties": {
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "object", "required": ["ticker", "price", "change_pct", "time"], "additionalProperties": false,
+            "properties": {
+              "ticker": { "$ref": "#/$defs/ticker" }, "price": { "$ref": "#/$defs/nullableNumber" },
+              "change_pct": { "$ref": "#/$defs/nullableNumber", "description": "문서가 적은 등락률 (다시 계산 전)" },
+              "time": { "type": ["string", "null"] }
+            }
+          }
+        },
+        "notes": { "$ref": "common.schema.json#/$defs/texts" }
+      }
+    },
+    "levels": {
+      "type": "object", "required": ["rows", "notes"], "additionalProperties": false,
+      "properties": {
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "object", "required": ["ticker", "price", "val", "gap_pct", "vah", "atr", "stop", "verdict", "valuation"], "additionalProperties": false,
+            "properties": {
+              "ticker": { "$ref": "#/$defs/ticker" },
+              "price": { "$ref": "#/$defs/nullableNumber" }, "val": { "$ref": "#/$defs/nullableNumber" }, "gap_pct": { "$ref": "#/$defs/nullableNumber" },
+              "vah": { "$ref": "#/$defs/nullableNumber" }, "atr": { "$ref": "#/$defs/nullableNumber" }, "stop": { "$ref": "#/$defs/nullableNumber" },
+              "verdict": { "$ref": "common.schema.json#/$defs/nullableText" }, "valuation": { "$ref": "common.schema.json#/$defs/nullableText" }
+            }
+          }
+        },
+        "notes": { "$ref": "common.schema.json#/$defs/texts" }
+      }
+    },
+    "strategy": {
+      "type": "object", "required": ["rows", "notes"], "additionalProperties": false,
+      "properties": {
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "object", "required": ["if", "then", "basis", "invalid"], "additionalProperties": false,
+            "properties": {
+              "if": { "$ref": "common.schema.json#/$defs/text" }, "then": { "$ref": "common.schema.json#/$defs/text" },
+              "basis": { "$ref": "common.schema.json#/$defs/text" }, "invalid": { "$ref": "common.schema.json#/$defs/text" }
+            }
+          }
+        },
+        "notes": { "$ref": "common.schema.json#/$defs/texts" }
+      }
+    },
+    "scenarios": { "$ref": "common.schema.json#/$defs/texts" },
+    "risks": { "$ref": "common.schema.json#/$defs/texts" },
+    "schedule": { "$ref": "#/$defs/blocks" },
+    "korea": { "$ref": "#/$defs/blocks" },
+    "report": { "$ref": "#/$defs/blocks" },
+    "pullback": { "$ref": "#/$defs/blocks" },
+    "closing": { "$ref": "common.schema.json#/$defs/nullableText" }
+  }
+}
