@@ -36,7 +36,7 @@ function countUp(el) {
   const t0 = performance.now();
   const from = target * 0.6;
   const step = (now) => {
-    const k = Math.min(1, (now - t0) / dur);
+    const k = Math.max(0, Math.min(1, (now - t0) / dur)); // 첫 프레임 시각이 t0보다 빠를 때 음수가 보이지 않게
     const e = 1 - (1 - k) ** 3;
     el.textContent = pre + fmt(from + (target - from) * e) + post;
     if (k < 1) requestAnimationFrame(step);

@@ -1083,3 +1083,9 @@ a.plan-fact { outline: 1px dashed color-mix(in srgb, var(--accent) 45%, transpar
 .scen-more b { color: var(--text-2); margin-right: 4px; }
 .night-ind { margin: 10px 2px 0; }
 .morning-link.night-link { margin: 12px 0; }
+/* 신호 채점: QQQ와 비교 */
+.sc-rel { padding-top: 0; }
+.sc-rel > span { padding-left: 10px; }
+.sc-rel b { font-variant-numeric: tabular-nums; color: var(--text-2); }
+.sc-say { margin: 6px 0 2px; color: var(--text-2); }
+.fchip.sc-first { margin-left: auto; }

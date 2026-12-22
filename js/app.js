@@ -13,7 +13,7 @@ import { todayTodos } from './strategy.js';
 import { usMarket, lastSessionDate } from './live/markets.js';
 import { todayPlan } from './today.js';
 import { riskSummary } from './risk.js';
-import { scoreSignals, tickerSignals } from './signals.js';
+import { scoreSignals, tickerSignals, archiveDays } from './signals.js';
 import { renderSignals } from './render/signals.js';
 import { briefingChecks, checksFor } from './checks.js';
 import { planCard } from './render/today.js';
@@ -109,6 +109,8 @@ export function createApp({
     const ds = (idx.daily || []).map((x) => x.date).filter((x) => x < date).sort();
     return ds.length ? load(`data/briefing/${ds[ds.length - 1]}.json`).catch(() => null) : null;
   }
+  // 9~11월 보관본의 가격·판정 (신호 채점용, 없으면 빈 목록)
+  const oldDays = () => load('data/signal-archive.json').then(archiveDays).catch(() => []);
   // 미장 전 보고서 + 같은 날 아침 브리핑(등락률 다시 계산용)
   async function nightOf(idx, date) {
     const n = await load(`data/night/${date}.json`);
@@ -153,7 +155,7 @@ export function createApp({
       if (route.kind === 'signals') {
         const dates = (idx.daily || []).map((x) => x.date).slice(0, SIGNAL_DAYS);
         const all = await Promise.all(dates.map((x) => load(`data/briefing/${x}.json`).catch(() => null)));
-        return renderSignals(scoreSignals(all));
+        return renderSignals(scoreSignals([...await oldDays(), ...all]), { period: route.params.p || 'all', first: route.params.first === '1' });
       }
       if (route.kind === 'night') {
         const date = route.date || idx.latest_night;
@@ -179,7 +181,7 @@ export function createApp({
         history: historyOf(past, route.ticker), fav: prefs.favs().includes(route.ticker), date: route.date || '',
         quote: hub.snapshot()[route.ticker] || null,
         mine: ctx(d).pf.rows.filter((x) => x.ticker === route.ticker),
-        scores: tickerSignals(scoreSignals(past), route.ticker),
+        scores: tickerSignals(scoreSignals([...(await oldDays()).filter((x) => !date || x.date <= date), ...past]), route.ticker),
         checks: dd ? checksFor(briefingChecks(dd, past.find((b) => b && b.date < dd.date) || null), route.ticker) : [],
       });
     }
