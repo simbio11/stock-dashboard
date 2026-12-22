@@ -1109,3 +1109,5 @@ a.plan-fact { outline: 1px dashed color-mix(in srgb, var(--accent) 45%, transpar
 .earn-list .el-n small { margin-left: 6px; color: var(--sub); font-size: 12px; }
 .earn-list .el-w { text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--text-2); }
 .earn-list .el-w small { display: block; font-size: 11.5px; color: var(--sub); }
+/* 주소의 ?to= 로 바로 갈 때 위 막대에 제목이 가리지 않게 */
+.card[id] { scroll-margin-top: calc(var(--topbar) + 14px); }
