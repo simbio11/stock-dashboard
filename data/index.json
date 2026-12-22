@@ -1,8 +1,16 @@
 {
   "schema_version": 1,
-  "latest_daily": "2026-12-21",
+  "latest_daily": "2026-12-22",
   "latest_weekly": "2026-12-12",
   "daily": [
+    {
+      "date": "2026-12-22",
+      "weekday": "화",
+      "path": "briefing/2026-12-22.json",
+      "summary": "밤사이 미장은 미 하원의 대중 AI 반도체 수출통제 3법안 무반대 가결과 미 10년물 5.010%(+3.1bp) 재돌파에도 대형 기술주(GOOGL +2.72% · AVGO +2.24% · AMZN +1.98%)가 버",
+      "thermometer": "yellow",
+      "gate": "매수기회"
+    },
     {
       "date": "2026-12-21",
       "weekday": "월",
