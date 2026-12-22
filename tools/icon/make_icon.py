@@ -2,7 +2,10 @@
 기준 = simbio11/simbio-don docs/icon-series.md
   - 바탕 흰색 #FFFFFF, 선은 먹 #1E1B16(판화 톤 그대로), 장식(화관·귀걸이) 한 가지 색, HSL s≈44% l≈40%
   - 108dp 판에서 얼굴 기준점 A(눈 가운데와 코끝의 중간점)를 T=(73,57)dp에, 눈–코끝 ≈12.5dp
-  - 웹 아이콘은 보이는 72dp 칸(18–90dp)을 둥근네모(반지름 0.32)로 키운 것, maskable은 108dp 판 전체
+  - 웹 아이콘은 보이는 72dp 칸(18–90dp)을 둥근네모(반지름 0.32)로 키운 것
+  - maskable은 108dp 판의 가운데 82.5dp(12.75–95.25dp)만 (2026-12-22): 안드로이드 크롬은 maskable 그림의 80% 안전 원을
+    적응형 아이콘의 66dp 안전 원에 맞춰 줄이므로, 108dp 판 전체를 넣으면 폰에서 얼굴이 다른 세 앱의 약 0.75배로 작게 보였다
+    (폰 캡처로 잼: maskable 그림 전체가 적응형 판 81.4dp에 해당). 82.5dp만 넣으면 폰에서 세 앱과 같은 크기·자리
 원본: 비오님이 준 Pythia 그림(2048px, 크림 바탕 둥근네모 + 갈색 선 + 산호색 꽃·귀걸이).
 각 점을 '종이 + 갈색 먹 + 산호색'으로 풀어(언믹스) 먹 양·장식 양을 얻고 시리즈 색으로 다시 칠한다.
 
@@ -30,6 +33,7 @@ TONE_GAMMA = 1.6                                 # 판화 톤을 조금 진하�
 THICKEN = 3                                      # 원본 2048px에서 먹선을 3px 창으로 살짝 굵게 (다른 셋처럼 진한 선)
 PAPER_FLOOR = 0.07                               # 종이 결(얼룩)은 지움
 TILE_R = 0.32
+MASK_LO, MASK_HI = 54 - 82.5 / 2, 54 + 82.5 / 2   # maskable에 넣을 판 범위(dp) — 크롬이 80% 안전 원을 66dp에 맞춤
 
 
 def hex2rgb(h: str) -> np.ndarray:
@@ -106,8 +110,10 @@ def small(im: Image.Image) -> Image.Image:
 
 def write_web(src: Image.Image, accent: np.ndarray, out: Path) -> None:
     out.mkdir(parents=True, exist_ok=True)
-    b = board(src, accent, 1536)                   # 72dp 칸 = 1024px
-    small(b.resize((512, 512), Image.LANCZOS)).save(out / "icon-512-maskable.png", optimize=True)
+    b = board(src, accent, 2048)                   # 108dp 판 2048px (72dp 칸 ≈ 1365px, maskable 82.5dp ≈ 1564px)
+    n = b.size[0]
+    lo, hi = round(n * MASK_LO / 108), round(n * MASK_HI / 108)
+    small(b.crop((lo, lo, hi, hi)).resize((512, 512), Image.LANCZOS)).save(out / "icon-512-maskable.png", optimize=True)
     for name, px in (("icon-512.png", 512), ("icon-192.png", 192), ("mark-192.png", 192), ("favicon-32.png", 32)):
         small(tile_from_board(b, px)).save(out / name, optimize=True)
     small(tile_from_board(b, 180, rounded=False).convert("RGB")).save(out / "apple-touch-icon.png", optimize=True)
