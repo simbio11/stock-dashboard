@@ -39,7 +39,7 @@ test('홈은 최신 일간 브리핑을 그리고 탭 표시', async () => {
   await app.render('#/home');
   // 직전 브리핑은 가격이 갱신됐는지 점검하려고 같이 읽는다 (브리핑이 매일 늘어나니 목록에서 최신 둘을 본다)
   const [a, b] = readJson('data/index.json').daily;
-  assert.deepEqual(fetched, ['data/index.json', `data/${a.path}`, `data/${b.path}`]);
+  assert.deepEqual(fetched, ['data/index.json', `data/${a.path}`, `data/${b.path}`, 'data/earnings.json']);
   const day = Number(a.date.slice(8, 10));
   assert.match(textOf(root.view.innerHTML), new RegExp(`${Number(a.date.slice(5, 7))}월 ${day}일 \\(${a.weekday}\\) 브리핑`));
   assert.ok(root.tabs[0].cls.has('on'));

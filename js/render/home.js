@@ -56,7 +56,7 @@ export function checksLine(checks, date) {
   return `<a class="checks-line" href="#/briefing/${esc(date)}?checks=1">${icon('alert')}<span>이 브리핑에 엇갈리거나 갱신 안 된 곳이 ${warn.length}개 있어요${tk.length ? ` (${esc(tk.slice(0, 4).join(', '))}${tk.length > 4 ? ' 등' : ''})` : ''}.</span>${icon('chev-r')}</a>`;
 }
 
-export function renderHome(d, { account = renderAccountLine(), extra = '', today = '', now = 0, weekly = '', checks = [], morning = '', night: nightReport = '' } = {}) {
+export function renderHome(d, { account = renderAccountLine(), extra = '', today = '', now = 0, weekly = '', checks = [], morning = '', night: nightReport = '', earnSoon = '' } = {}) {
   if (!d) {
     return `${account}${extra}${card('오늘의 브리핑', '<div class="empty">아직 브리핑이 없어요.</div>', { icon: 'briefing' })}`;
   }
@@ -71,6 +71,7 @@ export function renderHome(d, { account = renderAccountLine(), extra = '', today
     ${staleNote}
     ${morning}
     ${account}
+    ${earnSoon}
     ${nightReport}
     ${extra}
     ${hero(d)}

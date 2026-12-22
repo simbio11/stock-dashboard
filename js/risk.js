@@ -1,12 +1,8 @@
 // 포트폴리오 위험 요약 (순수 계산): 레버리지까지 친 실제 노출, 묶음별 쏠림, 시장 하락 시나리오, 손절가까지 남은 손실.
 // 값은 모두 어림이다. 베타는 브리핑 베타 매트릭스(S&P +1% → 종목 등락)를 쓰고, 없으면 레버리지 배수로 어림한다.
-import { CASH_LIKE } from './portfolio.js';
+import { CASH_LIKE, LEVERAGE } from './etf.js';
 
-// 레버리지·인버스 ETF 배수 (기초지수 대비)
-export const LEVERAGE = {
-  QLD: 2, TQQQ: 3, SSO: 2, UPRO: 3, SPXL: 3, SOXL: 3, TECL: 3, USD: 2, ROM: 2, NVDL: 2, NVDU: 2, TSLL: 2, FNGU: 3, UDOW: 3, TNA: 3, URTY: 3,
-  SQQQ: -3, QID: -2, PSQ: -1, SH: -1, SDS: -2, SPXU: -3, SOXS: -3,
-};
+export { LEVERAGE };
 
 // 묶음: 먼저 이 표, 없으면 브리핑 테마 덱, 그래도 없으면 '기타'
 const GROUPS = [

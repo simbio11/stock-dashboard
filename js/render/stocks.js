@@ -5,6 +5,8 @@ import { card, para } from './parts.js';
 import { ACTION_META } from './home.js';
 import { nameOf, namesFrom } from '../names.js';
 import { fmtQuote, chgText } from './live-parts.js';
+import { earnChip } from './earnings.js';
+import { CASH_LIKE } from '../etf.js';
 
 export const FILTERS = [
   ['all', '전체'],
@@ -33,8 +35,7 @@ export function stopOf(r) {
   if (m) return Number(m[1].replace(/,/g, ''));
   return stopIsVal(r) ? r2(r.val * (1 - VAL_STOP_PCT / 100)) : null;
 }
-// 현금처럼 쓰는 단기채 ETF (VAL 손절도, 평단 손절도 걸지 않는다)
-export const CASH_LIKE = new Set(['SGOV', 'BIL', 'SHV', 'USFR', 'TFLO', 'BILS', 'SCHO']);
+export { CASH_LIKE };
 // 손절가가 VAL에서 계산한 값인지
 export function stopIsVal(r) {
   // 12/14 밤부터 브리핑이 '손절선' 열(VAL −3%)을 직접 준다: 그 값이 VAL −3%와 같으면 같은 기준으로 본다
@@ -111,7 +112,7 @@ export function stockLink(ticker, date = '') {
   return `#/stock/${encodeURIComponent(ticker)}${date ? `?d=${date}` : ''}`;
 }
 
-export function stockCard(r, extra = {}, { fav = false, sort = 'brief', date = '' } = {}) {
+export function stockCard(r, extra = {}, { fav = false, sort = 'brief', date = '', earn = null } = {}) {
   const name = nameOf(r.ticker, extra);
   const meta = ACTION_META[r.action_type] || { label: '기타', icon: 'info' };
   const dist = distances(r);
@@ -127,7 +128,7 @@ export function stockCard(r, extra = {}, { fav = false, sort = 'brief', date = '
     ${levelBar(r)}
     ${hasLevels(r) ? `<div class="lv-row"><span class="down">지지 ${r.support.map(fmtNum).join(' · ') || '—'}</span><span class="up">저항 ${r.resistance.map(fmtNum).join(' · ') || '—'}</span></div>` : valLine(r)}
     ${r.sector || r.valuation ? `<p class="sector small muted">${esc(r.sector || '')}${r.valuation ? ` ${valuationChip(`밸류 ${r.valuation}`, r.valuation_type)}` : ''}</p>` : ''}
-    ${stopChip(r) || distLabel ? `<div class="chip-row">${stopChip(r)}${distLabel ? `<span class="dist-chip">${esc(distLabel)}</span>` : ''}</div>` : ''}
+    ${stopChip(r) || distLabel || earn ? `<div class="chip-row">${stopChip(r)}${distLabel ? `<span class="dist-chip">${esc(distLabel)}</span>` : ''}${earnChip(r.ticker, earn)}</div>` : ''}
     <p class="act">${inline(stripEmoji(r.action))}</p>
     ${r.flow ? `<p class="flow">${icon('waves')}<span>${inline(r.flow)}</span></p>` : ''}
   </article>`;
@@ -168,7 +169,7 @@ function query(filter, sort) {
   return s ? `?${s}` : '';
 }
 
-export function renderStocks(d, filter = 'all', { sort = 'brief', favs = [], date = '', quotes = {} } = {}) {
+export function renderStocks(d, filter = 'all', { sort = 'brief', favs = [], date = '', quotes = {}, earn = null } = {}) {
   if (!d) return card('종목', '<div class="empty">아직 브리핑이 없어요.</div>', { icon: 'star' });
   const favSet = new Set(favs);
   const extra = namesFrom(d);
@@ -187,7 +188,7 @@ export function renderStocks(d, filter = 'all', { sort = 'brief', favs = [], dat
   const chips = FILTERS.filter(([k]) => counts[k] || k === 'fav').map(([k, label]) =>
     `<a class="fchip${k === filter ? ' on' : ''}" href="${base}${query(k, sort)}">${k === 'fav' ? icon('star', 'fchip-ic') : ''}${label}<b>${counts[k] || 0}</b></a>`).join('');
   const sortOpts = SORTS.map(([k, label]) => `<option value="${base}${query(filter, k)}"${k === sort ? ' selected' : ''}>${label}</option>`).join('');
-  const one = (r) => stockCard(r, extra, { fav: favSet.has(r.ticker), sort, date });
+  const one = (r) => stockCard(r, extra, { fav: favSet.has(r.ticker), sort, date, earn });
   const showOutside = (filter === 'all' || filter === 'fav') && outside.length > 0;
   const empty = filter === 'fav' && !showOutside
     ? `<div class="empty">${icon('star')}<p>카드 오른쪽 위 별을 누르면 관심 종목으로 고정돼요. 위 검색창에서 브리핑 밖 종목도 찾아 넣을 수 있어요.</p></div>`
@@ -200,7 +201,7 @@ export function renderStocks(d, filter = 'all', { sort = 'brief', favs = [], dat
     </div>
     <section class="sym-results" data-sym-results aria-live="polite" hidden></section>
     <div class="fchips">${chips}</div>
-    ${showOutside ? `<div class="stock-grid outside-grid"><h3 class="grid-label">${icon('star')}브리핑 밖 관심 종목</h3>${outside.map((t) => outsideCard(t, quotes[t], extra)).join('')}</div>` : ''}
+    ${showOutside ? `<div class="stock-grid outside-grid"><h3 class="grid-label">${icon('star')}브리핑 밖 관심 종목</h3>${outside.map((t) => outsideCard(t, quotes[t], extra, earn)).join('')}</div>` : ''}
     <div class="stock-grid">
       ${pinned.length ? `<h3 class="grid-label">${icon('star')}관심 종목</h3>${pinned.map(one).join('')}${rest.length ? '<h3 class="grid-label">나머지 종목</h3>' : ''}` : ''}
       ${rest.map(one).join('')}
@@ -239,7 +240,7 @@ export function applySearch(root, q) {
 }
 
 // 브리핑 종목표에 없는 관심 종목 카드 (실시간 시세만, 판정 없음)
-export function outsideCard(t, q, extra = {}) {
+export function outsideCard(t, q, extra = {}, earn = null) {
   const name = nameOf(t, extra);
   const live = q && q.source !== 'briefing' && q.source !== 'demo' && typeof q.price === 'number';
   const ch = live ? chgText(q) : { text: '시세 기다리는 중', dir: 'flat' };
@@ -249,6 +250,7 @@ export function outsideCard(t, q, extra = {}) {
       <span class="px q-price">${live ? fmtQuote(t, q.price) : '—'}</span>
       ${favButton(t, true)}</header>
     <p class="small muted xfav-line"><span class="q-chg"><span>${esc(ch.text)}</span></span> · 브리핑 판정 없음</p>
+    ${earnChip(t, earn) ? `<div class="chip-row">${earnChip(t, earn)}</div>` : ''}
   </article>`;
 }
 

@@ -3,6 +3,7 @@ import { APP_VERSION } from '../version.js';
 import { esc, icon, fmtDate } from '../format.js';
 import { card } from './parts.js';
 import { avatar } from './stocks.js';
+import { earnChip, earnCard } from './earnings.js';
 import { nameOf, namesFrom } from '../names.js';
 import { ACCOUNTS, accountName, EXAMPLE_GATE_TODO, EXAMPLE_ACCEL } from '../store.js';
 import { pfFields, usd, usdSigned, krw, stopWhose, atrStop } from '../portfolio.js';
@@ -102,7 +103,7 @@ function summary(pf, fx, fxSource) {
   </section>`;
 }
 
-function holdingRows(pf, names) {
+function holdingRows(pf, names, earn = null) {
   const f = pfFields(pf);
   return `<ul class="hold-list">${pf.rows.map((r) => `
     <li class="hold ${r.stopState ? `st-${r.stopState}` : ''}" data-q="${esc(r.ticker)}">
@@ -116,6 +117,7 @@ function holdingRows(pf, names) {
         ${pfx(f, `row.${r.id}.day`, 'span', 'hold-day')}
         <span class="hold-src">${r.noPrice ? '<span class="src src-off">가격 없음</span>' : srcBadge({ source: r.source, delay: r.delay })}</span>
         ${r.stop ? `<span class="stop-chip ${r.stopState || ''}" title="${esc(stopWhose(r))}">${icon(r.stopState ? 'alert' : 'shield')}손절 ${usd(r.stop)}${r.stopState === 'below' ? ' 아래' : r.stopState === 'near' ? ' 근처' : ''}<small>${esc(stopWhose(r, true))}</small></span>` : ''}
+        ${earnChip(r.ticker, earn)}
         <a class="mini-btn" href="#/portfolio/edit/${esc(r.id)}" aria-label="${esc(r.ticker)} 고치기">고치기</a>
       </div>
       ${r.stop && r.stopFrom !== 'briefing' && Number.isFinite(r.atStop) ? `<p class="hold-stop small muted">손절가에 팔면 산 값 대비 <b class="${r.atStop >= 0 ? 'up' : 'down'}">${usdSigned(r.atStop)}</b>${r.briefStop ? ` · 브리핑 손절가 ${usd(r.briefStop)}` : ''}</p>` : ''}
@@ -259,8 +261,9 @@ export function readImportForm(fd) {
   return { tickers, prior };
 }
 
-export function renderPortfolio(d, { state, pf, todos = [], plan = null, risk = null, fx = 0, fxSource = '', demo = false } = {}) {
+export function renderPortfolio(d, { state, pf, todos = [], plan = null, risk = null, fx = 0, fxSource = '', demo = false, earn = null, earnWatch = [] } = {}) {
   const names = namesFrom(d);
+  const earnings = earnCard(earnWatch, earn, { hasKey: !!state.settings.finnhubKey, names });
   const demoBar = demo ? `<div class="notice">${icon('info')}<span>예시 보유 종목으로 보는 중이에요. 저장되지 않아요. <a href="./#/portfolio">내 데이터로 돌아가기</a></span></div>` : '';
   if (!pf.rows.length) {
     return `<h1 class="sec-title">${icon('wallet')}포트폴리오<a class="sec-act" href="#/settings" aria-label="설정">${icon('gear')}</a></h1>
@@ -270,6 +273,7 @@ export function renderPortfolio(d, { state, pf, todos = [], plan = null, risk = 
         <p class="small muted">토스증권을 쓰면 아래에서 거래내역서 PDF를 골라 한 번에 넣을 수 있어요.</p></div>`)}
       ${toolsCard()}
       ${card('오늘 할 일', todoList(todos), { icon: 'bolt', sub: d ? `${fmtDate(d.date, d.weekday)} 브리핑` : '' })}
+      ${earnings}
       ${glideCard(state, pf, d)}`;
   }
   return `<h1 class="sec-title">${icon('wallet')}포트폴리오<a class="sec-act" href="#/settings" aria-label="설정">${icon('gear')}</a></h1>
@@ -277,7 +281,8 @@ export function renderPortfolio(d, { state, pf, todos = [], plan = null, risk = 
     ${summary(pf, fx, fxSource)}
     ${plan ? planCard(plan, { todos: todos.filter((t) => t.key !== 'gate' && t.key !== 'glide') }) : card('오늘 할 일', todoList(todos), { icon: 'bolt', sub: d ? `${fmtDate(d.date, d.weekday)} 브리핑` : '' })}
     ${riskCard(risk)}
-    ${card('보유 종목', `${holdingRows(pf, names)}<a class="btn wide" href="#/portfolio/add">${icon('plus')}종목 넣기</a>`, { icon: 'list', sub: '평가금액 큰 순' })}
+    ${card('보유 종목', `${holdingRows(pf, names, earn)}<a class="btn wide" href="#/portfolio/add">${icon('plus')}종목 넣기</a>`, { icon: 'list', sub: '평가금액 큰 순' })}
+    ${earnings}
     ${glideCard(state, pf, d)}
     ${toolsCard()}`;
 }

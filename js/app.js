@@ -21,6 +21,8 @@ import { morningSummary } from './morning.js';
 import { renderMorning, morningLink } from './render/morning.js';
 import { nightView, nightPhase } from './night.js';
 import { renderNight, nightEmpty, nightCard } from './render/night.js';
+import { earnTickers } from './earnings.js';
+import { earnSoon } from './render/earnings.js';
 import { card } from './render/parts.js';
 import { renderGuide, welcomeCard } from './render/guide.js';
 import { esc, icon } from './format.js';
@@ -91,7 +93,7 @@ export function liveContext({ d, state, quotes, now = Date.now(), highs = {} }) 
 
 export function createApp({
   fetchJson, root, onRendered = () => {}, prefs = memoryPrefs(), store = createStore(), hub = createHub(),
-  demo = false, theme = () => 'light', now = () => Date.now(), highs = () => ({}), ai = createAiStore(),
+  demo = false, theme = () => 'light', now = () => Date.now(), highs = () => ({}), earn = () => ({}), ai = createAiStore(),
 }) {
   let seeded = '';
   async function load(path) {
@@ -111,6 +113,11 @@ export function createApp({
   }
   // 9~11월 보관본의 가격·판정 (신호 채점용, 없으면 빈 목록)
   const oldDays = () => load('data/signal-archive.json').then(archiveDays).catch(() => []);
+  // 실적 발표일: 브리핑이 모은 예상 기간 + 이 기기에서 받은 날짜
+  async function earnBook() {
+    const j = await load('data/earnings.json').catch(() => null);
+    return { brief: (j && j.tickers) || {}, device: earn(), today: kstDay(now()) };
+  }
   // 미장 전 보고서 + 같은 날 아침 브리핑(등락률 다시 계산용)
   async function nightOf(idx, date) {
     const n = await load(`data/night/${date}.json`);
@@ -149,7 +156,7 @@ export function createApp({
       const checks = d ? briefingChecks(d, await prevOf(idx, d.date)) : [];
       const phase = nightPhase(idx.latest_night, d && d.date, t);
       const night = phase ? nightCard((await nightOf(idx, idx.latest_night).catch(() => ({}))).view, phase) : '';
-      return renderHome(d, { account, extra, today, now: t, weekly, checks, morning: morningLink(), night });
+      return renderHome(d, { account, extra, today, now: t, weekly, checks, morning: morningLink(), night, earnSoon: earnSoon(earnTickers(st, prefs.favs()), await earnBook()) });
     }
     if (route.tab === 'briefing') {
       if (route.kind === 'signals') {
@@ -180,6 +187,7 @@ export function createApp({
       return renderStockDetail(dd, route.ticker, {
         history: historyOf(past, route.ticker), fav: prefs.favs().includes(route.ticker), date: route.date || '',
         quote: hub.snapshot()[route.ticker] || null,
+        earn: route.date ? null : await earnBook(), hasKey: !!store.get().settings.finnhubKey,
         mine: ctx(d).pf.rows.filter((x) => x.ticker === route.ticker),
         scores: tickerSignals(scoreSignals([...(await oldDays()).filter((x) => !date || x.date <= date), ...past]), route.ticker),
         checks: dd ? checksFor(briefingChecks(dd, past.find((b) => b && b.date < dd.date) || null), route.ticker) : [],
@@ -188,7 +196,7 @@ export function createApp({
     if (route.tab === 'stocks') {
       const date = route.date || idx.latest_daily;
       return renderStocks(date ? await load(`data/briefing/${date}.json`) : null, route.params.f || 'all', {
-        sort: route.params.s || 'brief', favs: prefs.favs(), date: route.date || '', quotes: hub.snapshot(),
+        sort: route.params.s || 'brief', favs: prefs.favs(), date: route.date || '', quotes: hub.snapshot(), earn: route.date ? null : await earnBook(),
       });
     }
     const state = store.get();
@@ -213,7 +221,7 @@ export function createApp({
       const h = state.holdings.find((x) => x.id === route.id);
       return h ? renderHoldingForm(h, d, formOpts) : `<section class="card"><div class="empty">${icon('alert')}<p>그 종목을 찾지 못했어요.</p><a class="btn" href="#/portfolio">포트폴리오로</a></div></section>`;
     }
-    return renderPortfolio(d, { state, ...ctx(d), demo });
+    return renderPortfolio(d, { state, ...ctx(d), demo, earn: await earnBook(), earnWatch: earnTickers(state, prefs.favs()) });
   }
 
   async function render(hash) {
@@ -237,7 +245,7 @@ export function createApp({
     return route;
   }
 
-  return { render, parseRoute, prefs, store, hub, ai, latest, context: ctx };
+  return { render, parseRoute, prefs, store, hub, ai, latest, context: ctx, earnBook };
 }
 
 // 지금 화면과 보유 종목에 필요한 미국 종목 기호 (QQQ는 글라이드 앞당김 계산에 늘 필요)

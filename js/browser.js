@@ -14,6 +14,8 @@ import { symResults } from './render/stocks.js';
 import { demoState } from './demo.js';
 import { watchUpdates } from './update.js';
 import { loadFundamentals, demoFundamentals, hydrateFund, fundHighs } from './fundamentals.js';
+import { deviceEarnings, earnTickers, loadEarnings, isFund } from './earnings.js';
+import { paintEarnings } from './render/earnings.js';
 import { createAiStore } from './ai/state.js';
 import { createAssistant } from './ai/assistant.js';
 import { PROVIDERS } from './ai/providers.js';
@@ -109,6 +111,7 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
     demo,
     theme,
     highs: () => (demo ? {} : fundHighs(window.localStorage)),
+    earn: () => (demo ? {} : deviceEarnings(window.localStorage)),
     ai,
     onRendered: (el, route) => {
       afterRender(el, route);
@@ -121,6 +124,7 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
       if (conn.finnhub) subscribe();
       hydrateFund(el, (t) => (demo ? Promise.resolve(demoFundamentals())
         : loadFundamentals(t, { key: store.get().settings.finnhubKey, fetchFn: (u) => fetch(u), storage: window.localStorage })));
+      refreshEarnings(route);
     },
     fetchJson: async (path) => {
       const res = await fetch(new URL(path, document.baseURI), { cache: 'no-cache' });
@@ -128,6 +132,24 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
       return res.json();
     },
   });
+
+  // ---- 실적 발표일 ---- 보유·관심 종목(과 지금 보는 종목)만 하루 한 번 받아, 자리만 다시 채운다
+  let earnBusy = false;
+  let earnPause = 0;
+  async function refreshEarnings(route) {
+    const key = store.get().settings.finnhubKey;
+    if (demo || !key || earnBusy || Date.now() < earnPause) return;
+    const now = route && route.tab === 'stocks' && route.kind === 'detail' && /^[A-Z]/.test(route.ticker) && !isFund(route.ticker) ? [route.ticker] : [];
+    earnBusy = true;
+    try {
+      const status = await loadEarnings([...new Set([...now, ...earnTickers(store.get(), prefs.favs())])], {
+        key, fetchFn: (u) => fetch(u), storage: window.localStorage,
+        onUpdate: async () => { const { d } = await app.latest(); paintEarnings(main(), await app.earnBook(), { names: namesFrom(d) }); },
+      });
+      // 한도·키·연결 문제면 잠시 쉬고, 다 받았으면 바로 다음 화면에서 빠진 것만 본다
+      if (status !== 'ok') earnPause = Date.now() + (status === 'badkey' ? 3600e3 : 120e3);
+    } finally { earnBusy = false; }
+  }
 
   // ---- 투자 비서 ----
   const onAssistant = () => parseRoute(location.hash).tab === 'assistant';
@@ -309,7 +331,7 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
         const before = store.get().settings;
         saveSettings(store, fd);
         const after = store.get().settings;
-        if (before.finnhubKey !== after.finnhubKey || before.relayUrl !== after.relayUrl) connect();
+        if (before.finnhubKey !== after.finnhubKey || before.relayUrl !== after.relayUrl) { earnPause = 0; connect(); }
         toast('설정을 저장했어요');
         go({ keepScroll: true });
       } else if (form.dataset.form === 'import-apply') {

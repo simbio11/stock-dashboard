@@ -15,6 +15,7 @@ import { checksList } from './checks.js';
 import { sigRule } from './briefing.js';
 import { fundCard } from '../fundamentals.js';
 import { fmtQuote, chgText } from './live-parts.js';
+import { earnDetail } from './earnings.js';
 
 // 내 보유: 수량·평단·손익과 내 기준 손절가. 브리핑 손절가와 따로 보여 준다.
 export function mineCard(rows = []) {
@@ -48,6 +49,8 @@ export function analystFor(extra, ticker) {
   }
   return '';
 }
+// "카드 밖 종목 애널·실적" 줄은 12/11까지 종목표 아래에, 12/14부터 테마 랭킹 아래에 있다
+export const analystText = (d) => [d.master_table.extra, ...(d.theme_promotion || [])].filter((x) => /카드 밖 종목 애널/.test(x || '')).join('\n');
 
 // 지난 브리핑들에서 이 종목의 기록 (최신 먼저)
 export function historyOf(briefings, ticker) {
@@ -103,17 +106,17 @@ function historyList(hist) {
 
 const field = (label, v) => (v ? `<div class="kv"><span>${label}</span><div>${inline(v)}</div></div>` : '');
 
-export function renderStockDetail(d, ticker, { history = [], fav = false, date = '', mine = [], scores = [], checks = [], fund = null, quote = null } = {}) {
+export function renderStockDetail(d, ticker, { history = [], fav = false, date = '', mine = [], scores = [], checks = [], fund = null, quote = null, earn = null, hasKey = false } = {}) {
   const back = `<a class="back-link" href="${date ? `#/stocks/${date}` : '#/stocks'}">${icon('back')}종목 목록</a>`;
   const r = d && d.master_table.rows.find((x) => x.ticker === ticker);
-  if (!r) return outsideDetail(d, ticker, { back, fav, mine, quote, fund, history, scores });
+  if (!r) return outsideDetail(d, ticker, { back, fav, mine, quote, fund, history, scores, earn, hasKey });
   const names = namesFrom(d);
   const name = nameOf(ticker, names);
   const stop = stopOf(r);
   const dist = distances(r);
   const levels = hasLevels(r);
   const prev = prevCloseOf(r);
-  const analyst = analystFor(d.master_table.extra, ticker);
+  const analyst = analystFor(analystText(d), ticker);
   const themes = (d.themes || []).flatMap((t) => t.stocks.filter((s) => s.ticker === ticker).map((s) => ({ t, s })));
   const pb = d.pullback_candidates && d.pullback_candidates.rows.find((x) => x.ticker === ticker);
   const beta = d.beta && d.beta.rows.find((x) => x.ticker === ticker);
@@ -134,6 +137,7 @@ export function renderStockDetail(d, ticker, { history = [], fav = false, date =
     </div>
     ${!levels && typeof r.atr14 === 'number' && typeof r.price === 'number' ? `<p class="small muted">하루 평균 변동폭(ATR14)이 ${fmtNum(r.atr14)}달러, 가격의 ${(r.atr14 / r.price * 100).toFixed(1)}%예요.</p>` : ''}
     ${r.flow ? `<p class="flow">${icon('waves')}<span>${inline(r.flow)}</span></p>` : ''}
+    ${earnDetail(ticker, earn, { hasKey })}
     <div class="date-line inset">${icon('clock')}${esc(fmtDate(d.date, d.weekday))} 브리핑 기준${priceDateText(d)}</div>
   </section>`;
 
@@ -174,7 +178,7 @@ export function renderStockDetail(d, ticker, { history = [], fav = false, date =
 }
 
 // 브리핑 종목표에 없는 종목: 실시간 시세·기업 지표·차트만 (판정·VAL·신호는 브리핑 종목에만)
-function outsideDetail(d, ticker, { back, fav, mine, quote, fund, history, scores }) {
+function outsideDetail(d, ticker, { back, fav, mine, quote, fund, history, scores, earn, hasKey }) {
   const name = nameOf(ticker, d ? namesFrom(d) : {});
   const live = quote && quote.source !== 'briefing' && quote.source !== 'demo' && typeof quote.price === 'number';
   const ch = live ? chgText(quote) : { text: '실시간 시세를 기다리는 중이에요', dir: 'flat' };
@@ -182,6 +186,7 @@ function outsideDetail(d, ticker, { back, fav, mine, quote, fund, history, score
     <div class="detail-top">${avatar(ticker)}<span class="nm-wrap"><b class="nm big">${esc(name)}</b>${name === ticker ? '' : `<small class="tk">${esc(ticker)}</small>`}</span>${favButton(ticker, fav)}</div>
     <div class="detail-px ${ch.dir}" data-q="${esc(ticker)}"><b class="q-price">${live ? fmtQuote(ticker, quote.price) : '—'}</b><span class="q-chg small"><span>${esc(ch.text)}</span></span></div>
     <p class="small muted">${fav ? '검색해서 넣은 관심 종목이에요.' : '별을 누르면 관심 종목에 넣어 종목 탭과 차트 탭에서 실시간으로 볼 수 있어요.'} 이 날 브리핑 종목표에는 없어서 판정·VAL·손절선·신호는 없어요.</p>
+    ${earnDetail(ticker, earn, { hasKey })}
     <a class="more-link small-link" href="#/chart/${encodeURIComponent(ticker)}">${icon('chart')}실시간 차트 보기${icon('chev-r')}</a>
   </section>`;
   const histCard = history.length ? card('지난 브리핑 판정', `${sparkline(history)}${historyList(history)}${tickerScoreLines(scores)}`, { icon: 'history', sub: `브리핑 ${history.length}회` }) : '';

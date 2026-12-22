@@ -8,6 +8,7 @@
 | `data/weekly/YYYY-MM-DD.json` | 토요일 미장 주간 마감 | `schema/weekly.schema.json` |
 | `data/night/YYYY-MM-DD.json` | 평일 밤 미장 전 보고서 (2026-12-15부터) | `schema/night.schema.json` |
 | `data/signal-archive.json` | 9/22~11/30 브리핑의 티커·가격·판정 종류만 (신호 채점용, `tools/archive_signals.py`) | |
+| `data/earnings.json` | 브리핑에 적힌 종목별 다음 실적 예상 기간 (`tools/build_index.py` 가 모음) | |
 | `data/index.json` | 위 세 목록 (최신순) | `schema/index.schema.json` |
 | `schema/common.schema.json` | 공통 정의 (신호, 표, 일정 등) | |
 
