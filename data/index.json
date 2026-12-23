@@ -1,8 +1,16 @@
 {
   "schema_version": 1,
-  "latest_daily": "2026-12-22",
+  "latest_daily": "2026-12-23",
   "latest_weekly": "2026-12-12",
   "daily": [
+    {
+      "date": "2026-12-23",
+      "weekday": "수",
+      "path": "briefing/2026-12-23.json",
+      "summary": "밤사이 미장은 S&P 글로벌의 엔비디아 신용등급 하향(AA→AA−·부정적) 과 대중 AI 반도체 수출규제 후폭풍, 12월 CB 소비자신뢰지수 급락(92.2 vs 예상 101.6) 이 겹치며 필라델피아 반도체 −4.5",
+      "thermometer": "yellow",
+      "gate": "매수기회"
+    },
     {
       "date": "2026-12-22",
       "weekday": "화",
