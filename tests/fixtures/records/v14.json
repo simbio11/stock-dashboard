@@ -1,0 +1,145 @@
+{
+ "version": 1,
+ "settings": {
+  "finnhubKey": "fake-key",
+  "relayUrl": "",
+  "usdkrw": 1410,
+  "stopNearPct": 4,
+  "myStopPct": 8
+ },
+ "holdings": [
+  {
+   "id": "z672dixv",
+   "ticker": "AAPL",
+   "account": "toss",
+   "qty": 3,
+   "avg": 200.12,
+   "stop": null
+  },
+  {
+   "id": "lcnuy8m4",
+   "ticker": "BRK.B",
+   "account": "samsung",
+   "qty": 0.25,
+   "avg": 480,
+   "stop": 440
+  },
+  {
+   "id": "7zs0bif4",
+   "ticker": "NVDA",
+   "account": "toss",
+   "qty": 3,
+   "avg": 140.25,
+   "stop": null,
+   "fromFile": true
+  },
+  {
+   "id": "5qtvfnxl",
+   "ticker": "QLD",
+   "account": "toss",
+   "qty": 10.5,
+   "avg": 69.3286,
+   "stop": null,
+   "fromFile": true
+  }
+ ],
+ "trades": [
+  {
+   "account": "toss",
+   "date": "2026-11-02",
+   "side": "buy",
+   "isin": "US67066G1040",
+   "name": "엔비디아",
+   "qty": 5,
+   "price": 140.25,
+   "fee": 0.5,
+   "tax": 0,
+   "bal": 5,
+   "cash": 900.5,
+   "currency": "USD"
+  },
+  {
+   "account": "toss",
+   "date": "2026-11-03",
+   "side": "buy",
+   "isin": "US74347R2067",
+   "name": "QLD",
+   "qty": 4.5,
+   "price": 71.1,
+   "fee": 0.5,
+   "tax": 0,
+   "bal": 10.5,
+   "cash": 580.55,
+   "currency": "USD"
+  },
+  {
+   "account": "toss",
+   "date": "2026-11-10",
+   "side": "sell",
+   "isin": "US67066G1040",
+   "name": "엔비디아",
+   "qty": 2,
+   "price": 150,
+   "fee": 0.5,
+   "tax": 0,
+   "bal": 3,
+   "cash": 880.55,
+   "currency": "USD"
+  },
+  {
+   "account": "toss",
+   "date": "2026-11-12",
+   "side": "buy",
+   "isin": "005930",
+   "name": "삼성전자",
+   "qty": 3,
+   "price": 70000,
+   "fee": 0.5,
+   "tax": 0,
+   "bal": 3,
+   "cash": 12000,
+   "currency": "KRW"
+  }
+ ],
+ "priorAvg": {
+  "toss:US74347R2067": 68
+ },
+ "isinMap": {},
+ "cash": {
+  "toss": {
+   "usd": {
+    "amount": 880.55,
+    "date": "2026-11-10"
+   },
+   "krw": {
+    "amount": 12000,
+    "date": "2026-11-12"
+   }
+  }
+ },
+ "strategy": {
+  "qld": {
+   "budget": 9000,
+   "rounds": 9,
+   "every": "매주",
+   "accel": [],
+   "done": [
+    {
+     "id": "qltoex38",
+     "date": "2026-12-01",
+     "amount": 1000,
+     "price": 70,
+     "note": "첫 회"
+    }
+   ]
+  },
+  "sgovTarget": 20,
+  "extraCash": 0,
+  "conflictRule": "show",
+  "gateTodo": {
+   "green": "",
+   "yellow": "",
+   "red": "쉬기"
+  }
+ }
+}

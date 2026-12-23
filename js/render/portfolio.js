@@ -333,7 +333,7 @@ export function stopHints(v, myStopPct = 0, levels = {}, atrMult = 0) {
   <p class="small muted">브리핑 손절가는 시장 거래량(VAL) 기준이라 내 평단과 상관없어요. 내가 감당할 손실로 정하려면 평단 기준을, 종목 변동폭에 맞추려면 ATR 기준을 골라요.</p>`;
 }
 
-export function renderSettings(state, { status = {} } = {}) {
+export function renderSettings(state, { status = {}, hasUnread = false } = {}) {
   const s = state.settings;
   const st = state.strategy;
   return `<a class="back-link" href="#/portfolio">${icon('back')}포트폴리오</a>
@@ -372,7 +372,8 @@ export function renderSettings(state, { status = {} } = {}) {
     ${card('앱 정보', `<p class="small">Pythia의 브리핑과 할 일은 참고용 정보이고 투자 조언이 아니에요. 투자 판단과 책임은 본인에게 있어요.</p>
       <a class="btn" href="#/guide">${icon('info')}사용 안내 다시 보기</a>
       <p class="small muted app-ver">앱 버전 ${APP_VERSION} · <button class="link-btn" type="button" data-update-check>새 버전 확인</button></p>`, { icon: 'info' })}
-    ${card('기기 데이터', `<p class="small muted">이 기기에 저장된 보유 종목·기록·설정을 모두 지워요.</p><button class="btn danger" type="button" data-reset>${icon('trash')}모두 지우기</button>`, { icon: 'lock' })}`;
+    ${card('기기 데이터', `<p class="small muted">이 기기에 저장된 보유 종목·기록·설정을 모두 지워요.</p><button class="btn danger" type="button" data-reset>${icon('trash')}모두 지우기</button>
+      ${hasUnread ? `<p class="small muted">전에 읽지 못한 기록을 이 기기에 따로 남겨 뒀어요. 파일로 받아 두면 되살릴 수 있는지 살펴볼 수 있어요. API 키는 빼고 담아요.</p><button class="btn" type="button" data-keep-file>${icon('download')}읽지 못한 기록 받기</button>` : ''}`, { icon: 'lock' })}`;
 }
 
 // 폼 값 → 저장할 값

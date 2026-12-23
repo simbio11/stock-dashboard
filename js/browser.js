@@ -1,6 +1,6 @@
 // 브라우저에서만 도는 부분: 저장소·시세 연결, 화면 이동, 버튼·폼 처리, 실시간 숫자 고치기.
 import { afterRender, setupChrome } from './motion.js';
-import { createStore, KEY } from './store.js';
+import { createStore, KEY, readBackup, recordSummary } from './store.js';
 import { createHub } from './live/hub.js';
 import { connectCoinbase, connectFinnhub, pollRelay } from './live/sources.js';
 import { ALL_MARKETS } from './live/markets.js';
@@ -11,41 +11,39 @@ import { renderImportPreview, readImportForm, readPlanForm } from './render/port
 import { namesFrom, useSavedNames } from './names.js';
 import { searchSymbols, readNames, saveName, normSymbol } from './symbols.js';
 import { symResults } from './render/stocks.js';
-import { demoState } from './demo.js';
+import { demoState, demoBroken } from './demo.js';
+import { deviceStorage, readFavs, toggleFav, unreadFile, FAV_KEY } from './keep.js';
+import { keepBar } from './render/keep.js';
 import { watchUpdates } from './update.js';
 import { loadFundamentals, demoFundamentals, hydrateFund, fundHighs } from './fundamentals.js';
 import { deviceEarnings, earnTickers, loadEarnings, isFund } from './earnings.js';
 import { paintEarnings } from './render/earnings.js';
-import { createAiStore } from './ai/state.js';
+import { createAiStore, AI_KEY } from './ai/state.js';
 import { createAssistant } from './ai/assistant.js';
 import { PROVIDERS } from './ai/providers.js';
 import { readAiForm } from './render/assistant.js';
 
 export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSettings }) {
   setupChrome(document);
-  const demo = new URLSearchParams(location.search).get('demo') === '1';
+  const query = new URLSearchParams(location.search);
+  const demo = query.get('demo') === '1';
+  const device = deviceStorage(window);
   // 처음 여는 사람(이 기기에 저장된 데이터도, 안내를 본 기록도 없음)에겐 사용 안내부터 보여 준다
   const GUIDE_KEY = 'guideSeen';
   try {
-    const fresh = !localStorage.getItem(KEY) && !localStorage.getItem(GUIDE_KEY);
+    const fresh = !device.getItem(KEY) && !device.getItem(GUIDE_KEY);
     if (!demo && fresh && /^(#\/?(home)?)?$/.test(location.hash)) history.replaceState(null, '', '#/guide');
   } catch (e) { /* 저장소를 못 읽으면 그냥 홈 */ }
-  const store = demo ? createStore(null, demoState()) : createStore(window.localStorage);
+  // 예시 화면에 &fail=read·save 를 붙이면 읽기·저장이 안 될 때의 안내를 볼 수 있다(진짜 기록은 건드리지 않음)
+  const broken = demoBroken(query.get('fail'));
+  const store = !demo ? createStore(device) : broken ? createStore(broken) : createStore(null, demoState());
   const hub = createHub();
-  const ai = createAiStore(demo ? null : window.localStorage);
-
-  const FAV_KEY = 'favs';
-  const readFavs = () => { try { return JSON.parse(localStorage.getItem(FAV_KEY)) || []; } catch (e) { return []; } };
+  const ai = createAiStore(demo ? null : device);
   const prefs = {
-    favs: readFavs,
-    toggleFav: (t) => {
-      const cur = readFavs();
-      const next = cur.includes(t) ? cur.filter((x) => x !== t) : [...cur, t];
-      try { localStorage.setItem(FAV_KEY, JSON.stringify(next)); } catch (e) { /* 저장 못 하면 이번만 */ }
-      return next.includes(t);
-    },
+    favs: () => readFavs(device).value || [],
+    toggleFav: (t) => toggleFav(device, t), // 못 읽었거나 저장이 안 되면 던진다
   };
-  if (!demo) useSavedNames(readNames(window.localStorage));
+  if (!demo) useSavedNames(readNames(device));
   const theme = () => {
     const t = document.documentElement.dataset.theme;
     if (t === 'light' || t === 'dark') return t;
@@ -72,6 +70,30 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
     // 지수·환율은 늘, 종목은 Finnhub 키가 없을 때만 중계 서버(지연)로 받는다
     conn.relay.setSymbols([...ALL_MARKETS.filter((m) => !m.sym.endsWith('-USD')).map((m) => m.sym), ...(st.settings.finnhubKey ? [] : stocks)]);
   }
+
+  // ---- 기록 지키기 ---- 읽지 못한 것·저장하지 못한 것이 있으면 화면 위에 띠로 알리고, 풀리면 치운다
+  const KEPT = [KEY, FAV_KEY, AI_KEY];
+  const paintKeep = () => {
+    const bar = document.querySelector('#keep-bar');
+    if (!bar) return;
+    const failed = [store.saveError(), ai.saveError()];
+    bar.innerHTML = keepBar({
+      unread: [store.loadError() && 'record', !demo && readFavs(device).error && 'favs', ai.loadError() && 'ai'].filter(Boolean),
+      unsaved: [failed[0] && 'record', failed[1] && 'ai'].filter(Boolean),
+      full: failed.some((e) => e && e.name === 'QuotaExceededError'),
+    });
+    bar.hidden = !bar.innerHTML;
+  };
+  store.onChange(paintKeep);
+  // 저장이 안 됐으면 "저장했어요" 대신 그 사실을 말한다
+  const saved = (msg) => toast(store.saveError() ? '저장하지 못했어요. 화면 위 안내를 봐 주세요' : msg);
+  const download = (name, text) => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    a.download = `${name}-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  };
 
   // ---- 화면 ----
   let searchText = '';
@@ -110,12 +132,14 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
     hub,
     demo,
     theme,
-    highs: () => (demo ? {} : fundHighs(window.localStorage)),
-    earn: () => (demo ? {} : deviceEarnings(window.localStorage)),
+    highs: () => (demo ? {} : fundHighs(device)),
+    earn: () => (demo ? {} : deviceEarnings(device)),
+    hasUnread: () => !demo && !!unreadFile(device, KEPT),
     ai,
     onRendered: (el, route) => {
       afterRender(el, route);
-      if (route.kind === 'guide') { try { localStorage.setItem(GUIDE_KEY, '1'); } catch (e) { /* 다음에 또 보임 */ } }
+      paintKeep();
+      if (route.kind === 'guide') { try { device.setItem(GUIDE_KEY, '1'); } catch (e) { /* 다음에 또 보임 */ } }
       const box = el.querySelector('.stock-search');
       if (box && searchText) { box.value = searchText; applySearch(el, searchText); findOutside(0); }
       const date = el.querySelector('form[data-form="round"] input[name="date"]');
@@ -123,7 +147,7 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
       paintQuotes(el, hub);
       if (conn.finnhub) subscribe();
       hydrateFund(el, (t) => (demo ? Promise.resolve(demoFundamentals())
-        : loadFundamentals(t, { key: store.get().settings.finnhubKey, fetchFn: (u) => fetch(u), storage: window.localStorage })));
+        : loadFundamentals(t, { key: store.get().settings.finnhubKey, fetchFn: (u) => fetch(u), storage: device })));
       refreshEarnings(route);
     },
     fetchJson: async (path) => {
@@ -143,7 +167,7 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
     earnBusy = true;
     try {
       const status = await loadEarnings([...new Set([...now, ...earnTickers(store.get(), prefs.favs())])], {
-        key, fetchFn: (u) => fetch(u), storage: window.localStorage,
+        key, fetchFn: (u) => fetch(u), storage: device,
         onUpdate: async () => { const { d } = await app.latest(); paintEarnings(main(), await app.earnBook(), { names: namesFrom(d) }); },
       });
       // 한도·키·연결 문제면 잠시 쉬고, 다 받았으면 바로 다음 화면에서 빠진 것만 본다
@@ -154,8 +178,9 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
   // ---- 투자 비서 ----
   const onAssistant = () => parseRoute(location.hash).tab === 'assistant';
   const assistant = createAssistant({
-    app, store, ai, prefs, storage: demo ? null : window.localStorage,
+    app, store, ai, prefs, storage: demo ? null : device,
     onChange: (what) => {
+      if (what === 'end') paintKeep();
       if (!onAssistant()) { if (what === 'end') toast(ai.run.error || '비서가 답했어요'); return; }
       if (what === 'status') { const el = main().querySelector('[data-ai-status]'); if (el) el.textContent = ai.run.status; return; }
       go({ keepScroll: true }).then(() => {
@@ -223,6 +248,15 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
     if (p) { p.textContent = msg; p.hidden = false; } else toast(msg);
   };
 
+  // 기록을 통째로 바꾼 뒤 (백업 되살리기·빈 기록으로 시작)
+  const unreadFate = () => (store.canKeepUnread() ? '읽지 못한 기록은 이 기기에 따로 남겨 둘게요.' : '읽지 못한 기록은 되돌릴 수 없어요.');
+  const replaceRecord = (change, msg) => {
+    try { change(); } catch (err) { toast(err.message); return; }
+    saved(msg);
+    connect();
+    go({ keepScroll: true });
+  };
+
   // ---- 버튼 ----
   document.addEventListener('click', (e) => {
     const add = e.target.closest('[data-add-sym]');
@@ -230,8 +264,8 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
       e.preventDefault();
       const sym = normSymbol(add.dataset.addSym);
       if (!sym) return;
-      if (!demo) useSavedNames(saveName(window.localStorage, sym, add.dataset.name));
-      if (!prefs.favs().includes(sym)) prefs.toggleFav(sym);
+      try { if (!prefs.favs().includes(sym)) prefs.toggleFav(sym); } catch (err) { toast(err.message); return; }
+      if (!demo) useSavedNames(saveName(device, sym, add.dataset.name));
       toast(`${sym}을(를) 관심 종목에 넣었어요`);
       go({ keepScroll: true });
       return;
@@ -239,7 +273,9 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
     const fav = e.target.closest('[data-fav]');
     if (fav) {
       e.preventDefault();
-      const on = prefs.toggleFav(fav.dataset.fav);
+      let on;
+      try { on = prefs.toggleFav(fav.dataset.fav); } catch (err) { toast(err.message); return; }
+      paintKeep();
       fav.classList.toggle('on', on);
       fav.setAttribute('aria-pressed', String(on));
       if (parseRoute(location.hash).kind !== 'detail') go({ keepScroll: true });
@@ -260,7 +296,7 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
       if (a.dataset.aiSave) {
         try {
           const p = assistant.save(a.dataset.aiSave);
-          if (p) toast(p.kind === 'plan' ? `${p.data.ticker} 계획을 저장했어요` : '관심 종목에 넣었어요');
+          if (p) (p.kind === 'plan' ? saved : toast)(p.kind === 'plan' ? `${p.data.ticker} 계획을 저장했어요` : '관심 종목에 넣었어요');
           if (p && p.kind === 'plan') connect();
         } catch (err) { toast(err.message); }
         go({ keepScroll: true });
@@ -272,6 +308,7 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
       } else if (a.hasAttribute('data-ai-clear')) {
         if (!confirm('비서와 나눈 대화를 지울까요? 저장한 계획은 그대로예요.')) return;
         ai.clear();
+        if (store.saveError()) store.retrySave(); // 자리가 생겼으면 못 한 저장부터
         go({ keepScroll: true });
       } else if (a.dataset.aiPrompt) {
         const box = main().querySelector('form[data-form="ai-chat"] textarea');
@@ -279,31 +316,42 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
       }
       return;
     }
-    const t = e.target.closest('[data-del-holding],[data-del-round],[data-del-plan],[data-backup="export"],[data-reset],[data-reveal]');
+    const t = e.target.closest('[data-del-holding],[data-del-round],[data-del-plan],[data-backup="export"],[data-reset],[data-reveal],[data-keep-reload],[data-keep-retry],[data-keep-blank],[data-keep-file]');
     if (!t) return;
     if (t.dataset.delHolding) {
       if (!confirm('이 종목을 지울까요?')) return;
       store.removeHolding(t.dataset.delHolding);
+      saved('지웠어요');
       location.hash = '#/portfolio';
     } else if (t.dataset.delPlan) {
       if (!confirm('이 계획과 회차 기록을 지울까요?')) return;
       store.removePlan(t.dataset.delPlan);
+      saved('지웠어요');
       location.hash = '#/portfolio';
     } else if (t.dataset.delRound) {
       if (!confirm('이 회차 기록을 지울까요?')) return;
       store.removeRound(t.dataset.delRound);
+      saved('지웠어요');
       go({ keepScroll: true });
     } else if (t.dataset.backup === 'export') {
-      const blob = new Blob([store.exportJson()], { type: 'application/json' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `pythia-backup-${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      download('pythia-backup', store.exportJson());
+    } else if (t.hasAttribute('data-keep-file')) {
+      download('pythia-unread', unreadFile(device, KEPT));
+    } else if (t.hasAttribute('data-keep-reload')) {
+      location.reload();
+    } else if (t.hasAttribute('data-keep-retry')) {
+      if (store.saveError()) store.retrySave();
+      if (ai.saveError()) ai.retrySave();
+      paintKeep();
+      toast(store.saveError() || ai.saveError() ? '아직 저장하지 못했어요' : '저장했어요');
+    } else if (t.hasAttribute('data-keep-blank')) {
+      if (!confirm(`빈 기록으로 시작할까요? ${unreadFate()}`)) return;
+      replaceRecord(() => store.reset(), '빈 기록으로 시작했어요');
     } else if (t.hasAttribute('data-reset')) {
       if (!confirm('이 기기에 저장된 보유 종목·기록·설정을 모두 지울까요?')) return;
       store.reset();
       connect();
+      saved('모두 지웠어요');
       location.hash = '#/portfolio';
     } else if (t.hasAttribute('data-import-cancel')) {
       pendingImport = null;
@@ -325,27 +373,27 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
     try {
       if (form.dataset.form === 'holding') {
         store.upsertHolding({ id: fd.get('id') || undefined, ticker: fd.get('ticker'), account: fd.get('account'), qty: fd.get('qty'), avg: fd.get('avg'), stop: fd.get('stop') });
-        toast('저장했어요');
+        saved('저장했어요');
         location.hash = '#/portfolio';
       } else if (form.dataset.form === 'settings') {
         const before = store.get().settings;
         saveSettings(store, fd);
         const after = store.get().settings;
         if (before.finnhubKey !== after.finnhubKey || before.relayUrl !== after.relayUrl) { earnPause = 0; connect(); }
-        toast('설정을 저장했어요');
+        saved('설정을 저장했어요');
         go({ keepScroll: true });
       } else if (form.dataset.form === 'import-apply') {
         if (!pendingImport) throw new Error('파일을 다시 골라 주세요.');
         const r = store.applyTradeImport(pendingImport.account, pendingImport, readImportForm(fd));
         pendingImport = null;
         const held = r.positions.filter((p) => p.ticker && p.qty > 0).length;
-        toast(`매매 ${r.added}건을 반영했어요 · 보유 ${held}종목`);
+        saved(`매매 ${r.added}건을 반영했어요 · 보유 ${held}종목`);
         go({ keepScroll: false });
       } else if (form.dataset.form === 'ai-settings') {
         const v = readAiForm(fd);
         if (!v.aiKey.trim()) throw new Error('API 키를 넣어 주세요.');
         store.setSettings(v);
-        toast('비서를 연결했어요');
+        saved('비서를 연결했어요');
         go({ keepScroll: false });
       } else if (form.dataset.form === 'ai-chat') {
         const q = String(fd.get('q') || '').trim();
@@ -353,12 +401,12 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
         assistant.ask(q);
       } else if (form.dataset.form === 'plan') {
         const p = store.upsertPlan(readPlanForm(fd));
-        toast(`${p.ticker} 계획을 저장했어요`);
+        saved(`${p.ticker} 계획을 저장했어요`);
         connect();
         location.hash = '#/portfolio';
       } else if (form.dataset.form === 'round') {
         store.addRound({ date: fd.get('date'), amount: fd.get('amount'), price: fd.get('price') }, fd.get('plan') || '');
-        toast('회차를 기록했어요');
+        saved('회차를 기록했어요');
         go({ keepScroll: true });
       }
     } catch (err) {
@@ -391,15 +439,17 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
       }
       const text = await file.text();
       if (e.target.matches('[data-backup="import"]')) {
-        if (!confirm('백업 파일로 이 기기 데이터를 바꿀까요?')) return;
-        store.importJson(text);
-        toast('백업을 되살렸어요');
+        const has = `백업 파일: ${recordSummary(readBackup(text))}`;
+        if (!confirm(store.loadError() ? `읽지 못한 기록 대신 이 백업으로 시작할까요? ${unreadFate()}\n\n${has}`
+          : `백업 파일로 이 기기 데이터를 바꿀까요?\n\n${has}\n지금 기기: ${recordSummary(store.get())}`)) return;
+        replaceRecord(() => store.importJson(text), '백업을 되살렸어요');
+        return;
       } else if (e.target.closest('form[data-form="import"]')) {
         const form = e.target.closest('form');
         const account = form.account.value;
         const list = importFile(text, account);
         store.mergeHoldings(list, { replaceAccount: form.replace.checked ? account : '' });
-        toast(`${list.length}종목을 가져왔어요`);
+        saved(`${list.length}종목을 가져왔어요`);
       } else return;
       go({ keepScroll: true });
     } catch (err) {
@@ -439,7 +489,8 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
   // 화면이 다시 보이면 끊긴 연결을 새로 잇는다 (폰에서 앱을 껐다 켰을 때)
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') conn.relay && conn.relay.refresh(); });
 
-  const updater = watchUpdates({ onPrompt: showUpdateBar });
+  // 저장하지 못한 것이 있으면 저절로 새로고침하지 않는다(새로고침하면 사라진다)
+  const updater = watchUpdates({ onPrompt: showUpdateBar, unsaved: () => !!(store.saveError() || ai.saveError()) });
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-update-check]');
     if (!b) return;

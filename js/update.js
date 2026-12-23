@@ -9,7 +9,7 @@ export function updateAction({ uptimeMs = 0, hidden = false, dirty = false } = {
 }
 
 // 브라우저 전용
-export function watchUpdates({ swUrl = './sw.js', onPrompt, checkEveryMs = 30 * 60 * 1000 } = {}) {
+export function watchUpdates({ swUrl = './sw.js', onPrompt, unsaved = () => false, checkEveryMs = 30 * 60 * 1000 } = {}) {
   if (!('serviceWorker' in navigator)) return null;
   const bootAt = Date.now();
   const hadController = !!navigator.serviceWorker.controller;
@@ -22,7 +22,7 @@ export function watchUpdates({ swUrl = './sw.js', onPrompt, checkEveryMs = 30 * 
 
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!hadController) return; // 처음 설치: 이미 새 파일로 열려 있음
-    const act = updateAction({ uptimeMs: Date.now() - bootAt, hidden: document.visibilityState === 'hidden', dirty });
+    const act = updateAction({ uptimeMs: Date.now() - bootAt, hidden: document.visibilityState === 'hidden', dirty: dirty || unsaved() });
     if (act === 'reload') reload(); else onPrompt && onPrompt(reload);
   });
 

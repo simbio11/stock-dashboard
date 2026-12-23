@@ -1111,3 +1111,16 @@ a.plan-fact { outline: 1px dashed color-mix(in srgb, var(--accent) 45%, transpar
 .earn-list .el-w small { display: block; font-size: 11.5px; color: var(--sub); }
 /* 주소의 ?to= 로 바로 갈 때 위 막대에 제목이 가리지 않게 */
 .card[id] { scroll-margin-top: calc(var(--topbar) + 14px); }
+
+/* 기록 지키기: 읽지 못했거나 저장하지 못했을 때 화면 위 띠와 카드 */
+#keep-bar { max-width: 760px; margin: 0 auto; padding: 8px 14px 0; display: grid; gap: 8px; }
+#keep-bar[hidden] { display: none; }
+.keep-msg { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--r); background: color-mix(in srgb, var(--sig-red) 10%, var(--surface)); border: 1px solid color-mix(in srgb, var(--sig-red) 35%, transparent); font-size: 14px; line-height: 1.55; color: var(--text); }
+.keep-msg > .ic { width: 20px; height: 20px; flex: none; margin-top: 1px; color: var(--sig-red); }
+.keep-msg p { margin: 2px 0 0; font-size: 13px; color: var(--text-2); }
+.keep-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.keep-btns .mini-btn { margin: 0; padding: 9px 13px; font-size: 13px; border-radius: 10px; background: var(--surface); color: var(--text); border: 1px solid var(--line-2); text-decoration: none; }
+#load-fail p { font-size: 14px; line-height: 1.6; }
+#load-fail .keep-steps { margin: 10px 0 14px; padding-left: 20px; font-size: 14px; line-height: 1.7; }
+.keep-more { margin: 14px 0 0; }
+.keep-more summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--sub); padding: 6px 0; }

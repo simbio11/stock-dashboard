@@ -22,3 +22,10 @@ export function demoState() {
     },
   });
 }
+
+// 예시 화면에서 읽기·저장이 안 될 때의 안내를 보여 줄 가짜 저장소. how: 'read' | 'save' | 없음(null)
+export function demoBroken(how) {
+  if (how === 'read') return { getItem() { throw new Error('예시로 만든 읽기 오류'); }, setItem() {}, removeItem() {} };
+  if (how === 'save') return { getItem: () => JSON.stringify(demoState()), setItem() { throw Object.assign(new Error('예시로 만든 저장 오류'), { name: 'QuotaExceededError' }); }, removeItem() {} };
+  return null;
+}

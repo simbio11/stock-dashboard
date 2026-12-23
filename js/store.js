@@ -3,6 +3,7 @@
 // (구글 드라이브 동기화는 docs/DRIVE-SYNC.md 설계대로 나중에 붙인다)
 
 import { mergeTrades, rebuildPositions, tickerFor } from './trades.js';
+import { readKey, setAside, UNREAD } from './keep.js';
 
 export const KEY = 'sd.v1';
 
@@ -102,6 +103,24 @@ const num = (v, d = 0) => {
 export const cleanTicker = (t) => String(t || '').trim().toUpperCase().replace(/[^A-Z0-9.\-:]/g, '');
 const newId = () => Math.random().toString(36).slice(2, 10);
 
+// 이 앱이 저장한 기록이 맞는지. 아는 칸이 하나는 있고, 있는 칸은 모양이 맞아야 한다.
+const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+export function looksLikeRecord(r) {
+  if (!isObj(r)) return false;
+  const lists = ['holdings', 'trades'].filter((k) => r[k] != null);
+  const maps = ['settings', 'strategy', 'priorAvg', 'isinMap', 'cash'].filter((k) => r[k] != null);
+  return lists.length + maps.length > 0 && lists.every((k) => Array.isArray(r[k])) && maps.every((k) => isObj(r[k]));
+}
+
+// 기록에 든 것 한 줄 (되살리기 전에 보여 준다)
+export const recordSummary = (s) => `보유 ${s.holdings.length}종목 · 매매 기록 ${s.trades.length}건 · 분할매수 계획 ${s.strategy.plans.length}개`;
+
+// 줄 수. 모양을 맞추다가 빠진 줄이 있는지 견줄 때 쓴다.
+const rowCount = (s) => {
+  const plans = (s.strategy && s.strategy.plans) || [];
+  return [s.holdings, s.trades, plans, ...plans.map((p) => p && p.done)].reduce((n, x) => n + (Array.isArray(x) ? x.length : 0), 0);
+};
+
 // 읽어 온 값이 망가져 있어도 앱이 멈추지 않게 모양을 맞춘다
 export function normalize(raw) {
   const base = defaults();
@@ -156,25 +175,53 @@ export function normalize(raw) {
 }
 
 // backend: { getItem, setItem } (localStorage 모양). 없으면 메모리.
+// 기록을 읽지 못했으면 고치기·저장을 모두 막는다(빈 기록이 원래 기록을 덮어쓰지 않게).
+// 그때 기록을 바꾸는 길은 사용자가 일부러 고르는 importJson·reset 둘뿐이다.
 export function createStore(backend = null, initial = null) {
   let mem = null;
   const io = backend || { getItem: () => mem, setItem: (_, v) => { mem = v; } };
-  let state;
-  try { state = normalize(initial || JSON.parse(io.getItem(KEY) || 'null')); } catch (e) { state = defaults(); }
+  const read = initial ? { value: normalize(initial), raw: null, error: null } : readKey(io, KEY, (j) => {
+    if (!looksLikeRecord(j)) throw new Error('저장된 내용이 Pythia 기록 모양이 아니에요.');
+    return normalize(j);
+  });
+  let state = read.value || defaults();
+  let loadError = read.error;
+  let saveError = null;
+  // 덮어쓰기 전에 따로 남겨 둘 글: 읽지 못했거나, 읽었지만 알아볼 수 없는 줄이 빠진 기록
+  let aside = read.error || (read.raw !== null && rowCount(JSON.parse(read.raw)) > rowCount(state)) ? read.raw : null;
   const listeners = new Set();
   const save = () => {
-    try { io.setItem(KEY, JSON.stringify(withLegacy(state))); } catch (e) { /* 저장 못 하면 이번 화면에서만 */ }
+    try {
+      if (aside !== null) { setAside(io, KEY, aside); aside = null; }
+      io.setItem(KEY, JSON.stringify(withLegacy(state)));
+      saveError = null;
+    } catch (e) { saveError = e; } // 바꾼 내용은 이번 화면에 남아 있고, 다음에 저장되면 같이 들어간다
     listeners.forEach((f) => f(state));
+    return !saveError;
+  };
+  const commit = (next) => {
+    if (loadError) throw new Error('기기 기록을 읽지 못한 동안에는 바꿀 수 없어요. 화면 위 안내를 봐 주세요.');
+    state = next;
+    return save();
+  };
+  // 사용자가 일부러 통째로 바꿀 때. 읽지 못한 글이 있으면 따로 남긴 뒤에만 바꾼다(못 남기면 던진다).
+  const replaceAll = (next) => {
+    if (aside !== null) { setAside(io, KEY, aside); aside = null; }
+    loadError = null;
+    return commit(next);
   };
 
   return {
     get: () => state,
     onChange: (f) => { listeners.add(f); return () => listeners.delete(f); },
-    setSettings(patch) { state = normalize({ ...state, settings: { ...state.settings, ...patch } }); save(); },
+    loadError: () => loadError, // 기록을 읽지 못했으면 그 오류
+    canKeepUnread: () => !loadError || aside !== null, // 읽지 못한 글이라도 받아서 따로 남길 수 있는지
+    saveError: () => saveError, // 마지막 저장이 실패했으면 그 오류
+    retrySave: () => !loadError && save(),
+    setSettings(patch) { commit(normalize({ ...state, settings: { ...state.settings, ...patch } })); },
     setStrategy(patch) {
       const st = state.strategy;
-      state = normalize({ ...state, strategy: { ...st, ...patch, gateTodo: { ...st.gateTodo, ...(patch.gateTodo || {}) } } });
-      save();
+      commit(normalize({ ...state, strategy: { ...st, ...patch, gateTodo: { ...st.gateTodo, ...(patch.gateTodo || {}) } } }));
     },
     // 계획 추가·고치기. 같은 id면 바꾸고(기록은 유지), 없으면 붙인다.
     upsertPlan(p) {
@@ -194,11 +241,10 @@ export function createStore(backend = null, initial = null) {
       const i = state.holdings.findIndex((x) => x.id === h.id);
       const holdings = state.holdings.slice();
       if (i >= 0) holdings[i] = { ...one, id: h.id }; else holdings.push(one);
-      state = { ...state, holdings };
-      save();
+      commit({ ...state, holdings });
       return one;
     },
-    removeHolding(id) { state = { ...state, holdings: state.holdings.filter((x) => x.id !== id) }; save(); },
+    removeHolding(id) { commit({ ...state, holdings: state.holdings.filter((x) => x.id !== id) }); },
     // 같은 계좌·종목은 수량을 더하고 평단을 가중평균한다 (파일 가져오기용)
     mergeHoldings(list, { replaceAccount = '' } = {}) {
       let holdings = replaceAccount ? state.holdings.filter((h) => h.account !== replaceAccount) : state.holdings.slice();
@@ -209,16 +255,14 @@ export function createStore(backend = null, initial = null) {
           holdings = holdings.map((x) => (x === same ? { ...x, qty, avg: (same.qty * same.avg + h.qty * h.avg) / qty } : x));
         } else holdings.push(h);
       }
-      state = { ...state, holdings };
-      save();
+      commit({ ...state, holdings });
       return holdings.length;
     },
     // 증권사 거래내역 적용: 매매 기록을 합치고(중복 제외) 파일에 나온 종목만 보유 수량·평단을 다시 계산한다.
     // 파일에 거래가 없던 종목은 건드리지 않는다. tickers: {isin: 티커}, prior: {isin: 기간 전 평단}
     applyTradeImport(account, statement, { tickers = {}, prior = {} } = {}) {
       const plan = planTradeImport(state, account, statement, { tickers, prior });
-      state = normalize({ ...state, ...plan.next });
-      save();
+      commit(normalize({ ...state, ...plan.next }));
       return plan.summary;
     },
     addRound(r, planId = '') {
@@ -235,14 +279,28 @@ export function createStore(backend = null, initial = null) {
       return JSON.stringify({ ...state, settings: { ...state.settings, finnhubKey: '', aiKey: '' }, exported_at: new Date().toISOString() }, null, 2);
     },
     importJson(text) {
-      const next = normalize(JSON.parse(text));
+      const next = readBackup(text);
       next.settings.finnhubKey = state.settings.finnhubKey;
       next.settings.aiKey = state.settings.aiKey;
-      state = next;
-      save();
+      replaceAll(next);
     },
-    reset() { state = defaults(); save(); },
+    // 모두 지우기(따로 남겨 둔 기록도 같이). 읽지 못한 기록이 있을 땐 그 기록을 남겨 두고 빈 기록으로 시작한다.
+    reset() {
+      if (!loadError) {
+        aside = null;
+        try { io.removeItem(KEY + UNREAD); } catch (e) { /* 지울 것이 없거나, 바로 아래 저장 실패로 알려진다 */ }
+      }
+      replaceAll(defaults());
+    },
   };
+}
+
+// 백업 파일 글 → 기록. 다른 앱 백업이나 엉뚱한 파일이 내 기록을 빈 기록으로 바꾸지 않게 가린다.
+export function readBackup(text) {
+  let j = null;
+  try { j = JSON.parse(text); } catch (e) { /* 아래에서 알린다 */ }
+  if (!looksLikeRecord(j) || !Array.isArray(j.holdings) || !isObj(j.strategy)) throw new Error('Pythia 백업 파일이 아니에요. pythia-backup으로 시작하는 파일을 골라 주세요.');
+  return normalize(j);
 }
 
 // 저장할 때 예전 앱 버전이 읽던 strategy.qld도 같이 적어 둔다(QLD 계획이 있을 때만). 새 버전은 plans만 읽는다.

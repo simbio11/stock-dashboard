@@ -25,6 +25,7 @@ import { earnTickers } from './earnings.js';
 import { earnSoon } from './render/earnings.js';
 import { card } from './render/parts.js';
 import { renderGuide, welcomeCard } from './render/guide.js';
+import { loadFailCard } from './render/keep.js';
 import { esc, icon } from './format.js';
 import { renderAssistant } from './render/assistant.js';
 import { createAiStore } from './ai/state.js';
@@ -93,7 +94,7 @@ export function liveContext({ d, state, quotes, now = Date.now(), highs = {} }) 
 
 export function createApp({
   fetchJson, root, onRendered = () => {}, prefs = memoryPrefs(), store = createStore(), hub = createHub(),
-  demo = false, theme = () => 'light', now = () => Date.now(), highs = () => ({}), earn = () => ({}), ai = createAiStore(),
+  demo = false, theme = () => 'light', now = () => Date.now(), highs = () => ({}), earn = () => ({}), hasUnread = () => false, ai = createAiStore(),
 }) {
   let seeded = '';
   async function load(path) {
@@ -128,6 +129,9 @@ export function createApp({
 
   async function view(route) {
     if (route.kind === 'guide') return renderGuide({ hasKey: !!store.get().settings.finnhubKey });
+    // 기록을 읽지 못했으면, 빈 화면에서 새로 적지 않게 기록을 고치는 화면 대신 안내를 보여 준다
+    const unread = store.loadError();
+    if (unread && (route.tab === 'portfolio' || route.tab === 'assistant')) return loadFailCard(unread, { canKeep: store.canKeepUnread() });
     if (route.tab === 'assistant') {
       const st = store.get();
       return renderAssistant({ settings: st.settings, ai: ai.get(), run: ai.run, today: kstDay(now()), plans: st.strategy.plans, demo });
@@ -139,17 +143,17 @@ export function createApp({
       const today = new Date(t + 9 * 3600 * 1000).toISOString().slice(0, 10);
       const checks = d ? briefingChecks(d, await prevOf(idx, d.date)) : [];
       const m = morningSummary({ d, pf: c.pf, plan: c.plan, risk: c.risk, checks, now: t, today });
-      return renderMorning(m, { pf: c.pf, fx: c.fx });
+      return renderMorning(m, { pf: c.pf, fx: c.fx, unread: !!unread });
     }
     if (route.tab === 'home') {
       const c = ctx(d);
       // 행동 한 줄(게이트+글라이드)은 카드 머리에, 손절선·SGOV 같은 나머지는 아래 목록에
       const todos = c.todos.filter((t) => t.key !== 'gate' && t.key !== 'glide' && t.level !== 'info');
       const st = store.get();
-      const mine = c.pf.rows.length || st.strategy.plans.length > 0 || demo;
+      const mine = !unread && (c.pf.rows.length || st.strategy.plans.length > 0 || demo);
       const extra = mine ? planCard(c.plan, { todos, limit: 3 }) : '';
       // 보유 종목이 없으면 계좌 줄 대신 첫 안내를 보여 준다
-      const account = !c.pf.rows.length && !demo ? welcomeCard() : accountLine(c.pf, c.fx);
+      const account = unread ? '' : !c.pf.rows.length && !demo ? welcomeCard() : accountLine(c.pf, c.fx);
       const t = now();
       const today = new Date(t + 9 * 3600 * 1000).toISOString().slice(0, 10);
       const weekly = idx.latest_weekly && d && idx.latest_weekly > d.date ? idx.latest_weekly : '';
@@ -208,7 +212,7 @@ export function createApp({
       }
       return renderChartList(d, opts);
     }
-    if (route.kind === 'settings') return renderSettings(state, { status: hub.status });
+    if (route.kind === 'settings') return renderSettings(state, { status: hub.status, hasUnread: hasUnread() });
     if (route.kind === 'plan') {
       const plan = route.id ? state.strategy.plans.find((x) => x.id === route.id) : null;
       if (route.id && !plan) return `<section class="card"><div class="empty">${icon('alert')}<p>그 계획을 찾지 못했어요.</p><a class="btn" href="#/portfolio">포트폴리오로</a></div></section>`;

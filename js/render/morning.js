@@ -10,7 +10,7 @@ function row(ic, label, body, link = '') {
   return link ? `<a class="mn-row" href="${esc(link)}">${inner}</a>` : `<div class="mn-row">${inner}</div>`;
 }
 
-export function renderMorning(m, { pf = null, fx = 0 } = {}) {
+export function renderMorning(m, { pf = null, fx = 0, unread = false } = {}) {
   const market = `${esc(m.market.text)}${m.market.next ? ` · 다음 개장 ${esc(m.market.next)}` : ''}`;
   if (m.empty) {
     return `<section class="card morning">${row('clock', '장', `<p>${market}</p>`)}<div class="empty">아직 브리핑이 없어요.</div></section>`;
@@ -23,7 +23,7 @@ export function renderMorning(m, { pf = null, fx = 0 } = {}) {
   }
   rows.push(row('wallet', '내 계좌', f
     ? `<p>${pfx(f, 'total.usd', 'b')} · ${pfx(f, 'total.day', 'span')}</p>`
-    : '<p class="muted">보유 종목을 넣으면 평가금액과 손익이 보여요.</p>', '#/portfolio'));
+    : `<p class="muted">${unread ? '기기 기록을 읽지 못해서 지금은 보여 줄 수 없어요.' : '보유 종목을 넣으면 평가금액과 손익이 보여요.'}</p>`, '#/portfolio'));
   if (m.plan) {
     rows.push(row('bolt', '할 일', `<p class="lv-${esc(m.plan.level)}">${esc(m.plan.headline)}</p>${m.plan.warnings ? `<p class="mn-sub">경고 ${m.plan.warnings}개 · 홈에서 확인</p>` : ''}`, '#/home'));
   }

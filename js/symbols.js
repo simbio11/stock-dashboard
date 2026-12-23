@@ -1,6 +1,7 @@
 // 브리핑 밖 종목 찾기. 키 없이도 아는 이름(한글 사전·브리핑)에서 찾고,
 // Finnhub 키가 있으면 미국 상장 종목 전체에서 찾는다 (무료 /search).
 import { KO_NAMES, savedNames } from './names.js';
+import { readKey, writeKey } from './keep.js';
 
 export const NAMES_KEY = 'sd.names';
 const SYM = /^[A-Z][A-Z0-9.\-]{0,9}$/;
@@ -12,16 +13,16 @@ export function normSymbol(s) {
 }
 
 // 이 기기에 저장해 둔 종목 이름 {티커: 이름}
-export function readNames(storage) {
-  try { const o = JSON.parse((storage && storage.getItem(NAMES_KEY)) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; }
-}
+const namesKey = (storage) => readKey(storage || { getItem: () => null }, NAMES_KEY, (o) => { if (!o || typeof o !== 'object') throw new Error('이름 목록이 아니에요.'); return o; });
+export const readNames = (storage) => namesKey(storage).value || {};
 export function saveName(storage, symbol, name) {
   const sym = normSymbol(symbol);
   const n = String(name || '').trim().slice(0, 60);
-  if (!sym || !n || n.toUpperCase() === sym) return readNames(storage);
-  const all = readNames(storage);
+  const was = namesKey(storage);
+  const all = was.value || {};
+  if (!sym || !n || n.toUpperCase() === sym) return all;
   all[sym] = n;
-  try { if (storage) storage.setItem(NAMES_KEY, JSON.stringify(all)); } catch (e) { /* 저장 못 해도 티커로 보임 */ }
+  try { if (storage) writeKey(storage, NAMES_KEY, all, was); } catch (e) { /* 저장 못 해도 티커로 보임 */ }
   return all;
 }
 
