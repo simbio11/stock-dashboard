@@ -41,15 +41,18 @@ let runs = 0;
 export async function openApp({ storage = fakeStorage(), hash = '#/home', search = '', confirm = () => true, noStorage = false } = {}) {
   const handlers = {};
   const listen = (t, fn) => { (handlers[t] ??= []).push(fn); };
-  const els = { '#view': fakeEl('main'), '#keep-bar': Object.assign(fakeEl(), { hidden: true }) };
+  const view = fakeEl('main');
+  view.querySelector = (q) => (/^#[a-z-]+$/.test(q) && view.innerHTML.includes(`id="${q.slice(1)}"`) ? fakeEl() : null);
+  const els = { '#view': view, '#keep-bar': Object.assign(fakeEl(), { hidden: true }) };
   const made = [];
   const reloads = [];
+  const scrolls = [];
   const document = {
     documentElement: { dataset: {} }, body: { append: (el) => made.push(el) }, baseURI: 'https://example.test/app/', visibilityState: 'visible',
     querySelector: (s) => (s === '.toast' ? made.find((x) => x.className === 'toast') || null : els[s] || null),
     querySelectorAll: () => [], getElementById: () => null, createElement: (t) => { const el = fakeEl(t); made.push(el); return el; }, addEventListener: listen,
   };
-  const window = { addEventListener: listen, matchMedia: () => ({ matches: true }), scrollTo() {}, scrollY: 0 };
+  const window = { addEventListener: listen, matchMedia: () => ({ matches: true }), scrollTo: (...a) => scrolls.push(a), scrollY: 0 };
   const asLocal = noStorage ? { get() { throw Object.assign(new Error('막힘'), { name: 'SecurityError' }); }, configurable: true } : { value: storage, configurable: true };
   Object.defineProperty(window, 'localStorage', asLocal);
   Object.defineProperty(globalThis, 'localStorage', asLocal);
@@ -70,7 +73,7 @@ export async function openApp({ storage = fakeStorage(), hash = '#/home', search
   const fire = async (t, e = {}) => { for (const fn of handlers[t] || []) await fn({ preventDefault() {}, ...e }); await tick(); };
   const toastEl = () => made.find((x) => x.className === 'toast');
   return {
-    storage, els, made, reloads, fire,
+    storage, els, made, reloads, scrolls, fire,
     html: () => els['#view'].innerHTML,
     bar: () => els['#keep-bar'],
     toast: () => (toastEl() ? toastEl().textContent : ''),

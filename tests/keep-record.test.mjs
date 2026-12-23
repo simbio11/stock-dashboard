@@ -73,8 +73,10 @@ test('못 읽으면 무슨 일인지와 할 일을 보여 주고, 다시 읽히�
     assert.match(textOf(app.html()), /기기 기록을 읽지 못했어요/, h);
     assert.ok(!app.html().includes('<form'), `${h}: 빈 화면에서 새로 적을 수 있음`);
     assertBalanced(app.html());
+    assert.equal(app.bar().hidden, true, `${h}: 같은 안내가 두 번 보임`);
   }
   await app.go('#/briefing');
+  assert.equal(app.bar().hidden, false);
   assert.ok(!app.html().includes('읽지 못했어요') && app.html().length > 5000, '브리핑은 그대로 볼 수 있음');
   await app.click({ 'data-keep-reload': '' });
   assert.equal(app.reloads.length, 1);
@@ -125,7 +127,7 @@ test('읽지 못한 글을 따로 남길 공간이 없으면 아무것도 바꾸
   await app.click({ 'data-keep-blank': '' });
   assert.equal(s.data[KEY], '{"망가진');
   assert.match(app.toast(), /공간이 없어서/);
-  assert.equal(app.bar().hidden, false);
+  assert.match(app.html(), /id="load-fail"/);
 });
 
 test('저장이 안 되면 띠로 알리고, 다시 저장하면 그동안 바꾼 것까지 다 들어감', async () => {
@@ -133,7 +135,9 @@ test('저장이 안 되면 띠로 알리고, 다시 저장하면 그동안 바�
   const app = await openApp({ storage: s, hash: '#/portfolio/add' });
   assert.equal(app.bar().hidden, true);
   s.fail.set = true;
+  const before = app.scrolls.length;
   await app.submit('holding', { ticker: 'JPM', account: 'toss', qty: '2', avg: '250', stop: '' });
+  assert.equal(app.scrolls.length, before + 1, '안내가 있는 맨 위로 올라가지 않음');
   await app.submit('holding', { ticker: 'CAT', account: 'toss', qty: '1', avg: '300', stop: '' });
   assert.match(app.toast(), /저장하지 못했어요/);
   assert.equal(app.bar().hidden, false);

@@ -78,7 +78,8 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
     if (!bar) return;
     const failed = [store.saveError(), ai.saveError()];
     bar.innerHTML = keepBar({
-      unread: [store.loadError() && 'record', !demo && readFavs(device).error && 'favs', ai.loadError() && 'ai'].filter(Boolean),
+      // 자세한 안내 카드가 떠 있는 화면(포트폴리오 등)에선 띠를 겹쳐 보이지 않는다
+      unread: main().querySelector('#load-fail') ? [] : [store.loadError() && 'record', !demo && readFavs(device).error && 'favs', ai.loadError() && 'ai'].filter(Boolean),
       unsaved: [failed[0] && 'record', failed[1] && 'ai'].filter(Boolean),
       full: failed.some((e) => e && e.name === 'QuotaExceededError'),
     });
@@ -86,7 +87,9 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
   };
   store.onChange(paintKeep);
   // 저장이 안 됐으면 "저장했어요" 대신 그 사실을 말한다
-  const saved = (msg) => toast(store.saveError() ? '저장하지 못했어요. 화면 위 안내를 봐 주세요' : msg);
+  const saved = (msg) => {
+    if (store.saveError()) { toast('저장하지 못했어요. 화면 위 안내를 봐 주세요'); window.scrollTo(0, 0); } else toast(msg);
+  };
   const download = (name, text) => {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
