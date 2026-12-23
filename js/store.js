@@ -3,7 +3,7 @@
 // (구글 드라이브 동기화는 docs/DRIVE-SYNC.md 설계대로 나중에 붙인다)
 
 import { mergeTrades, rebuildPositions, tickerFor } from './trades.js';
-import { readKey, setAside, UNREAD } from './keep.js';
+import { sharedRecord, edited } from './keep.js';
 
 export const KEY = 'sd.v1';
 
@@ -177,121 +177,120 @@ export function normalize(raw) {
 // backend: { getItem, setItem } (localStorage 모양). 없으면 메모리.
 // 기록을 읽지 못했으면 고치기·저장을 모두 막는다(빈 기록이 원래 기록을 덮어쓰지 않게).
 // 그때 기록을 바꾸는 길은 사용자가 일부러 고르는 importJson·reset 둘뿐이다.
+// 고치는 일은 모두 "지금 저장된 기록 → 다음 기록" 함수로 적는다. 다른 창이 바꾼 것 위에 얹히게(js/keep.js sharedRecord).
 export function createStore(backend = null, initial = null) {
   let mem = null;
-  const io = backend || { getItem: () => mem, setItem: (_, v) => { mem = v; } };
-  const read = initial ? { value: normalize(initial), raw: null, error: null } : readKey(io, KEY, (j) => {
-    if (!looksLikeRecord(j)) throw new Error('저장된 내용이 Pythia 기록 모양이 아니에요.');
-    return normalize(j);
+  const io = backend || { getItem: () => mem, setItem: (_, v) => { mem = v; }, removeItem() {} };
+  const rec = sharedRecord(io, KEY, {
+    initial: initial && normalize(initial),
+    blank: defaults,
+    parse(j) {
+      if (!looksLikeRecord(j)) throw new Error('저장된 내용이 Pythia 기록 모양이 아니에요.');
+      return normalize(j);
+    },
+    pack: withLegacy,
+    dropped: (raw, state) => rowCount(JSON.parse(raw)) > rowCount(state), // 읽었지만 알아볼 수 없는 줄이 빠짐
   });
-  let state = read.value || defaults();
-  let loadError = read.error;
-  let saveError = null;
-  // 덮어쓰기 전에 따로 남겨 둘 글: 읽지 못했거나, 읽었지만 알아볼 수 없는 줄이 빠진 기록
-  let aside = read.error || (read.raw !== null && rowCount(JSON.parse(read.raw)) > rowCount(state)) ? read.raw : null;
   const listeners = new Set();
-  const save = () => {
-    try {
-      if (aside !== null) { setAside(io, KEY, aside); aside = null; }
-      io.setItem(KEY, JSON.stringify(withLegacy(state)));
-      saveError = null;
-    } catch (e) { saveError = e; } // 바꾼 내용은 이번 화면에 남아 있고, 다음에 저장되면 같이 들어간다
-    listeners.forEach((f) => f(state));
-    return !saveError;
+  const tell = (ok) => { listeners.forEach((f) => f(rec.get())); return ok; };
+  const commit = (op) => {
+    if (rec.loadError()) throw new Error('기기 기록을 읽지 못한 동안에는 바꿀 수 없어요. 화면 위 안내를 봐 주세요.');
+    return tell(rec.change(op));
   };
-  const commit = (next) => {
-    if (loadError) throw new Error('기기 기록을 읽지 못한 동안에는 바꿀 수 없어요. 화면 위 안내를 봐 주세요.');
-    state = next;
-    return save();
-  };
-  // 사용자가 일부러 통째로 바꿀 때. 읽지 못한 글이 있으면 따로 남긴 뒤에만 바꾼다(못 남기면 던진다).
-  const replaceAll = (next) => {
-    if (aside !== null) { setAside(io, KEY, aside); aside = null; }
-    loadError = null;
-    return commit(next);
-  };
+  const setStrategy = (make) => commit((s) => {
+    const st = s.strategy;
+    const patch = make(st);
+    return normalize({ ...s, strategy: { ...st, ...patch, gateTodo: { ...st.gateTodo, ...(patch.gateTodo || {}) } } });
+  });
+  const setPlans = (f) => setStrategy((st) => ({ plans: f(st.plans) }));
 
   return {
-    get: () => state,
+    get: rec.get,
     onChange: (f) => { listeners.add(f); return () => listeners.delete(f); },
-    loadError: () => loadError, // 기록을 읽지 못했으면 그 오류
-    canKeepUnread: () => !loadError || aside !== null, // 읽지 못한 글이라도 받아서 따로 남길 수 있는지
-    saveError: () => saveError, // 마지막 저장이 실패했으면 그 오류
-    retrySave: () => !loadError && save(),
-    setSettings(patch) { commit(normalize({ ...state, settings: { ...state.settings, ...patch } })); },
-    setStrategy(patch) {
-      const st = state.strategy;
-      commit(normalize({ ...state, strategy: { ...st, ...patch, gateTodo: { ...st.gateTodo, ...(patch.gateTodo || {}) } } }));
-    },
-    // 계획 추가·고치기. 같은 id면 바꾸고(기록은 유지), 없으면 붙인다.
-    upsertPlan(p) {
-      const plans = state.strategy.plans.slice();
-      const i = p.id ? plans.findIndex((x) => x.id === p.id) : -1;
-      const one = normalizePlan({ ...(i >= 0 ? plans[i] : {}), ...p, done: p.done || (i >= 0 ? plans[i].done : []) });
-      if (!one.ticker) throw new Error('종목을 적어 주세요.');
-      if (!(one.budget > 0 && one.rounds > 0)) throw new Error('총액과 회차를 적어 주세요.');
-      if (i >= 0) plans[i] = one; else if (plans.length >= MAX_PLANS) throw new Error(`계획은 ${MAX_PLANS}개까지예요.`); else plans.push(one);
-      this.setStrategy({ plans });
+    loadError: rec.loadError,
+    canKeepUnread: () => !rec.loadError() || rec.hasAside(), // 읽지 못한 글이라도 받아서 따로 남길 수 있는지
+    saveError: rec.saveError,
+    retrySave: () => !rec.loadError() && tell(rec.retry()),
+    refresh: rec.refresh, // 다른 창이 저장한 것을 읽어 온다. 바뀌었으면 true
+    setSettings(patch) { commit((s) => normalize({ ...s, settings: { ...s.settings, ...patch } })); },
+    setStrategy(patch) { setStrategy(() => patch); },
+    // 계획 추가·고치기. 같은 id면 바꾸고(기록은 유지), 없으면 붙인다. was: 폼이 그려졌을 때의 값(고친 칸만 바꾼다)
+    upsertPlan(p, was = null) {
+      const id = String(p.id || newId());
+      let one = null;
+      setPlans((plans) => {
+        const cur = plans.find((x) => x.id === id);
+        one = normalizePlan({ ...cur, ...(cur ? edited(p, was) : p), id, done: p.done || (cur ? cur.done : []) });
+        if (!one.ticker) throw new Error('종목을 적어 주세요.');
+        if (!(one.budget > 0 && one.rounds > 0)) throw new Error('총액과 회차를 적어 주세요.');
+        if (cur) return plans.map((x) => (x === cur ? one : x));
+        if (plans.length >= MAX_PLANS) throw new Error(`계획은 ${MAX_PLANS}개까지예요.`);
+        return [...plans, one];
+      });
       return one;
     },
-    removePlan(id) { this.setStrategy({ plans: state.strategy.plans.filter((x) => x.id !== id) }); },
-    upsertHolding(h) {
+    removePlan(id) { setPlans((plans) => plans.filter((x) => x.id !== id)); },
+    // 종목 추가·고치기. was 는 upsertPlan 과 같다.
+    upsertHolding(h, was = null) {
       const one = normalize({ holdings: [h] }).holdings[0];
       if (!one) throw new Error('종목·수량을 확인해 주세요.');
-      const i = state.holdings.findIndex((x) => x.id === h.id);
-      const holdings = state.holdings.slice();
-      if (i >= 0) holdings[i] = { ...one, id: h.id }; else holdings.push(one);
-      commit({ ...state, holdings });
+      commit((s) => {
+        const cur = s.holdings.find((x) => x.id === one.id);
+        if (!cur) return { ...s, holdings: [...s.holdings, one] };
+        const next = was ? normalize({ holdings: [{ ...cur, fromFile: false, ...edited(h, was) }] }).holdings[0] : one;
+        return { ...s, holdings: s.holdings.map((x) => (x === cur ? next : x)) };
+      });
       return one;
     },
-    removeHolding(id) { commit({ ...state, holdings: state.holdings.filter((x) => x.id !== id) }); },
+    removeHolding(id) { commit((s) => ({ ...s, holdings: s.holdings.filter((x) => x.id !== id) })); },
     // 같은 계좌·종목은 수량을 더하고 평단을 가중평균한다 (파일 가져오기용)
     mergeHoldings(list, { replaceAccount = '' } = {}) {
-      let holdings = replaceAccount ? state.holdings.filter((h) => h.account !== replaceAccount) : state.holdings.slice();
-      for (const h of normalize({ holdings: list }).holdings) {
-        const same = holdings.find((x) => x.ticker === h.ticker && x.account === h.account);
-        if (same) {
-          const qty = same.qty + h.qty;
-          holdings = holdings.map((x) => (x === same ? { ...x, qty, avg: (same.qty * same.avg + h.qty * h.avg) / qty } : x));
-        } else holdings.push(h);
-      }
-      commit({ ...state, holdings });
-      return holdings.length;
+      const add = normalize({ holdings: list }).holdings;
+      commit((s) => {
+        let holdings = replaceAccount ? s.holdings.filter((h) => h.account !== replaceAccount) : s.holdings.slice();
+        for (const h of add) {
+          const same = holdings.find((x) => x.ticker === h.ticker && x.account === h.account);
+          if (same) {
+            const qty = same.qty + h.qty;
+            holdings = holdings.map((x) => (x === same ? { ...x, qty, avg: (same.qty * same.avg + h.qty * h.avg) / qty } : x));
+          } else holdings.push(h);
+        }
+        return { ...s, holdings };
+      });
+      return rec.get().holdings.length;
     },
     // 증권사 거래내역 적용: 매매 기록을 합치고(중복 제외) 파일에 나온 종목만 보유 수량·평단을 다시 계산한다.
     // 파일에 거래가 없던 종목은 건드리지 않는다. tickers: {isin: 티커}, prior: {isin: 기간 전 평단}
     applyTradeImport(account, statement, { tickers = {}, prior = {} } = {}) {
-      const plan = planTradeImport(state, account, statement, { tickers, prior });
-      commit(normalize({ ...state, ...plan.next }));
+      let plan = null;
+      commit((s) => {
+        plan = planTradeImport(s, account, statement, { tickers, prior });
+        return normalize({ ...s, ...plan.next });
+      });
       return plan.summary;
     },
     addRound(r, planId = '') {
       const x = { id: newId(), date: r.date || new Date().toISOString().slice(0, 10), amount: num(r.amount), price: num(r.price), note: r.note || '' };
       if (!(x.amount > 0)) throw new Error('금액을 확인해 주세요.');
-      const plans = state.strategy.plans;
-      const p = plans.find((y) => y.id === planId) || plans[0];
-      if (!p) throw new Error('먼저 분할매수 계획을 만들어 주세요.');
-      this.setStrategy({ plans: plans.map((y) => (y === p ? { ...y, done: [...y.done, x] } : y)) });
+      setPlans((plans) => {
+        if (!plans.length) throw new Error('먼저 분할매수 계획을 만들어 주세요.');
+        const p = planId ? plans.find((y) => y.id === planId) : plans[0];
+        if (!p) throw new Error('이 계획을 찾지 못했어요. 다른 창에서 지웠을 수 있어요.');
+        return plans.map((y) => (y === p ? { ...y, done: [...y.done, x] } : y));
+      });
     },
-    removeRound(id) { this.setStrategy({ plans: state.strategy.plans.map((y) => ({ ...y, done: y.done.filter((x) => x.id !== id) })) }); },
+    removeRound(id) { setPlans((plans) => plans.map((y) => ({ ...y, done: y.done.filter((x) => x.id !== id) }))); },
     // 기기 백업 파일 (내보내기·되살리기). API 키는 파일에 넣지 않는다.
     exportJson() {
+      const state = rec.get();
       return JSON.stringify({ ...state, settings: { ...state.settings, finnhubKey: '', aiKey: '' }, exported_at: new Date().toISOString() }, null, 2);
     },
     importJson(text) {
       const next = readBackup(text);
-      next.settings.finnhubKey = state.settings.finnhubKey;
-      next.settings.aiKey = state.settings.aiKey;
-      replaceAll(next);
+      tell(rec.replace(({ settings: { finnhubKey, aiKey } }) => ({ ...next, settings: { ...next.settings, finnhubKey, aiKey } })));
     },
     // 모두 지우기(따로 남겨 둔 기록도 같이). 읽지 못한 기록이 있을 땐 그 기록을 남겨 두고 빈 기록으로 시작한다.
-    reset() {
-      if (!loadError) {
-        aside = null;
-        try { io.removeItem(KEY + UNREAD); } catch (e) { /* 지울 것이 없거나, 바로 아래 저장 실패로 알려진다 */ }
-      }
-      replaceAll(defaults());
-    },
+    reset() { tell(rec.replace(() => defaults(), { forget: true })); },
   };
 }
 

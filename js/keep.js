@@ -26,6 +26,96 @@ export function writeKey(io, key, value, was) {
   io.setItem(key, JSON.stringify(value));
 }
 
+// 여러 창(설치한 앱과 크롬 탭)이 같이 쓰는 기록 하나. 창마다 사본을 들고 있어서, 사본을 통째로 저장하면
+// 그사이 다른 창이 저장한 것이 지워진다. 그래서 고칠 때마다 저장된 것을 다시 읽고 그 위에 이번에 바꾼 것만 얹는다.
+// op: 기록 → 다음 기록. 저장하지 못한 op 는 todo 에 두었다가, 새로 읽은 것 위에 다시 얹는다.
+// parse 는 모양이 다르면 던진다. dropped(글, 읽은 것): 알아보지 못해 빠진 줄이 있는지.
+export function sharedRecord(io, key, { parse, blank, pack = (s) => s, dropped = () => false, initial = null }) {
+  const first = initial ? { value: initial, raw: null, error: null } : readKey(io, key, parse);
+  let state = first.value || blank();
+  let seen = first.raw; // 이 창이 마지막으로 읽거나 쓴 글
+  let loadError = first.error;
+  let saveError = null;
+  let aside = first.error || (seen !== null && dropped(seen, state)) ? seen : null; // 덮어쓰기 전에 따로 남겨 둘 글
+  let todo = [];
+
+  // 다른 창이 저장한 것이 있으면 받아들인다(바뀌었으면 true). 지금 읽을 수 없으면 던진다.
+  const pull = () => {
+    const now = readKey(io, key, parse);
+    if (now.error && now.raw === null) throw now.error;
+    const missed = !!loadError && seen === null; // 처음에 글조차 못 받았는데 이제 읽힘
+    if (!missed && (now.raw === seen || now.raw === null)) return false; // 그대로거나, 저장소가 비워짐(들고 있는 사본을 지킨다)
+    seen = now.raw;
+    if (now.error) { // 망가진 글: 들고 있는 사본을 지키고, 그 글은 따로 남긴다
+      aside = now.raw;
+      if (loadError) loadError = now.error;
+      return false;
+    }
+    state = now.value || blank();
+    aside = now.value && dropped(now.raw, state) ? now.raw : null;
+    loadError = null;
+    for (const op of todo) { try { state = op(state); } catch (e) { /* 다른 창에서 지운 것에 하려던 일 */ } }
+    return true;
+  };
+  const save = () => {
+    try {
+      if (aside !== null) { setAside(io, key, aside); aside = null; }
+      const raw = JSON.stringify(pack(state));
+      io.setItem(key, raw);
+      seen = raw;
+      todo = [];
+      loadError = null;
+      saveError = null;
+    } catch (e) { saveError = e; } // 바꾼 내용은 이번 화면에 남아 있고, 다음에 저장되면 같이 들어간다
+    return !saveError;
+  };
+
+  return {
+    get: () => state,
+    loadError: () => loadError, // 기록을 읽지 못했으면 그 오류
+    saveError: () => saveError, // 마지막 저장이 실패했으면 그 오류
+    hasAside: () => aside !== null,
+    refresh() { try { return pull(); } catch (e) { return false; } },
+    // 저장된 것을 읽을 수 없으면 덮어쓰지 않고, 바꾼 것은 이번 화면에만 둔다. op 가 던지면 아무것도 바뀌지 않는다.
+    change(op) {
+      let unread = null;
+      try {
+        if (loadError && seen === null) throw new Error('저장된 것을 읽지 못해서 저장하지 않았어요.');
+        pull();
+      } catch (e) { unread = e; }
+      state = op(state);
+      todo.push(op);
+      if (!unread) return save();
+      saveError = unread;
+      return false;
+    },
+    retry() {
+      try { pull(); } catch (e) { saveError = e; return false; }
+      return save();
+    },
+    // 사용자가 일부러 통째로 바꿀 때. 읽지 못한 글은 따로 남긴 뒤에만 바꾼다(못 남기면 던진다).
+    // forget: 따로 남겨 둔 글까지 지운다(읽을 수 있던 기록일 때만)
+    replace(op, { forget = false } = {}) {
+      const failed = loadError;
+      try { pull(); } catch (e) { /* 지금도 읽을 수 없음: 사용자가 고른 대로 바꾼다 */ }
+      if (failed && !loadError) throw new Error('기록이 다시 읽혀서 바꾸지 않았어요.');
+      if (forget && !failed) {
+        aside = null;
+        try { io.removeItem(key + UNREAD); } catch (e) { /* 지울 것이 없거나, 바로 아래 저장 실패로 알려진다 */ }
+      }
+      if (aside !== null) { setAside(io, key, aside); aside = null; }
+      state = op(state);
+      todo = [op];
+      loadError = null;
+      return save();
+    },
+  };
+}
+
+// 폼에서 이 창이 고친 칸만 고른다. was: 폼이 그려졌을 때의 값(없으면 모두).
+// 안 고친 칸까지 저장하면, 그사이 다른 창이 바꾼 칸을 옛 값으로 되돌린다.
+export const edited = (now, was) => (was ? Object.fromEntries(Object.entries(now).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(was[k]))) : now);
+
 // 관심 종목 (티커 목록)
 export const FAV_KEY = 'favs';
 export const readFavs = (io) => readKey(io, FAV_KEY, (x) => {

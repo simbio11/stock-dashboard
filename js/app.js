@@ -27,6 +27,7 @@ import { card } from './render/parts.js';
 import { renderGuide, welcomeCard } from './render/guide.js';
 import { loadFailCard } from './render/keep.js';
 import { esc, icon } from './format.js';
+import { edited } from './keep.js';
 import { renderAssistant } from './render/assistant.js';
 import { createAiStore } from './ai/state.js';
 import { kstDay } from './ai/assistant.js';
@@ -259,11 +260,15 @@ export function wantedStocks(state, favs, domSymbols = []) {
     .filter((s) => /^[A-Z][A-Z0-9.]{0,9}$/.test(s));
 }
 
-// 설정 폼 값을 저장소에 넣는다 (브라우저·시험 공용)
-export function saveSettings(store, fd) {
+// 설정 폼 값을 저장소에 넣는다 (브라우저·시험 공용). was: 폼이 그려졌을 때의 값(고친 칸만 넣는다)
+export function saveSettings(store, fd, was = null) {
   const v = readSettingsForm(fd);
-  store.setSettings(v.settings);
-  store.setStrategy(v.strategy);
+  const w = was ? readSettingsForm(was) : { strategy: {} };
+  const settings = edited(v.settings, w.settings);
+  // AI 회사·키·모델은 한 벌이라, 하나라도 고쳤으면 같이 넣는다
+  const ai = Object.fromEntries(['aiProvider', 'aiKey', 'aiModel'].filter((k) => k in v.settings).map((k) => [k, v.settings[k]]));
+  store.setSettings(Object.keys(ai).some((k) => k in settings) ? { ...settings, ...ai } : settings);
+  store.setStrategy({ ...edited(v.strategy, was && w.strategy), gateTodo: edited(v.strategy.gateTodo, w.strategy.gateTodo) });
 }
 
 // 브라우저에서만 실행

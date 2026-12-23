@@ -9,7 +9,7 @@ import { importFile, readStatementPdf, browserInflate } from './importers.js';
 import { planTradeImport } from './store.js';
 import { renderImportPreview, readImportForm, readPlanForm } from './render/portfolio.js';
 import { namesFrom, useSavedNames } from './names.js';
-import { searchSymbols, readNames, saveName, normSymbol } from './symbols.js';
+import { searchSymbols, readNames, saveName, normSymbol, NAMES_KEY } from './symbols.js';
 import { symResults } from './render/stocks.js';
 import { demoState, demoBroken } from './demo.js';
 import { deviceStorage, readFavs, toggleFav, unreadFile, FAV_KEY } from './keep.js';
@@ -52,9 +52,12 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
 
   // ---- 시세 연결 ----
   let conn = {};
+  let linked = ''; // 지금 연결에 쓴 키와 주소
+  const linkKey = () => { const s = store.get().settings; return `${s.finnhubKey} ${s.relayUrl}`; };
   const connect = () => {
     Object.values(conn).forEach((c) => c && c.close && c.close());
     const s = store.get().settings;
+    linked = linkKey();
     conn = {
       coinbase: connectCoinbase(hub),
       finnhub: connectFinnhub(hub, { key: s.finnhubKey }),
@@ -147,6 +150,7 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
       if (box && searchText) { box.value = searchText; applySearch(el, searchText); findOutside(0); }
       const date = el.querySelector('form[data-form="round"] input[name="date"]');
       if (date && !date.value) date.value = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+      el.querySelectorAll('form[data-form]').forEach((f) => drawn.set(f, new FormData(f)));
       paintQuotes(el, hub);
       if (conn.finnhub) subscribe();
       hydrateFund(el, (t) => (demo ? Promise.resolve(demoFundamentals())
@@ -211,8 +215,28 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
     });
   });
 
+  // ---- 다른 창 따라가기 ---- 설치한 앱과 크롬 탭을 같이 열어 두면, 다른 창이 저장한 것을 읽어 와 화면도 맞춘다
+  const drawn = new WeakMap(); // 폼 → 그려졌을 때의 값
+  const cells = (fd) => JSON.stringify([...fd]);
+  const typing = () => !!document.getElementById('import-preview')
+    || [...main().querySelectorAll('form[data-form]')].some((f) => drawn.has(f) && cells(new FormData(f)) !== cells(drawn.get(f)));
+  const onScreen = () => ({ record: store.get(), favs: String(prefs.favs()), ai: onAssistant() && ai.get() });
+  let shown = {}; // 마지막으로 그린 것
+  const catchUp = () => {
+    store.refresh();
+    ai.refresh();
+    useSavedNames(readNames(device));
+    if (linkKey() !== linked) { earnPause = 0; connect(); }
+    const now = onScreen();
+    if (Object.keys(now).every((k) => now[k] === shown[k])) return;
+    // 적던 글이 있으면 다시 그리지 않는다. 저장하면 다른 창의 것과 합쳐진다.
+    if (typing()) toast('다른 창에서 바꾼 것이 있어요. 적던 것을 저장하면 같이 보여요');
+    else go({ keepScroll: true });
+  };
+
   let lastKey = null;
   const go = ({ keepScroll = false } = {}) => {
+    shown = onScreen();
     const r = parseRoute(location.hash);
     const key = r.kind === 'detail' ? `detail:${r.ticker || r.symbol}` : `${r.tab}:${r.kind || ''}`;
     const keep = keepScroll || (key === lastKey && key === 'stocks:');
@@ -254,7 +278,7 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
   // 기록을 통째로 바꾼 뒤 (백업 되살리기·빈 기록으로 시작)
   const unreadFate = () => (store.canKeepUnread() ? '읽지 못한 기록은 이 기기에 따로 남겨 둘게요.' : '읽지 못한 기록은 되돌릴 수 없어요.');
   const replaceRecord = (change, msg) => {
-    try { change(); } catch (err) { toast(err.message); return; }
+    try { change(); } catch (err) { toast(err.message); go({ keepScroll: true }); return; }
     saved(msg);
     connect();
     go({ keepScroll: true });
@@ -319,7 +343,7 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
       }
       return;
     }
-    const t = e.target.closest('[data-del-holding],[data-del-round],[data-del-plan],[data-backup="export"],[data-reset],[data-reveal],[data-keep-reload],[data-keep-retry],[data-keep-blank],[data-keep-file]');
+    const t = e.target.closest('[data-del-holding],[data-del-round],[data-del-plan],[data-backup="export"],[data-reset],[data-import-cancel],[data-reveal],[data-keep-reload],[data-keep-retry],[data-keep-blank],[data-keep-file]');
     if (!t) return;
     if (t.dataset.delHolding) {
       if (!confirm('이 종목을 지울까요?')) return;
@@ -373,14 +397,16 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
     if (!form) return;
     e.preventDefault();
     const fd = new FormData(form);
+    const was = drawn.get(form) || null; // 고친 칸만 저장하려고 견준다
     try {
       if (form.dataset.form === 'holding') {
-        store.upsertHolding({ id: fd.get('id') || undefined, ticker: fd.get('ticker'), account: fd.get('account'), qty: fd.get('qty'), avg: fd.get('avg'), stop: fd.get('stop') });
+        const read = (f) => ({ id: f.get('id') || undefined, ticker: f.get('ticker'), account: f.get('account'), qty: f.get('qty'), avg: f.get('avg'), stop: f.get('stop') });
+        store.upsertHolding(read(fd), was && read(was));
         saved('저장했어요');
         location.hash = '#/portfolio';
       } else if (form.dataset.form === 'settings') {
         const before = store.get().settings;
-        saveSettings(store, fd);
+        saveSettings(store, fd, was);
         const after = store.get().settings;
         if (before.finnhubKey !== after.finnhubKey || before.relayUrl !== after.relayUrl) { earnPause = 0; connect(); }
         saved('설정을 저장했어요');
@@ -403,7 +429,7 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
         if (!q) return;
         assistant.ask(q);
       } else if (form.dataset.form === 'plan') {
-        const p = store.upsertPlan(readPlanForm(fd));
+        const p = store.upsertPlan(readPlanForm(fd), was && readPlanForm(was));
         saved(`${p.ticker} 계획을 저장했어요`);
         connect();
         location.hash = '#/portfolio';
@@ -491,6 +517,12 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
   go().then(connect);
   // 화면이 다시 보이면 끊긴 연결을 새로 잇는다 (폰에서 앱을 껐다 켰을 때)
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') conn.relay && conn.relay.refresh(); });
+  if (!demo) {
+    // key 가 null 이면 저장소가 통째로 비워진 것
+    window.addEventListener('storage', (e) => { if (e.key === null || [...KEPT, NAMES_KEY].includes(e.key)) catchUp(); });
+    // 잠들었던 창은 소식을 놓칠 수 있어, 다시 보일 때도 본다
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') catchUp(); });
+  }
 
   // 저장하지 못한 것이 있으면 저절로 새로고침하지 않는다(새로고침하면 사라진다)
   const updater = watchUpdates({ onPrompt: showUpdateBar, unsaved: () => !!(store.saveError() || ai.saveError()) });
