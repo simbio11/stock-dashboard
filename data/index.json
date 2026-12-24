@@ -1,8 +1,16 @@
 {
   "schema_version": 1,
-  "latest_daily": "2026-12-23",
+  "latest_daily": "2026-12-24",
   "latest_weekly": "2026-12-12",
   "daily": [
+    {
+      "date": "2026-12-24",
+      "weekday": "목",
+      "path": "briefing/2026-12-24.json",
+      "summary": "밤사이 미장은 미국 11월 헤드라인 PCE(YoY +3.8%) 상회로 연준의 내년 1월 추가 인상 경계(82.7%)가 남아있었으나, 근원 PCE 월간 둔화(+0.2% MoM) · 3분기 GDP 확정치(+4.3%) 와",
+      "thermometer": "yellow",
+      "gate": "통과"
+    },
     {
       "date": "2026-12-23",
       "weekday": "수",
