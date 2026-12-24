@@ -108,15 +108,16 @@ test('Finnhub: 키 없으면 안내, 체결·전일 종가·키 오류', async (
   assert.equal(hub.status.finnhub, 'nokey');
   const { WS, made } = fakeWS();
   const urls = [];
-  const fetchFn = async (u) => { urls.push(u); return res({ c: 126, pc: 120, t: 1765400000 }); };
-  const fh = connectFinnhub(hub, { key: 'k1', WS, fetchFn, timer: (f) => setImmediate(f), gapMs: 0 });
+  const fetchFn = async (u) => { urls.push(u); return res({ c: 126, pc: 120, t: Date.parse('2026-12-11T15:00:00Z') / 1000 }); };
+  const t = Date.parse('2026-12-11T15:01:00Z'); // 금 10:01 ET
+  const fh = connectFinnhub(hub, { key: 'k1', WS, fetchFn, timer: (f) => setImmediate(f), gapMs: 0, now: () => t });
   made[0].open();
   fh.subscribe(['NVDA', '^VIX', 'brk.b']);
   assert.deepEqual(made[0].sent.map((m) => m.symbol), ['NVDA', 'BRK.B']);
   await tick(); await tick(); await tick();
   assert.ok(urls[0].includes('symbol=NVDA'));
   assert.equal(hub.get('NVDA').prev, 120);
-  made[0].emit({ type: 'trade', data: [{ s: 'NVDA', p: 127, t: Date.now() }, { s: 'NVDA', p: 128, t: Date.now() }] });
+  made[0].emit({ type: 'trade', data: [{ s: 'NVDA', p: 127, t }, { s: 'NVDA', p: 128, t: t + 5 }] });
   assert.equal(hub.get('NVDA').price, 128);
   assert.equal(hub.get('NVDA').prev, 120);
   made[0].emit({ type: 'error', msg: 'Invalid API key' });

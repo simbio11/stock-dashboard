@@ -1,5 +1,5 @@
 // 포트폴리오 계산 (화면과 떨어진 순수 계산): 평가금액, 오늘 손익, 총 손익, 계좌별 합계, 손절선 근처.
-import { changeOf } from './live/hub.js';
+import { dayChangeOf } from './live/hub.js';
 import { sessionLabel } from './live/markets.js';
 import { stopOf, CASH_LIKE } from './render/stocks.js';
 
@@ -61,7 +61,7 @@ export function computePortfolio(holdings, quotes, { levels = {}, nearPct = 3, m
   const rows = holdings.map((h) => {
     const q = quotes[h.ticker] || null;
     const price = q ? q.price : null;
-    const ch = changeOf(q);
+    const ch = dayChangeOf(q);
     const cost = h.qty * h.avg;
     const value = price ? h.qty * price : cost; // 가격을 모르면 산 값으로 둔다
     const lv = levels[h.ticker] || {};
@@ -77,6 +77,7 @@ export function computePortfolio(holdings, quotes, { levels = {}, nearPct = 3, m
       price,
       source: q ? q.source : 'none',
       delay: q ? q.delay : 0,
+      ts: q ? q.ts : null,
       noPrice: !price,
       cost,
       value,
@@ -84,6 +85,8 @@ export function computePortfolio(holdings, quotes, { levels = {}, nearPct = 3, m
       plPct: cost ? ((value - cost) / cost) * 100 : 0,
       dayPl: ch ? h.qty * ch.abs : null,
       dayPct: ch ? ch.pct : null,
+      dayBase: ch ? h.qty * ch.prev : null, // 그 전 거래일 종가로 친 금액
+      dayDate: ch && ch.date ? ch.date : null, // 등락이 난 거래일(아는 때만)
       daySrc: ch ? (q.source === 'briefing' ? 'brief' : 'live') : null,
       stop,
       stopFrom,
@@ -118,7 +121,7 @@ function pickDay(rows, day) {
   // 정규장 중에는 브리핑(전날) 등락을 오늘 것으로 섞지 않는다
   const keep = live ? 'live' : day.open ? null : 'brief';
   for (const r of rows) {
-    if (r.daySrc && r.daySrc !== keep) { r.dayPl = null; r.dayPct = null; }
+    if (r.daySrc && (r.daySrc !== keep || (r.dayDate && r.dayDate !== day.live))) { r.dayPl = null; r.dayPct = null; }
   }
   const date = keep === 'live' ? day.live : keep === 'brief' ? day.brief : null;
   if (keep === 'live' && day.open) return '오늘';
@@ -130,7 +133,7 @@ function totals(rows) {
   const cost = sum(rows, 'cost');
   const known = rows.filter((r) => Number.isFinite(r.dayPl));
   const dayPl = known.length ? sum(known, 'dayPl') : null;
-  const base = known.reduce((a, r) => a + (r.value - r.dayPl), 0);
+  const base = sum(known, 'dayBase');
   return {
     value, cost, pl: value - cost, plPct: cost ? ((value - cost) / cost) * 100 : 0,
     dayPl, dayPct: dayPl !== null && base ? (dayPl / base) * 100 : null,

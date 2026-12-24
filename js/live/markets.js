@@ -49,41 +49,74 @@ export function briefIndicator(d, m) {
   return { price: row.price, change: row.change, dir: row.dir, date: d.date };
 }
 
-// 미국 정규장 상태 (뉴욕 시각 기준, 휴장일은 따지지 않음)
-// 뉴욕증시 정규장 휴장일(주말 제외). 해마다 거래소 공지로 늘려 적는다.
+// ---- 미국 장 시간 (뉴욕 시각 기준) ----
+// 휴장일과 13시에 일찍 끝나는 날(주말 제외). 거래소 공식 달력에서 옮겼다(2026-12-24 확인). 해마다 늘려 적는다.
+// https://www.nyse.com/trade/hours-calendars
 export const NYSE_HOLIDAYS = new Set([
   '2026-01-01', '2026-01-19', '2026-02-16', '2026-04-03', '2026-05-25', '2026-06-19', '2026-07-03', '2026-09-07', '2026-11-26', '2026-12-25',
   '2027-01-01', '2027-01-18', '2027-02-15', '2027-03-26', '2027-05-31', '2027-06-18', '2027-07-05', '2027-09-06', '2027-11-25', '2027-12-24',
+  '2028-01-17', '2028-02-21', '2028-04-14', '2028-05-29', '2028-06-19', '2028-07-04', '2028-09-04', '2028-11-23', '2028-12-25',
 ]);
+export const NYSE_EARLY = new Set(['2026-11-27', '2026-12-24', '2027-11-26', '2028-07-03', '2028-11-24']);
+// 23시간 거래(나스닥·NYSE Arca)의 밤 세션: 전날 21시~4시, 한국은 낮. 첫 밤 세션의 거래일.
+// 다음 날이 거래일일 때만 열린다(그래서 휴장 전날 밤과 일찍 끝난 날 밤에는 없다). 20~21시는 쉰다.
+const NIGHT_FROM = '2026-12-07';
 
-function nyParts(now) {
-  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/New_York', weekday: 'short', year: 'numeric', month: '2-digit', day: '2-digit', hour: 'numeric', minute: 'numeric', hourCycle: 'h23',
-  }).formatToParts(new Date(now)).map((x) => [x.type, x.value]));
-  return { wd: p.weekday, date: `${p.year}-${p.month}-${p.day}`, min: Number(p.hour) * 60 + Number(p.minute) };
+const NY = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: 'numeric', minute: 'numeric', hourCycle: 'h23',
+});
+function nyParts(t) {
+  const p = Object.fromEntries(NY.formatToParts(new Date(t)).map((x) => [x.type, x.value]));
+  return { date: `${p.year}-${p.month}-${p.day}`, min: Number(p.hour) * 60 + Number(p.minute) };
 }
-const tradingDay = (p) => p.wd !== 'Sat' && p.wd !== 'Sun' && !NYSE_HOLIDAYS.has(p.date);
+const dayNo = (date) => { const [y, m, d] = date.split('-').map(Number); return Date.UTC(y, m - 1, d); };
+export const addDays = (date, n) => new Date(dayNo(date) + n * 86400000).toISOString().slice(0, 10);
+export const tradingDay = (date) => ![0, 6].includes(new Date(dayNo(date)).getUTCDay()) && !NYSE_HOLIDAYS.has(date);
+// 뉴욕 날짜 + 그날 몇 분 → 시각(ms). 서머타임이면 UTC−4, 아니면 UTC−5
+function nyTime(date, min) {
+  const t = dayNo(date) + min * 60000 + 4 * 3600000;
+  return nyParts(t).min === min ? t : t + 3600000;
+}
 
-// 미국 장 상태: open(정규장) · pre(프리마켓) · post(애프터마켓) · closed. 휴장일은 closed.
-export function usMarket(now = Date.now()) {
-  const p = nyParts(now);
-  if (!tradingDay(p)) return 'closed';
-  const m = p.min;
-  if (m >= 570 && m < 960) return 'open';
-  if (m >= 240 && m < 570) return 'pre';
-  if (m >= 960 && m < 1200) return 'post';
-  return 'closed';
+// 어느 시각이 어느 거래일의 어느 때인지: state = open(정규장) · pre(프리마켓) · post(애프터마켓) · night(밤 세션, 한국 낮) · closed
+// date는 그 시각이 속한 거래일(밤 세션은 다음 거래일 것), start·end는 그 때의 시작과 끝(ms), early는 일찍 끝나는 날
+export function usSession(t = Date.now()) {
+  const { date, min } = nyParts(t);
+  const at = (state, day, from, to) => ({ state, date: day, start: from, end: to, early: NYSE_EARLY.has(day) });
+  if (tradingDay(date)) {
+    const [shut, over] = NYSE_EARLY.has(date) ? [780, 1020] : [960, 1200];
+    if (min < 240) { if (date >= NIGHT_FROM) return at('night', date, nyTime(addDays(date, -1), 1260), nyTime(date, 240)); }
+    else if (min < 570) return at('pre', date, nyTime(date, 240), nyTime(date, 570));
+    else if (min < shut) return at('open', date, nyTime(date, 570), nyTime(date, shut));
+    else if (min < over) return at('post', date, nyTime(date, shut), nyTime(date, over));
+  }
+  const next = addDays(date, 1);
+  if (min >= 1260 && tradingDay(next) && next >= NIGHT_FROM) return at('night', next, nyTime(date, 1260), nyTime(next, 240));
+  return { state: 'closed', date: null, start: null, end: null, early: false };
+}
+export const usMarket = (now = Date.now()) => usSession(now).state;
+// 체결 시각으로 본 때. 종가는 마감 시각이 찍혀 오니(Finnhub는 16:00) 마감 뒤 1분까지는 정규장 종가로 본다.
+// 일찍 끝나는 날에도 16:00으로 올 수 있어 같이 받아 준다.
+export function tradeSession(t) {
+  const s = usSession(t);
+  const close = s.state === 'post' && (t - s.start < 60000 || (s.early && t === s.start + 3 * 3600000));
+  return { ...s, close, regular: close || s.state === 'open' };
 }
 
 // 가장 최근에 열렸던 정규장 날짜(뉴욕 기준 YYYY-MM-DD). 지금 정규장이면 오늘.
 export function lastSessionDate(now = Date.now()) {
-  for (let i = 0; i < 12; i++) {
-    const p = nyParts(now - i * 86400000);
-    if (!tradingDay(p)) continue;
-    if (i === 0 && p.min < 570) continue; // 오늘 장이 아직 안 열렸으면 그 전 거래일
-    return p.date;
-  }
+  const p = nyParts(now);
+  let day = p.min < 570 ? addDays(p.date, -1) : p.date; // 오늘 장이 아직 안 열렸으면 그 전 거래일
+  for (let i = 0; i < 12; i++, day = addDays(day, -1)) if (tradingDay(day)) return day;
   return null;
+}
+// 그 거래일 바로 앞 거래일
+export const prevSession = (date) => { let day = addDays(date, -1); while (!tradingDay(day)) day = addDays(day, -1); return day; };
+
+// 브리핑 종목표 가격이 어느 거래일 종가인지. 브리핑은 한국 아침에 나오니, 적혀 있지 않으면 그 직전에 끝난 거래일이다.
+export function briefSession(d) {
+  if (d && d.master_table && d.master_table.price_date) return d.master_table.price_date;
+  return d && d.date ? lastSessionDate(Date.parse(`${d.date}T08:00:00+09:00`)) : null;
 }
 
 // "12/11(금)" — 뉴욕 날짜를 짧게
@@ -97,28 +130,44 @@ export function sessionLabel(date) {
 // 다음 정규장 시작 시각(ms). 지금 정규장이면 null.
 export function nextUsOpen(now = Date.now()) {
   if (usMarket(now) === 'open') return null;
-  for (let i = 0; i < 12; i++) {
-    const p = nyParts(now + i * 86400000);
-    if (!tradingDay(p)) continue;
-    const [y, mo, d] = p.date.split('-').map(Number);
-    let t = Date.UTC(y, mo - 1, d, 13, 30); // 서머타임(UTC−4) 9:30
-    if (nyParts(t).min !== 570) t += 3600000; // 표준시(UTC−5)
-    if (t > now) return t;
+  let day = nyParts(now).date;
+  for (let i = 0; i < 12; i++, day = addDays(day, 1)) {
+    if (tradingDay(day) && nyTime(day, 570) > now) return nyTime(day, 570);
   }
   return null;
 }
 
-// 한국 시간으로 "12/15(월) 밤 11:30"
-export function seoulWhen(t) {
-  const p = Object.fromEntries(new Intl.DateTimeFormat('ko-KR', {
-    timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', weekday: 'short', hour: 'numeric', minute: '2-digit', hourCycle: 'h23',
-  }).formatToParts(new Date(t)).map((x) => [x.type, x.value]));
+// 한국 시간으로 "새벽 3:00", "밤 11:30"
+const seoulParts = (t) => Object.fromEntries(new Intl.DateTimeFormat('ko-KR', {
+  timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', weekday: 'short', hour: 'numeric', minute: '2-digit', hourCycle: 'h23',
+}).formatToParts(new Date(t)).map((x) => [x.type, x.value]));
+export function seoulTime(t) {
+  const p = seoulParts(t);
   const h = Number(p.hour);
-  const part = h < 6 ? '새벽' : h < 12 ? '오전' : h < 18 ? '오후' : '밤';
-  const h12 = h > 12 ? h - 12 : h;
-  return `${p.month}/${p.day}(${p.weekday}) ${part} ${h12}:${p.minute}`;
+  return `${h < 6 ? '새벽' : h < 12 ? '오전' : h < 19 ? '오후' : '밤'} ${h > 12 ? h - 12 : h}:${p.minute}`;
 }
-export const US_MARKET_TEXT = { open: '미국 정규장 열림', pre: '미국 프리마켓', post: '미국 애프터마켓', closed: '미국 장 마감' };
+// "12/15(월) 밤 11:30"
+export function seoulWhen(t) {
+  const p = seoulParts(t);
+  return `${p.month}/${p.day}(${p.weekday}) ${seoulTime(t)}`;
+}
+
+export const US_MARKET_TEXT = { open: '미국 정규장 열림', pre: '미국 프리마켓', post: '미국 애프터마켓', night: '미국 낮 거래(주간거래)', closed: '미국 장 마감' };
+
+// 화면에 적을 장 시간 한 벌: 지금 상태, 정규장이 언제 끝나거나 열리는지, 일찍 끝나는 날인지
+export function usClock(now = Date.now()) {
+  const s = usSession(now);
+  const open = s.state === 'open' ? s.start : nextUsOpen(now);
+  const day = open ? usSession(open) : null; // 지금 또는 다음 정규장
+  const early = day && day.early ? `${seoulTime(day.end)}에 일찍 끝나요` : '';
+  return {
+    state: s.state,
+    text: US_MARKET_TEXT[s.state],
+    until: s.end ? seoulTime(s.end) : '',
+    next: s.state !== 'open' && open ? seoulWhen(open) : '',
+    early,
+  };
+}
 
 // TradingView 무료 위젯(아이프레임). 키·서버 없이 TradingView가 직접 실제 시세를 보여 준다.
 const TV_WIDGET = 'https://www.tradingview-widget.com/embed-widget';

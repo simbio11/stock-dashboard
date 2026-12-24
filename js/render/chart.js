@@ -1,7 +1,7 @@
 // 차트 탭: 지수·선물·환율·비트코인·내 종목 실시간 타일 + 종목/지수별 차트 화면
 import { esc, icon } from '../format.js';
 import { card } from './parts.js';
-import { MARKETS, CRYPTO, marketOf, briefIndicator, tvEmbedUrl, tvOverviewUrl, tvQuoteUrl, usMarket, US_MARKET_TEXT } from '../live/markets.js';
+import { MARKETS, CRYPTO, marketOf, briefIndicator, tvEmbedUrl, tvOverviewUrl, tvQuoteUrl, usClock } from '../live/markets.js';
 import { quoteTile, statusRow, fmtQuote, chgText, srcBadge } from './live-parts.js';
 import { nameOf, namesFrom } from '../names.js';
 import { usd, usdSigned, pct, dirOf } from '../portfolio.js';
@@ -16,11 +16,13 @@ function keyNotice(status, settings) {
   return `<a class="notice notice-link" href="#/settings">${icon('info')}<span>${notes.map(esc).join('<br>')}</span><span class="chev">${icon('chev-r')}</span></a>`;
 }
 
-// 미국 장이 열렸는지 한 줄 (장 마감이면 가격이 종가라는 걸 먼저 알려 준다)
+// 미국 장이 열렸는지 한 줄. 장 밖 체결은 안 들어올 수 있어서, 가격이 어느 때 것인지는 종목마다 붙는 표시가 말한다.
 function marketLine(now) {
-  const st = usMarket(now);
-  const tail = st === 'open' ? '종목 가격이 체결될 때마다 바뀌어요.' : st === 'closed' ? '종목 가격은 마지막 종가예요.' : '종목 가격은 정규장 종가 기준이에요.';
-  return `<p class="mkt-line mkt-${st}"><i></i><b>${US_MARKET_TEXT[st]}</b><span>${tail}</span></p>`;
+  const c = usClock(now);
+  const open = `${c.early ? `오늘은 ${c.early}.` : `${c.until}까지예요.`} 종목 가격이 체결될 때마다 바뀌어요.`;
+  const next = c.next ? `다음 정규장은 ${c.next}이에요.${c.early ? ` 그날은 ${c.early}.` : ''}` : '';
+  const note = c.state === 'closed' ? '' : `${c.state === 'pre' ? '' : ` 지금 거래는 ${c.until}까지예요.`} 무료 시세에는 정규장 밖 체결이 없을 수 있어요. 가격이 언제 것인지는 종목마다 적혀 있어요.`;
+  return `<p class="mkt-line mkt-${c.state}"><i></i><b>${c.text}</b><span>${c.state === 'open' ? open : `${next}${note}`}</span></p>`;
 }
 
 // 중계 서버가 없을 때: TradingView 위젯이 지수·환율·원자재를 실제 값과 하루 차트로 보여 준다

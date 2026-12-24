@@ -21,7 +21,8 @@ test('미국 장 상태 (뉴욕 시각)', () => {
 test('값의 출처·시각: 실시간 / 종가 날짜 / 브리핑 날짜 / 지연', () => {
   const open = T('2026-12-11T15:05:00Z');
   assert.equal(freshness({ source: 'finnhub', price: 1, ts: T('2026-12-11T15:04:00Z') }, null, open).kind, 'live');
-  assert.equal(freshness({ source: 'finnhub', price: 1, ts: T('2026-12-11T14:00:00Z') }, null, open).kind, 'late');
+  assert.deepEqual(freshness({ source: 'finnhub', price: 1, ts: T('2026-12-11T14:35:00Z') }, null, open), { kind: 'late', text: '23:35 체결' });
+  assert.deepEqual(freshness({ source: 'finnhub', price: 1, ts: T('2026-12-11T14:00:00Z') }, null, open), { kind: 'off', text: '프리마켓 23:00' });
   const sat = T('2026-12-12T01:05:00Z');
   const close = freshness({ source: 'finnhub', price: 1, ts: T('2026-12-11T21:00:00Z') }, null, sat);
   assert.deepEqual(close, { kind: 'close', text: '종가 12/11' });

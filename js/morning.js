@@ -1,7 +1,7 @@
 // 개선 6: 아침 한 화면 요약 (순수 계산). 아침에 꼭 볼 것만 골라 줄 단위로 만든다.
 // 알림은 없다. 앱 안에서만 보여 준다.
 import { plain } from './format.js';
-import { usMarket, nextUsOpen, seoulWhen, US_MARKET_TEXT } from './live/markets.js';
+import { usClock } from './live/markets.js';
 import { actionCode } from './codes.js';
 
 const dirOfCell = (c) => (/🔴/.test(c) ? 'up' : /🔵/.test(c) ? 'down' : null);
@@ -57,9 +57,7 @@ export function upcomingEvents(sch, now, n = 3) {
 }
 
 export function morningSummary({ d, pf = null, plan = null, risk = null, checks = [], now = Date.now(), today = '' }) {
-  const state = usMarket(now);
-  const next = nextUsOpen(now);
-  const market = { state, text: US_MARKET_TEXT[state], next: next ? seoulWhen(next) : '' };
+  const market = usClock(now);
   if (!d) return { date: '', market, empty: true };
 
   const g = d.regime && d.regime.gate;

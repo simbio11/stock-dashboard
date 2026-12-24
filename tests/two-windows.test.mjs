@@ -222,7 +222,7 @@ test('못 읽어서 멈춘 창: 다른 창이 되살리면 저절로 풀리고, 
   await a.click({ 'data-keep-blank': '' });
   assert.deepEqual(tickers(s), ['NVDA', 'MU']);
   await a.news(KEY);
-  assert.ok(!a.html().includes('id="load-fail"') && />NVDA</.test(a.html()));
+  assert.ok(!a.html().includes('id="load-fail"') && />NVDA · /.test(a.html()));
   await a.submit('holding', lot('KO'));
   assert.deepEqual(tickers(s), ['NVDA', 'MU', 'KO']);
   assert.equal(s.data[KEY + UNREAD], broken);

@@ -115,7 +115,7 @@ function holdingRows(pf, names, earn = null) {
       <div class="hold-sub">
         ${pfx(f, `row.${r.id}.price`, 'span', 'hold-price')}
         ${pfx(f, `row.${r.id}.day`, 'span', 'hold-day')}
-        <span class="hold-src">${r.noPrice ? '<span class="src src-off">가격 없음</span>' : srcBadge({ source: r.source, delay: r.delay })}</span>
+        <span class="hold-src">${r.noPrice ? '<span class="src src-off">가격 없음</span>' : srcBadge({ source: r.source, delay: r.delay, ts: r.ts })}</span>
         ${r.stop ? `<span class="stop-chip ${r.stopState || ''}" title="${esc(stopWhose(r))}">${icon(r.stopState ? 'alert' : 'shield')}손절 ${usd(r.stop)}${r.stopState === 'below' ? ' 아래' : r.stopState === 'near' ? ' 근처' : ''}<small>${esc(stopWhose(r, true))}</small></span>` : ''}
         ${earnChip(r.ticker, earn)}
         <a class="mini-btn" href="#/portfolio/edit/${esc(r.id)}" aria-label="${esc(r.ticker)} 고치기">고치기</a>

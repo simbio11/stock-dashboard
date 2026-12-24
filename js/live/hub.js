@@ -1,10 +1,26 @@
 // 시세 모음: 여러 곳(Finnhub·Coinbase·중계 서버·브리핑)에서 온 가격을 종목별로 하나로 모은다.
 // 더 믿을 만한 곳(실시간)이 들어와 있으면 지연 값이 덮어쓰지 못한다.
+import { tradeSession, lastSessionDate, prevSession, briefSession } from './markets.js';
 
 export const RANK = { finnhub: 3, coinbase: 3, relay: 2, briefing: 1, demo: 1 };
 export const SOURCE_LABEL = { finnhub: '실시간', coinbase: '실시간', relay: '중계', briefing: '브리핑 기준', demo: '예시' };
 const STALE_MS = 5 * 60 * 1000;
 const SPARK_MAX = 240;
+
+// 미국 종목 체결 하나를 거래일에 맞춘다. 등락은 늘 "바로 앞 정규장 종가"와 견준다.
+// reg = 마지막으로 받은 정규장 값 { date, price, prev(그 전 거래일 종가), done(마감 뒤 값이라 종가로 써도 됨) }
+// - 정규장 체결: 받은 전일 종가 → 같은 날 받아 둔 것 → 바로 앞 거래일 종가
+// - 정규장 밖 체결(프리마켓·애프터마켓·밤 세션): 직전 정규장 종가. 모르면 등락을 만들지 않는다
+function fitSession(q, t, old) {
+  const s = tradeSession(t);
+  const was = (old && old.reg) || null;
+  if (s.regular) {
+    const given = q.prev > 0 ? q.prev : null;
+    const prev = given || (was && was.date === s.date ? was.prev : was && was.done && was.date === prevSession(s.date) ? was.price : null);
+    return { prev, reg: { date: s.date, price: q.price, prev, done: s.close } };
+  }
+  return { prev: was && was.done && was.date === lastSessionDate(t) ? was.price : null, reg: was };
+}
 
 export function createHub({ now = () => Date.now() } = {}) {
   const quotes = new Map();
@@ -23,10 +39,22 @@ export function createHub({ now = () => Date.now() } = {}) {
       if (!Number.isFinite(old.prev) && Number.isFinite(q.prev)) quotes.set(sym, { ...old, prev: q.prev });
       return false;
     }
+    const us = q.source === 'finnhub';
+    // 새 체결을 먼저 받은 뒤에 온 종가: 가격은 두고, 견줄 종가만 채운다 (마감 직후 체결은 뒤에 온 종가가 이긴다)
+    if (us && old && old.source === 'finnhub' && t < old.ts && !(tradeSession(t).close && tradeSession(old.ts).close)) {
+      const { reg } = fitSession(q, t, null);
+      const fit = reg && fitSession({ price: old.price }, old.ts, { reg });
+      if (!fit || (old.prev > 0 && (!(fit.prev > 0) || (old.reg && old.reg.date > reg.date)))) return false;
+      quotes.set(sym, { ...old, at: now(), ...fit });
+      listeners.forEach((f) => f(sym, quotes.get(sym)));
+      return true;
+    }
     const next = {
       symbol: sym,
       price: q.price,
       prev: Number.isFinite(q.prev) && q.prev > 0 ? q.prev : (old && Number.isFinite(old.prev) ? old.prev : null),
+      reg: q.reg || (old && old.reg) || null,
+      ...(us ? fitSession(q, t, old) : {}),
       ts: t,
       at: now(), // 받은 시각 (장 마감 뒤 오래된 체결 시각과 구분)
       source: q.source || 'unknown',
@@ -60,7 +88,13 @@ export function changeOf(q) {
   if (!q || !Number.isFinite(q.price) || !Number.isFinite(q.prev) || !q.prev) return null;
   const abs = q.price - q.prev;
   const pct = (abs / q.prev) * 100;
-  return { abs, pct, dir: abs > 0 ? 'up' : abs < 0 ? 'down' : 'flat' };
+  return { abs, pct, prev: q.prev, dir: abs > 0 ? 'up' : abs < 0 ? 'down' : 'flat' };
+}
+// 거래일 하루의 등락(계좌 손익용): 정규장 밖 체결이 들어와도 마지막 정규장 것으로 센다. date는 그 거래일.
+export function dayChangeOf(q) {
+  if (!q || q.source !== 'finnhub' || !q.ts) return changeOf(q);
+  const c = changeOf(q.reg);
+  return c && { ...c, date: q.reg.date };
 }
 
 // 브리핑 마스터 테이블 가격(직전 마감)을 바닥값으로 깔아 둔다.
@@ -69,6 +103,7 @@ export function changeOf(q) {
 export function seedFromBriefing(hub, d, prevD = null) {
   if (!d || !d.master_table) return 0;
   const ts = Date.parse(`${d.date}T00:00:00+09:00`) || 0;
+  const date = briefSession(d);
   const before = new Map();
   if (prevD && prevD.master_table && prevD.date < d.date) {
     for (const r of prevD.master_table.rows) if (typeof r.price === 'number' && r.price > 0) before.set(r.ticker, r.price);
@@ -80,7 +115,9 @@ export function seedFromBriefing(hub, d, prevD = null) {
     const p0 = before.get(r.ticker);
     const fromPct = typeof r.change_pct === 'number' && r.change_pct > -100 ? Math.round((r.price / (1 + r.change_pct / 100)) * 100) / 100 : undefined;
     const prev = typeof r.prev_close === 'number' && r.prev_close > 0 ? r.prev_close : fromPct || (p0 && p0 !== r.price ? p0 : undefined);
-    if (hub.set(r.ticker, { price: r.price, prev, source: 'briefing', ts })) n += 1;
+    // 앞 브리핑과 똑같은 가격은 갱신 안 된 값일 수 있어 종가로 쓰지 않는다
+    const reg = date && (prev || !p0) ? { date, price: r.price, prev: prev || null, done: true } : null;
+    if (hub.set(r.ticker, { price: r.price, prev, reg, source: 'briefing', ts })) n += 1;
   }
   return n;
 }

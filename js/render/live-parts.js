@@ -1,7 +1,7 @@
 // 실시간 숫자 칸들. data-q="기호"가 붙은 칸은 시세가 바뀔 때 js/live/paint.js가 숫자만 고쳐 쓴다.
 import { esc, icon } from '../format.js';
 import { changeOf, SOURCE_LABEL } from '../live/hub.js';
-import { marketOf, usMarket } from '../live/markets.js';
+import { marketOf, tradeSession, usSession, sessionLabel } from '../live/markets.js';
 import { signed } from '../portfolio.js';
 
 export const STATUS_TEXT = {
@@ -33,16 +33,25 @@ const md = (ts, tz) => new Intl.DateTimeFormat('ko-KR', { timeZone: tz, month: '
 const hm = (ts) => new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ts));
 const FRESH_MS = 15 * 60 * 1000;
 
-// 이 값이 지금 값인지: kind = live(실시간) | close(장 마감 종가) | late(지연·잠깐 끊김) | brief(브리핑) | none
+const OFF_NAME = { pre: '프리마켓', post: '애프터마켓', night: '낮 거래' };
+const shortDay = (date) => sessionLabel(date).replace(/\(.\)$/, '');
+
+// 이 값이 지금 값인지: kind = live(실시간) | close(정규장 종가) | off(정규장 밖 체결) | late(지연·잠깐 끊김) | brief(브리핑) | none
+// 미국 종목은 체결 시각으로 정한다. 시각이 말해 주지 않는 것은 종가라고 적지 않는다.
 export function freshness(q, m = null, now = Date.now()) {
   if (!q) return { kind: 'none', text: '시세 없음' };
   if (q.source === 'coinbase') return { kind: 'live', text: '실시간' };
   if (q.source === 'finnhub') {
     const ts = q.ts || q.at || now;
-    const st = usMarket(now);
-    if (st === 'open' && now - ts < FRESH_MS) return { kind: 'live', text: '실시간' };
-    if (st === 'open') return { kind: 'late', text: `${hm(ts)} 체결` };
-    return { kind: 'close', text: `종가 ${md(ts, 'America/New_York')}` };
+    const t = tradeSession(ts);
+    if (t.close) return { kind: 'close', text: `종가 ${shortDay(t.date)}` };
+    const same = t.date && t.date === usSession(now).date; // 지금과 같은 거래일
+    if (t.regular && now < t.end) return now - ts < FRESH_MS ? { kind: 'live', text: '실시간' } : { kind: 'late', text: `${hm(ts)} 체결` };
+    const day = same ? '' : `${shortDay(t.date)} `;
+    if (OFF_NAME[t.state] && !t.regular) return { kind: 'off', text: `${OFF_NAME[t.state]} ${day || hm(ts)}`.trim() };
+    // 마감 직전 체결은 종가와 거의 같다. 그보다 이른 것은 몇 시 체결인지 적는다
+    if (t.regular && t.end - ts < 5 * 60000) return { kind: 'close', text: `종가 ${shortDay(t.date)}` };
+    return { kind: 'late', text: `${day}${hm(ts)} 체결` };
   }
   if (q.source === 'relay') {
     const d = q.delay || (m && m.delay) || 0;
@@ -52,10 +61,10 @@ export function freshness(q, m = null, now = Date.now()) {
   return { kind: 'brief', text: SOURCE_LABEL[q.source] || q.source };
 }
 
-// 출처 표시: 실시간이면 깜빡이는 점, 장 마감이면 종가 날짜, 지연이면 몇 분 지연
+// 출처 표시: 실시간이면 깜빡이는 점, 장 마감이면 종가 날짜, 정규장 밖 체결이면 그 이름, 지연이면 몇 분 지연
 export function srcBadge(q, m, now = Date.now()) {
   const f = freshness(q, m, now);
-  const cls = { live: 'src-live', close: 'src-close', late: 'src-relay' }[f.kind] || 'src-off';
+  const cls = { live: 'src-live', close: 'src-close', late: 'src-relay', off: 'src-relay' }[f.kind] || 'src-off';
   return `<span class="src ${cls}">${f.kind === 'live' ? '<i></i>' : ''}${esc(f.text)}</span>`;
 }
 

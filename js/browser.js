@@ -3,7 +3,7 @@ import { afterRender, setupChrome } from './motion.js';
 import { createStore, KEY, readBackup, recordSummary } from './store.js';
 import { createHub } from './live/hub.js';
 import { connectCoinbase, connectFinnhub, pollRelay } from './live/sources.js';
-import { ALL_MARKETS } from './live/markets.js';
+import { ALL_MARKETS, usClock } from './live/markets.js';
 import { paintQuotes, paintPortfolio, paintStatus } from './live/paint.js';
 import { importFile, readStatementPdf, browserInflate } from './importers.js';
 import { planTradeImport } from './store.js';
@@ -220,7 +220,8 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
   const cells = (fd) => JSON.stringify([...fd]);
   const typing = () => !!document.getElementById('import-preview')
     || [...main().querySelectorAll('form[data-form]')].some((f) => drawn.has(f) && cells(new FormData(f)) !== cells(drawn.get(f)));
-  const onScreen = () => ({ record: store.get(), favs: String(prefs.favs()), ai: onAssistant() && ai.get() });
+  const clock = () => JSON.stringify(usClock());
+  const onScreen = () => ({ record: store.get(), favs: String(prefs.favs()), ai: onAssistant() && ai.get(), clock: clock() });
   let shown = {}; // 마지막으로 그린 것
   const catchUp = () => {
     store.refresh();
@@ -228,11 +229,16 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
     useSavedNames(readNames(device));
     if (linkKey() !== linked) { earnPause = 0; connect(); }
     const now = onScreen();
-    if (Object.keys(now).every((k) => now[k] === shown[k])) return;
+    const changed = Object.keys(now).filter((k) => now[k] !== shown[k]);
+    if (!changed.length) return;
     // 적던 글이 있으면 다시 그리지 않는다. 저장하면 다른 창의 것과 합쳐진다.
-    if (typing()) toast('다른 창에서 바꾼 것이 있어요. 적던 것을 저장하면 같이 보여요');
-    else go({ keepScroll: true });
+    if (typing()) { if (String(changed) !== 'clock') toast('다른 창에서 바꾼 것이 있어요. 적던 것을 저장하면 같이 보여요'); } else go({ keepScroll: true });
   };
+  // 켜 둔 채로 장이 열리거나 끝나면, 장 시간을 적은 화면을 다시 그린다
+  const tick = setInterval(() => {
+    if (document.visibilityState === 'visible' && clock() !== shown.clock && main().querySelector('.mkt-line, .today-plan, .morning') && !typing()) go({ keepScroll: true });
+  }, 60000);
+  if (tick.unref) tick.unref(); // 시험(Node)이 이 시계 때문에 안 끝나지 않게
 
   let lastKey = null;
   const go = ({ keepScroll = false } = {}) => {

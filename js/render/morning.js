@@ -11,7 +11,7 @@ function row(ic, label, body, link = '') {
 }
 
 export function renderMorning(m, { pf = null, fx = 0, unread = false } = {}) {
-  const market = `${esc(m.market.text)}${m.market.next ? ` · 다음 개장 ${esc(m.market.next)}` : ''}`;
+  const market = esc([m.market.text, m.market.next && `다음 개장 ${m.market.next}`, m.market.early].filter(Boolean).join(' · '));
   if (m.empty) {
     return `<section class="card morning">${row('clock', '장', `<p>${market}</p>`)}<div class="empty">아직 브리핑이 없어요.</div></section>`;
   }

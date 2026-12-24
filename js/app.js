@@ -10,7 +10,7 @@ import { createStore } from './store.js';
 import { createHub, seedFromBriefing } from './live/hub.js';
 import { computePortfolio, briefingLevels, usdKrw } from './portfolio.js';
 import { todayTodos } from './strategy.js';
-import { usMarket, lastSessionDate } from './live/markets.js';
+import { usMarket, lastSessionDate, briefSession } from './live/markets.js';
 import { todayPlan } from './today.js';
 import { riskSummary } from './risk.js';
 import { scoreSignals, tickerSignals, archiveDays } from './signals.js';
@@ -74,9 +74,7 @@ export function dayInfo(d, now = Date.now()) {
   return {
     open: usMarket(now) === 'open',
     live: lastSessionDate(now),
-    // 브리핑은 한국 아침에 나오니, 그 시각 직전에 끝난 거래일 가격이다
-    // 브리핑에 가격 기준일이 적혀 있으면 그 날
-    brief: d && d.master_table && d.master_table.price_date ? d.master_table.price_date : d && d.date ? lastSessionDate(Date.parse(`${d.date}T08:00:00+09:00`)) : null,
+    brief: briefSession(d),
   };
 }
 

@@ -4,7 +4,7 @@
 import { glideStatus, planDrawdown, primaryPlan, accelHit, GATE_NAME } from './strategy.js';
 import { usd, stopWhose, CASH_LIKE } from './portfolio.js';
 import { accountName } from './store.js';
-import { usMarket, nextUsOpen, seoulWhen } from './live/markets.js';
+import { usClock } from './live/markets.js';
 import { actionCode } from './codes.js';
 
 // 브리핑 본문 행동 글이 게이트보다 조심하라고 하는지 (예: "오늘은 신규·추격 모두 하지 말고")
@@ -149,9 +149,8 @@ export function todayPlan({ d, state, pf, quotes = {}, fx = 0, now = Date.now(),
   if (gateRule && g.set && level !== 'info') detail = [detail, `내 게이트 규칙: ${gateRule}`].filter(Boolean).join(' ');
 
   // ── 미국 장 ──
-  const mkt = usMarket(now);
-  const open = mkt === 'open' ? null : nextUsOpen(now);
-  const marketNote = mkt === 'open' ? '미국 정규장 중이에요.' : open ? `다음 미국 정규장: ${seoulWhen(open)}` : '';
+  const mkt = usClock(now);
+  const marketNote = mkt.state === 'open' ? `미국 정규장 중이에요. ${mkt.early || `${mkt.until}에 끝나요`}.` : mkt.next ? `다음 미국 정규장: ${mkt.next}${mkt.early ? ` (${mkt.early})` : ''}` : '';
 
   if (more && g.set) detail = [detail, `${more.trim()}은 아래 할 일에 있어요.`].filter(Boolean).join(' ');
   return { level, headline, detail, facts, warnings, marketNote, date: d ? d.date : null };
