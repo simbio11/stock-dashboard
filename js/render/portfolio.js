@@ -11,6 +11,7 @@ import { glideStatus, sgovWeight, GATE_NAME } from '../strategy.js';
 import { statusRow, srcBadge } from './live-parts.js';
 import { planCard } from './today.js';
 import { taxCard } from './tax.js';
+import { trendCard } from './trend.js';
 import { LEVERAGE, TECH_GROUPS, BASIS_NAME } from '../risk.js';
 import { aiFields, readAiForm } from './assistant.js';
 
@@ -262,7 +263,7 @@ export function readImportForm(fd) {
   return { tickers, prior };
 }
 
-export function renderPortfolio(d, { state, pf, todos = [], plan = null, risk = null, fx = 0, fxSource = '', demo = false, earn = null, earnWatch = [], tax = null } = {}) {
+export function renderPortfolio(d, { state, pf, todos = [], plan = null, risk = null, fx = 0, fxSource = '', demo = false, earn = null, earnWatch = [], tax = null, trend = null, trendBy = 'qqq' } = {}) {
   const names = namesFrom(d);
   const earnings = earnCard(earnWatch, earn, { hasKey: !!state.settings.finnhubKey, names });
   const demoBar = demo ? `<div class="notice">${icon('info')}<span>예시 보유 종목으로 보는 중이에요. 저장되지 않아요. <a href="./#/portfolio">내 데이터로 돌아가기</a></span></div>` : '';
@@ -274,6 +275,7 @@ export function renderPortfolio(d, { state, pf, todos = [], plan = null, risk = 
         <p class="small muted">토스증권을 쓰면 아래에서 거래내역서 PDF를 골라 한 번에 넣을 수 있어요.</p></div>`)}
       ${toolsCard()}
       ${tax && tax.hasTrades ? taxCard(tax, { names }) : ''}
+      ${trend && trend.days.length ? trendCard(trend, { by: trendBy }) : ''}
       ${card('오늘 할 일', todoList(todos), { icon: 'bolt', sub: d ? `${fmtDate(d.date, d.weekday)} 브리핑` : '' })}
       ${earnings}
       ${glideCard(state, pf, d)}`;
@@ -282,6 +284,7 @@ export function renderPortfolio(d, { state, pf, todos = [], plan = null, risk = 
     ${demoBar}
     ${summary(pf, fx, fxSource)}
     ${plan ? planCard(plan, { todos: todos.filter((t) => t.key !== 'gate' && t.key !== 'glide') }) : card('오늘 할 일', todoList(todos), { icon: 'bolt', sub: d ? `${fmtDate(d.date, d.weekday)} 브리핑` : '' })}
+    ${trendCard(trend, { by: trendBy })}
     ${riskCard(risk)}
     ${card('보유 종목', `${holdingRows(pf, names, earn)}<a class="btn wide" href="#/portfolio/add">${icon('plus')}종목 넣기</a>`, { icon: 'list', sub: '평가금액 큰 순' })}
     ${taxCard(tax, { names })}

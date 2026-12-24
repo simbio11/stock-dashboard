@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- 개발용: 폰 크기(390×844) 화면 여러 개를 한 번에 보기. 주소 뒤에 ?theme=dark 를 붙이면 어두운 테마 -->
+<!-- 개발용: 폰 크기(390×844) 화면 여러 개를 한 번에 보기. 주소 뒤에 ?theme=dark 를 붙이면 어두운 테마, demo=1 이면 예시 데이터, w=360 이면 그 폭 -->
 <html lang="ko"><head><meta charset="utf-8"><title>폰 미리보기</title>
 <style>
   body { margin: 0; padding: 24px; background: #d9dce1; font-family: system-ui, sans-serif; display: flex; gap: 24px; flex-wrap: wrap; }
@@ -10,9 +10,11 @@
   const q = new URLSearchParams(location.search);
   const theme = q.get('theme') || 'light';
   const pages = (q.get('pages') || 'home,briefing,stocks').split(',');
+  const demo = q.get('demo') === '1' ? '&demo=1' : '';
   for (const p of pages) {
     const f = document.createElement('figure');
-    f.innerHTML = `<figcaption>${p} · ${theme}</figcaption><iframe src="../index.html?theme=${theme}#/${p}"></iframe>`;
+    f.innerHTML = `<figcaption>${p} · ${theme}</figcaption><iframe src="../index.html?theme=${theme}${demo}#/${p}"></iframe>`;
+    if (q.get('w')) f.querySelector('iframe').style.width = `${Number(q.get('w'))}px`;
     document.body.appendChild(f);
   }
 </script>

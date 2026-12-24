@@ -5,6 +5,7 @@
 import { mergeTrades, rebuildPositions, tickerFor } from './trades.js';
 import { sharedRecord, edited } from './keep.js';
 import { addDays } from './live/markets.js';
+import { cleanHistory, mergeHistory, recordDay } from './trend.js';
 
 export const KEY = 'sd.v1';
 
@@ -88,6 +89,7 @@ export function defaults() {
     taxOther: {}, // 다른 증권사의 그해 해외주식 실현손익(원, 직접 입력): 연도 → 금액
     priorAvg: {}, // '계좌:ISIN' → 파일 기간 전부터 있던 수량의 평단
     isinMap: {}, // 사용자가 적어 준 ISIN → 티커
+    history: {}, // 계좌 추이: 거래일 → 그날 수량과 종가 (모양은 js/trend.js)
     cash: {}, // 계좌별 예수금 {usd:{amount,date}, krw:{amount,date}}
     strategy: {
       plans: [], // 내 분할매수 계획 여러 개. 모양은 PLAN_DEFAULTS
@@ -116,7 +118,10 @@ export function looksLikeRecord(r) {
 }
 
 // 기록에 든 것 한 줄 (되살리기 전에 보여 준다)
-export const recordSummary = (s) => `보유 ${s.holdings.length}종목 · 매매 기록 ${s.trades.length}건 · 분할매수 계획 ${s.strategy.plans.length}개`;
+export const recordSummary = (s) => {
+  const days = Object.keys(s.history).length;
+  return `보유 ${s.holdings.length}종목 · 매매 기록 ${s.trades.length}건 · 분할매수 계획 ${s.strategy.plans.length}개${days ? ` · 계좌 추이 ${days}일` : ''}`;
+};
 
 // 기간 목록 정리: 날짜 모양이 맞는 것만, 겹치거나 이어지는 것은 하나로
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -133,7 +138,7 @@ export function joinPeriods(list) {
 // 줄 수. 모양을 맞추다가 빠진 줄이 있는지 견줄 때 쓴다.
 const rowCount = (s) => {
   const plans = (s.strategy && s.strategy.plans) || [];
-  return [s.holdings, s.trades, plans, ...plans.map((p) => p && p.done)].reduce((n, x) => n + (Array.isArray(x) ? x.length : 0), 0);
+  return [s.holdings, s.trades, plans, ...plans.map((p) => p && p.done)].reduce((n, x) => n + (Array.isArray(x) ? x.length : 0), isObj(s.history) ? Object.keys(s.history).length : 0);
 };
 
 // 읽어 온 값이 망가져 있어도 앱이 멈추지 않게 모양을 맞춘다
@@ -185,6 +190,7 @@ export function normalize(raw) {
     taxOther,
     priorAvg,
     isinMap,
+    history: cleanHistory(r.history),
     cash,
     strategy: {
       plans, sgovTarget: num(st.sgovTarget), extraCash: Math.max(0, num(st.extraCash)),
@@ -288,6 +294,12 @@ export function createStore(backend = null, initial = null) {
       });
       return plan.summary;
     },
+    // 끝난 정규장 하루치를 계좌 추이에 남긴다. 남길 것이 없으면 저장하지 않는다(false)
+    recordDay(quotes, now) {
+      if (rec.loadError() || recordDay(rec.get(), quotes, now) === rec.get()) return false;
+      commit((s) => recordDay(s, quotes, now));
+      return true;
+    },
     // 다른 증권사의 그해 실현손익(원). 빈 값이면 지운다(모름)
     setTaxOther(year, won) {
       const { [String(year)]: v } = normalize({ taxOther: { [String(year)]: won === '' ? null : won } }).taxOther;
@@ -314,7 +326,8 @@ export function createStore(backend = null, initial = null) {
     },
     importJson(text) {
       const next = readBackup(text);
-      tell(rec.replace(({ settings: { finnhubKey, aiKey } }) => ({ ...next, settings: { ...next.settings, finnhubKey, aiKey } })));
+      // 계좌 추이는 다시 만들 수 없는 기록이라, 이 기기에만 있는 날은 남기고 합친다
+      tell(rec.replace(({ settings: { finnhubKey, aiKey }, history }) => ({ ...next, settings: { ...next.settings, finnhubKey, aiKey }, history: mergeHistory(history, next.history) })));
     },
     // 모두 지우기(따로 남겨 둔 기록도 같이). 읽지 못한 기록이 있을 땐 그 기록을 남겨 두고 빈 기록으로 시작한다.
     reset() { tell(rec.replace(() => defaults(), { forget: true })); },

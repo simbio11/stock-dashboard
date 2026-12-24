@@ -18,6 +18,7 @@ import { renderSignals } from './render/signals.js';
 import { briefingChecks, checksFor } from './checks.js';
 import { planCard } from './render/today.js';
 import { taxView } from './tax.js';
+import { trendView, trendTickers } from './trend.js';
 import { morningSummary } from './morning.js';
 import { renderMorning, morningLink } from './render/morning.js';
 import { nightView, nightPhase } from './night.js';
@@ -227,7 +228,7 @@ export function createApp({
     }
     const c = ctx(d);
     const tax = taxView(state, { year: Number(route.params.y) || 0, today: kstDay(now()), fx: c.fx });
-    return renderPortfolio(d, { state, ...c, tax, demo, earn: await earnBook(), earnWatch: earnTickers(state, prefs.favs()) });
+    return renderPortfolio(d, { state, ...c, tax, trend: trendView(state.history), trendBy: route.params.v === 'value' ? 'value' : 'qqq', demo, earn: await earnBook(), earnWatch: earnTickers(state, prefs.favs()) });
   }
 
   async function render(hash) {
@@ -254,10 +255,10 @@ export function createApp({
   return { render, parseRoute, prefs, store, hub, ai, latest, context: ctx, earnBook };
 }
 
-// 지금 화면과 보유 종목에 필요한 미국 종목 기호 (QQQ는 글라이드 앞당김 계산에 늘 필요)
+// 지금 화면과 보유 종목에 필요한 미국 종목 기호 (QQQ는 글라이드 앞당김 계산과 계좌 추이에 늘 필요)
 export function wantedStocks(state, favs, domSymbols = []) {
   const plans = (state.strategy && state.strategy.plans) || [];
-  return [...new Set([...chartSymbols({ holdings: state.holdings, favs }), 'QQQ', ...plans.flatMap((p) => [p.ticker, p.ref]), ...domSymbols])]
+  return [...new Set([...chartSymbols({ holdings: state.holdings, favs }), 'QQQ', ...plans.flatMap((p) => [p.ticker, p.ref]), ...trendTickers(state.history), ...domSymbols])]
     .filter((s) => /^[A-Z][A-Z0-9.]{0,9}$/.test(s));
 }
 

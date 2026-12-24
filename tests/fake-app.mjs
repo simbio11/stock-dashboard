@@ -22,7 +22,7 @@ function fakeEl(tag = 'div') {
   return {
     tag, innerHTML: '', textContent: '', value: '', hidden: false, dataset: {}, style: { setProperty() {} }, children: [], className: '',
     classList: { add: (...c) => c.forEach((x) => cls.add(x)), remove: (...c) => c.forEach((x) => cls.delete(x)), toggle: (c, on) => (on ? cls.add(c) : cls.delete(c)), contains: (c) => cls.has(c) },
-    setAttribute() {}, removeAttribute() {}, append() {}, after() {}, prepend() {}, remove() {}, scrollIntoView() {}, focus() {}, click() {}, addEventListener() {},
+    setAttribute() {}, removeAttribute() {}, append() {}, after() {}, prepend() {}, remove() {}, replaceWith() {}, scrollIntoView() {}, focus() {}, click() {}, addEventListener() {},
     querySelector: () => null, querySelectorAll: () => [],
   };
 }

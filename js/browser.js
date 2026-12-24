@@ -9,6 +9,8 @@ import { importFile, readStatementPdf, browserInflate } from './importers.js';
 import { planTradeImport } from './store.js';
 import { renderImportPreview, readImportForm, readPlanForm } from './render/portfolio.js';
 import { readTaxOther } from './render/tax.js';
+import { trendCard, pointAt, pointOff } from './render/trend.js';
+import { trendView } from './trend.js';
 import { namesFrom, useSavedNames } from './names.js';
 import { searchSymbols, readNames, saveName, normSymbol, NAMES_KEY } from './symbols.js';
 import { symResults } from './render/stocks.js';
@@ -199,11 +201,32 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
     },
   });
 
+  // ---- 계좌 추이 ---- 시세가 자리 잡으면 끝난 정규장 하루치를 남긴다. 바뀐 것이 없으면 저장하지 않는다
+  const recordNow = () => {
+    if (demo) return;
+    const was = store.get();
+    if (!store.recordDay(hub.snapshot())) return;
+    if (shown.record === was) shown.record = store.get(); // 내가 남긴 것을 '다른 창에서 바꾼 것'으로 보지 않게
+    const old = main().querySelector('#trend');
+    if (!old) return;
+    const { v } = parseRoute(location.hash).params;
+    const box = document.createElement('div');
+    box.innerHTML = trendCard(trendView(store.get().history), { by: v === 'value' ? 'value' : 'qqq' });
+    old.replaceWith(box.firstElementChild);
+  };
+  let recTimer = null;
+  const recordSoon = () => {
+    if (recTimer) return;
+    recTimer = setTimeout(() => { recTimer = null; recordNow(); }, 5000);
+    if (recTimer.unref) recTimer.unref(); // 시험(Node)이 기다리지 않게
+  };
+
   // 시세가 들어오면 한 화면 그리기마다 한 번만 숫자를 고친다
   let pending = new Set();
   let scheduled = false;
   hub.on((sym) => {
     if (sym) pending.add(sym);
+    recordSoon();
     if (scheduled) return;
     scheduled = true;
     requestAnimationFrame(() => {
@@ -501,6 +524,11 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
   });
 
   document.addEventListener('keydown', (e) => {
+    if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && e.target.matches('[data-trend]')) {
+      e.preventDefault();
+      pointAt(e.target, { step: e.key === 'ArrowLeft' ? -1 : 1 });
+      return;
+    }
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && e.target.matches('form[data-form="ai-chat"] textarea')) {
       e.preventDefault();
       e.target.form.requestSubmit();
@@ -525,10 +553,29 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
   new MutationObserver(() => { if (parseRoute(location.hash).kind === 'detail' && parseRoute(location.hash).tab === 'chart') go({ keepScroll: true }); })
     .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
+  // 계좌 추이 그래프: 누르거나 문지르면 그날 숫자, 화살표 키로도 옮긴다
+  const chartOf = (e) => (e.target.closest ? e.target.closest('[data-trend]') : null);
+  const point = (e) => {
+    const chart = chartOf(e);
+    if (!chart) return;
+    const r = chart.querySelector('.tr-plot').getBoundingClientRect();
+    pointAt(chart, { at: ((e.clientX - r.left) / r.width) * 100 });
+  };
+  document.addEventListener('pointerdown', (e) => {
+    if (!chartOf(e)) document.querySelectorAll('[data-trend][data-at]').forEach(pointOff);
+    point(e);
+  });
+  document.addEventListener('pointermove', point);
+  document.addEventListener('pointerout', (e) => { const c = chartOf(e); if (c && e.pointerType === 'mouse' && !c.contains(e.relatedTarget)) pointOff(c); });
+  document.addEventListener('focusout', (e) => { const c = chartOf(e); if (c) pointOff(c); });
+
   window.addEventListener('hashchange', () => go());
   go().then(connect);
   // 화면이 다시 보이면 끊긴 연결을 새로 잇는다 (폰에서 앱을 껐다 켰을 때)
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') conn.relay && conn.relay.refresh(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') conn.relay && conn.relay.refresh();
+    else recordNow(); // 바로 닫아도 그날 기록이 남게
+  });
   if (!demo) {
     // key 가 null 이면 저장소가 통째로 비워진 것
     window.addEventListener('storage', (e) => { if (e.key === null || [...KEPT, NAMES_KEY].includes(e.key)) catchUp(); });
