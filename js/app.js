@@ -17,6 +17,7 @@ import { scoreSignals, tickerSignals, archiveDays } from './signals.js';
 import { renderSignals } from './render/signals.js';
 import { briefingChecks, checksFor } from './checks.js';
 import { planCard } from './render/today.js';
+import { taxView } from './tax.js';
 import { morningSummary } from './morning.js';
 import { renderMorning, morningLink } from './render/morning.js';
 import { nightView, nightPhase } from './night.js';
@@ -224,7 +225,9 @@ export function createApp({
       const h = state.holdings.find((x) => x.id === route.id);
       return h ? renderHoldingForm(h, d, formOpts) : `<section class="card"><div class="empty">${icon('alert')}<p>그 종목을 찾지 못했어요.</p><a class="btn" href="#/portfolio">포트폴리오로</a></div></section>`;
     }
-    return renderPortfolio(d, { state, ...ctx(d), demo, earn: await earnBook(), earnWatch: earnTickers(state, prefs.favs()) });
+    const c = ctx(d);
+    const tax = taxView(state, { year: Number(route.params.y) || 0, today: kstDay(now()), fx: c.fx });
+    return renderPortfolio(d, { state, ...c, tax, demo, earn: await earnBook(), earnWatch: earnTickers(state, prefs.favs()) });
   }
 
   async function render(hash) {

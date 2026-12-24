@@ -1,6 +1,6 @@
 // 포트폴리오 탭: 계좌 요약, 오늘 할 일(전략), 보유 종목, 분할매수 계획, 가져오기·백업. 설정 화면도 여기.
 import { APP_VERSION } from '../version.js';
-import { esc, icon, fmtDate } from '../format.js';
+import { esc, icon, fmtDate, plain } from '../format.js';
 import { card } from './parts.js';
 import { avatar } from './stocks.js';
 import { earnChip, earnCard } from './earnings.js';
@@ -10,6 +10,7 @@ import { pfFields, usd, usdSigned, krw, stopWhose, atrStop } from '../portfolio.
 import { glideStatus, sgovWeight, GATE_NAME } from '../strategy.js';
 import { statusRow, srcBadge } from './live-parts.js';
 import { planCard } from './today.js';
+import { taxCard } from './tax.js';
 import { LEVERAGE, TECH_GROUPS, BASIS_NAME } from '../risk.js';
 import { aiFields, readAiForm } from './assistant.js';
 
@@ -61,7 +62,7 @@ export function todoList(todos, { limit = 0 } = {}) {
   if (!list.length) return '<div class="empty">오늘 따로 할 일은 없어요.</div>';
   return `<ul class="todos">${list.map((t) => {
     const inner = `<span class="todo-ic">${icon(LEVEL_ICON[t.level] || 'info')}</span>
-      <span class="todo-body"><b>${esc(t.title)}</b><span>${esc(t.text)}</span>${t.sub ? `<small>${esc(t.sub)}</small>` : ''}</span>
+      <span class="todo-body"><b>${esc(plain(t.title))}</b><span>${esc(plain(t.text))}</span>${t.sub ? `<small>${esc(plain(t.sub))}</small>` : ''}</span>
       ${t.link ? `<span class="chev">${icon('chev-r')}</span>` : ''}`;
     return `<li class="todo lv-${t.level}">${t.link ? `<a href="${esc(t.link)}">${inner}</a>` : `<div>${inner}</div>`}</li>`;
   }).join('')}</ul>`;
@@ -229,7 +230,7 @@ export function renderImportPreview(plan, statement, { names = {}, brokerName = 
     const hold = p.qty > 0 ? `보유 <b>${p.qty}주</b> · 평단 <b>${usd(p.avg)}</b>${p.estimated ? ' <span class="badge-est">어림</span>' : ''}` : '<span class="muted">이 기간에 다 팔았어요</span>';
     const pnl = `<small class="muted">매매 ${p.trades}건 · 실현 <span class="${p.realized >= 0 ? 'up' : 'down'}">${signed(p.realized)}</span> · 수수료·세금 ${usd(p.fees)}</small>`;
     const askTicker = tk ? '' : `<label class="ip-ask"><span>이 종목의 티커</span><input name="t:${esc(p.isin)}" placeholder="예: QQQ" autocapitalize="characters" autocomplete="off"></label>`;
-    const askPrior = p.estimated ? `<label class="ip-ask"><span>${md(p.firstDate)} 전부터 있던 ${p.pre}주의 평단($) <small>모르면 비워 두세요. 첫 거래가로 어림해요</small></span><input name="p:${esc(p.isin)}" inputmode="decimal" placeholder="예: 52.10"></label>` : '';
+    const askPrior = p.estimated || p.sells.some((x) => x.guess) ? `<label class="ip-ask"><span>${md(p.firstDate)} 전부터 있던 ${p.pre}주의 평단($) <small>모르면 비워 두세요. 첫 거래가로 어림하고, 더 앞 기간의 거래내역서를 올리면 맞춰져요</small></span><input name="p:${esc(p.isin)}" inputmode="decimal" placeholder="예: 52.10"></label>` : '';
     return `<li class="ip-row"><div class="ip-top">${head}</div><div class="ip-hold">${hold}</div>${pnl}${askTicker}${askPrior}</li>`;
   }).join('');
   const cash = summary.cash && summary.cash.usd ? ` · 달러 예수금 ${usd(summary.cash.usd.amount)}` : '';
@@ -261,7 +262,7 @@ export function readImportForm(fd) {
   return { tickers, prior };
 }
 
-export function renderPortfolio(d, { state, pf, todos = [], plan = null, risk = null, fx = 0, fxSource = '', demo = false, earn = null, earnWatch = [] } = {}) {
+export function renderPortfolio(d, { state, pf, todos = [], plan = null, risk = null, fx = 0, fxSource = '', demo = false, earn = null, earnWatch = [], tax = null } = {}) {
   const names = namesFrom(d);
   const earnings = earnCard(earnWatch, earn, { hasKey: !!state.settings.finnhubKey, names });
   const demoBar = demo ? `<div class="notice">${icon('info')}<span>예시 보유 종목으로 보는 중이에요. 저장되지 않아요. <a href="./#/portfolio">내 데이터로 돌아가기</a></span></div>` : '';
@@ -272,6 +273,7 @@ export function renderPortfolio(d, { state, pf, todos = [], plan = null, risk = 
         <div class="btn-row"><a class="btn primary" href="#/portfolio/add">${icon('plus')}종목 넣기</a><a class="btn" href="?demo=1#/portfolio">${icon('spark')}예시로 보기</a></div>
         <p class="small muted">토스증권을 쓰면 아래에서 거래내역서 PDF를 골라 한 번에 넣을 수 있어요.</p></div>`)}
       ${toolsCard()}
+      ${tax && tax.hasTrades ? taxCard(tax, { names }) : ''}
       ${card('오늘 할 일', todoList(todos), { icon: 'bolt', sub: d ? `${fmtDate(d.date, d.weekday)} 브리핑` : '' })}
       ${earnings}
       ${glideCard(state, pf, d)}`;
@@ -282,6 +284,7 @@ export function renderPortfolio(d, { state, pf, todos = [], plan = null, risk = 
     ${plan ? planCard(plan, { todos: todos.filter((t) => t.key !== 'gate' && t.key !== 'glide') }) : card('오늘 할 일', todoList(todos), { icon: 'bolt', sub: d ? `${fmtDate(d.date, d.weekday)} 브리핑` : '' })}
     ${riskCard(risk)}
     ${card('보유 종목', `${holdingRows(pf, names, earn)}<a class="btn wide" href="#/portfolio/add">${icon('plus')}종목 넣기</a>`, { icon: 'list', sub: '평가금액 큰 순' })}
+    ${taxCard(tax, { names })}
     ${earnings}
     ${glideCard(state, pf, d)}
     ${toolsCard()}`;

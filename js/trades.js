@@ -125,54 +125,90 @@ function finishKrw(c, trades, events, cash) {
 }
 
 // 같은 거래를 두 번 넣지 않기 위한 열쇠 (겹치는 기간 파일을 또 올려도 안전)
-export const tradeKey = (t) => [t.date, t.side, t.isin, t.qty, t.price, t.bal, t.cash].join('|');
+export const tradeKey = (t) => [t.date, t.side, t.isin, t.qty, t.price, ...[t.bal, t.cash].map((x) => (Number.isFinite(x) ? x : ''))].join('|');
 
+// 이미 있는 거래는 그대로 두되, 환율이 비어 있던 것(예전 버전이 저장)은 새 파일 것으로 채운다
 export function mergeTrades(old = [], add = []) {
-  const seen = new Set(old.map(tradeKey));
-  const out = old.slice();
-  for (const t of add) {
+  const at = new Map();
+  const out = [];
+  for (const t of [...old, ...add]) {
     const k = tradeKey(t);
-    if (!seen.has(k)) { seen.add(k); out.push(t); }
+    if (!at.has(k)) { at.set(k, out.length); out.push(t); } else if (!(out[at.get(k)].fx > 0) && t.fx > 0) out[at.get(k)] = { ...out[at.get(k)], fx: t.fx };
   }
   // 날짜순, 같은 날은 들어온 순서 그대로 (Array sort는 안정적)
   return out.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 }
 
+// 잔고가 k배로 바뀐 것이 주식 분할·병합 때문인지: 딱 떨어지는 배수이고 가격도 거꾸로 그만큼 바뀌었을 때만
+function looksSplit(k, priceRatio) {
+  const r = k >= 1 ? k : 1 / k;
+  const even = Math.abs(r - Math.round(r)) < 0.01 || Math.abs(r - 1.5) < 0.01;
+  return r > 1.4 && r <= 100 && even && Math.abs(Math.log(priceRatio * k)) < 0.35;
+}
+
 // 종목별로 보유 수량·평단(수수료 빼고, 이동평균)·실현 손익을 다시 계산한다.
 // priorAvg: { [isin]: 기간 전 보유분 평단 } — 모르면 비워 둔다(그럼 첫 거래가로 어림하고 estimated 표시).
-export function rebuildPositions(trades, { priorAvg = {} } = {}) {
+// sells: 판 것마다 { date, qty, usd(수수료 빼기 전), krw(산 날·판 날 환율, 수수료·세금 뺌), guess(산 값을 모르는 주식이 섞임), noFx(환율을 몰라 fxNow로 셈) }
+export function rebuildPositions(trades, { priorAvg = {}, fxNow = 0 } = {}) {
   const by = new Map();
   for (const t of trades) (by.get(t.isin) || by.set(t.isin, []).get(t.isin)).push(t);
   const out = [];
   for (const [isin, list] of by) {
     const first = list[0];
-    const pre = Math.max(0, first.side === 'buy' ? first.bal - first.qty : first.bal + first.qty);
+    const pre = Math.max(0, first.side === 'buy' ? first.bal - first.qty : first.bal + first.qty) || 0;
     const known = Number(priorAvg[isin]) > 0;
     const preAvg = known ? Number(priorAvg[isin]) : first.price;
     let qty = pre;
     let cost = pre * preAvg;
+    let krw = cost * ((list.find((t) => t.fx > 0) || {}).fx || fxNow); // 산 값(원). 전부터 있던 것은 산 날 환율을 몰라 첫 거래일 환율로
+    let guess = pre > 0 && !known; // 지금 든 것에 산 값을 모르는 주식이 섞여 있는지
+    let noFx = false;
     let realized = 0;
     let fees = 0;
-    let mismatch = false;
+    let mismatch = false; // 파일에 없는 거래가 있음
+    let split = false; // 분할·병합으로 보고 맞춤
     let wentZero = false;
-    for (const t of list) {
-      fees += (t.fee || 0) + (t.tax || 0);
-      if (t.side === 'buy') { qty += t.qty; cost += t.qty * t.price; } else {
+    const sells = [];
+    for (const [i, t] of list.entries()) {
+      // 거래 전 잔고가 맞지 않으면 먼저 맞춘다
+      const before = t.side === 'buy' ? t.bal - t.qty : t.bal + t.qty;
+      if (Number.isFinite(before) && before > -1e-6 && Math.abs(qty - before) > 1e-6) {
+        const k = qty > 0 ? before / qty : 0;
+        if (k > 0 && looksSplit(k, t.price / list[i - 1].price)) split = true;
+        else {
+          mismatch = true;
+          if (k > 0) { cost *= k; krw *= k; } else { cost = before * t.price; krw = cost * (t.fx > 0 ? t.fx : fxNow); }
+          if (before > qty) guess = true; // 어디서 온 주식인지 모름
+        }
+        qty = Math.max(0, before);
+      }
+      const fee = (t.fee || 0) + (t.tax || 0);
+      const fx = t.fx > 0 ? t.fx : fxNow;
+      fees += fee;
+      if (t.side === 'buy') {
+        qty += t.qty;
+        cost += t.qty * t.price;
+        krw += (t.qty * t.price + fee) * fx;
+        if (!(t.fx > 0)) noFx = true;
+      } else {
         const avg = qty > 0 ? cost / qty : t.price;
         const q = Math.min(t.qty, qty);
-        realized += q * (t.price - avg);
+        const part = qty > 0 ? q / qty : 0;
+        const gain = q * (t.price - avg);
+        realized += gain;
+        sells.push({ date: t.date, qty: q, usd: gain, krw: (q * t.price - fee) * fx - krw * part, guess, noFx: noFx || !(t.fx > 0) });
         qty -= q;
         cost -= q * avg;
+        krw -= krw * part;
       }
-      if (Number.isFinite(t.bal) && Math.abs(qty - t.bal) > 1e-6) { mismatch = true; qty = t.bal; }
-      if (qty <= 1e-9) { qty = 0; cost = 0; wentZero = true; }
+      if (qty <= 1e-9) { qty = 0; cost = 0; krw = 0; guess = false; noFx = false; wentZero = true; }
     }
     const last = list[list.length - 1];
     out.push({
       isin, name: last.name, currency: last.currency, qty, avg: qty > 0 ? cost / qty : 0,
       // 기간 중 한 번이라도 0주가 됐으면 기간 전 평단은 지금 평단에 영향이 없다
       pre, preKnown: pre === 0 || known, estimated: pre > 0 && !known && !wentZero && qty > 0,
-      realized, fees, trades: list.length, firstDate: first.date, lastDate: last.date, mismatch,
+      realized, fees, trades: list.length, firstDate: first.date, lastDate: last.date, mismatch, split, sells,
     });
   }
   return out;

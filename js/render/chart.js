@@ -20,7 +20,7 @@ function keyNotice(status, settings) {
 function marketLine(now) {
   const c = usClock(now);
   const open = `${c.early ? `오늘은 ${c.early}.` : `${c.until}까지예요.`} 종목 가격이 체결될 때마다 바뀌어요.`;
-  const next = c.next ? `다음 정규장은 ${c.next}이에요.${c.early ? ` 그날은 ${c.early}.` : ''}` : '';
+  const next = c.next ? `다음 정규장은 ${c.next}${c.early ? `에 열려서 ${c.early}.` : '이에요.'}` : '';
   const note = c.state === 'closed' ? '' : `${c.state === 'pre' ? '' : ` 지금 거래는 ${c.until}까지예요.`} 무료 시세에는 정규장 밖 체결이 없을 수 있어요. 가격이 언제 것인지는 종목마다 적혀 있어요.`;
   return `<p class="mkt-line mkt-${c.state}"><i></i><b>${c.text}</b><span>${c.state === 'open' ? open : `${next}${note}`}</span></p>`;
 }

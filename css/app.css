@@ -1124,3 +1124,19 @@ a.plan-fact { outline: 1px dashed color-mix(in srgb, var(--accent) 45%, transpar
 #load-fail .keep-steps { margin: 10px 0 14px; padding-left: 20px; font-size: 14px; line-height: 1.7; }
 .keep-more { margin: 14px 0 0; }
 .keep-more summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--sub); padding: 6px 0; }
+
+/* 올해 실현손익 */
+.tax-top .pf-total { font-size: 28px; }
+.tax-top p { margin: 4px 0 0; }
+.tax-top .badge-est { margin-left: 2px; }
+.tax-bar.over span { background: var(--orange); }
+.tax-list { list-style: none; margin: 12px 0 0; padding: 0; }
+.tax-list li { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; padding: 9px 0; }
+.tax-list li + li { border-top: 1px solid var(--line); }
+.tax-n { min-width: 0; grid-column: 2; }
+.tax-n b { display: block; font-size: 14px; }
+.tax-n small { display: block; color: var(--sub); font-size: 12px; }
+.tax-v { display: grid; justify-items: end; gap: 2px; font-variant-numeric: tabular-nums; }
+.tax-dates { display: flex; gap: 6px; margin: 12px 0 0; }
+.tax-dates .ic { width: 15px; height: 15px; flex: none; margin-top: 3px; }
+.tax-other form { margin-top: 8px; }

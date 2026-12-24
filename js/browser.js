@@ -8,6 +8,7 @@ import { paintQuotes, paintPortfolio, paintStatus } from './live/paint.js';
 import { importFile, readStatementPdf, browserInflate } from './importers.js';
 import { planTradeImport } from './store.js';
 import { renderImportPreview, readImportForm, readPlanForm } from './render/portfolio.js';
+import { readTaxOther } from './render/tax.js';
 import { namesFrom, useSavedNames } from './names.js';
 import { searchSymbols, readNames, saveName, normSymbol, NAMES_KEY } from './symbols.js';
 import { symResults } from './render/stocks.js';
@@ -439,6 +440,11 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
         saved(`${p.ticker} 계획을 저장했어요`);
         connect();
         location.hash = '#/portfolio';
+      } else if (form.dataset.form === 'tax-other') {
+        const { year, amount } = readTaxOther(fd);
+        store.setTaxOther(year, amount);
+        saved(amount === '' ? '지웠어요' : '저장했어요');
+        go({ keepScroll: true });
       } else if (form.dataset.form === 'round') {
         store.addRound({ date: fd.get('date'), amount: fd.get('amount'), price: fd.get('price') }, fd.get('plan') || '');
         saved('회차를 기록했어요');

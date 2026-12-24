@@ -4,6 +4,7 @@
 
 import { mergeTrades, rebuildPositions, tickerFor } from './trades.js';
 import { sharedRecord, edited } from './keep.js';
+import { addDays } from './live/markets.js';
 
 export const KEY = 'sd.v1';
 
@@ -82,7 +83,9 @@ export function defaults() {
       aiModel: '', // 비우면 알맞은 모델을 고른다
     },
     holdings: [], // {id, ticker, account, qty, avg, stop}
-    trades: [], // 증권사 파일에서 읽은 매매 기록 {account, date, side, isin, name, qty, price, fee, tax, bal, cash, currency}
+    trades: [], // 증권사 파일에서 읽은 매매 기록 {account, date, side, isin, name, qty, price, fee, tax, fx, bal, cash, currency}
+    periods: {}, // 올린 거래내역서의 기간: 계좌 → [[처음 날, 끝 날], ...] (빠진 기간을 알리려고)
+    taxOther: {}, // 다른 증권사의 그해 해외주식 실현손익(원, 직접 입력): 연도 → 금액
     priorAvg: {}, // '계좌:ISIN' → 파일 기간 전부터 있던 수량의 평단
     isinMap: {}, // 사용자가 적어 준 ISIN → 티커
     cash: {}, // 계좌별 예수금 {usd:{amount,date}, krw:{amount,date}}
@@ -115,6 +118,18 @@ export function looksLikeRecord(r) {
 // 기록에 든 것 한 줄 (되살리기 전에 보여 준다)
 export const recordSummary = (s) => `보유 ${s.holdings.length}종목 · 매매 기록 ${s.trades.length}건 · 분할매수 계획 ${s.strategy.plans.length}개`;
 
+// 기간 목록 정리: 날짜 모양이 맞는 것만, 겹치거나 이어지는 것은 하나로
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+export function joinPeriods(list) {
+  const ok = list.filter((p) => Array.isArray(p) && DAY.test(p[0]) && DAY.test(p[1]) && p[0] <= p[1]).map((p) => [p[0], p[1]]).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  const out = [];
+  for (const p of ok) {
+    const last = out[out.length - 1];
+    if (last && p[0] <= addDays(last[1], 1)) { if (p[1] > last[1]) last[1] = p[1]; } else out.push(p);
+  }
+  return out;
+}
+
 // 줄 수. 모양을 맞추다가 빠진 줄이 있는지 견줄 때 쓴다.
 const rowCount = (s) => {
   const plans = (s.strategy && s.strategy.plans) || [];
@@ -145,13 +160,15 @@ export function normalize(raw) {
     .map((t) => ({
       account: ACCOUNTS.some(([k]) => k === t.account) ? t.account : 'other', date: String(t.date || '').slice(0, 10),
       side: t.side === 'sell' ? 'sell' : 'buy', isin: String(t.isin || '').toUpperCase(), name: String(t.name || '').slice(0, 80),
-      qty: num(t.qty), price: num(t.price), fee: num(t.fee), tax: num(t.tax), bal: num(t.bal, NaN), cash: num(t.cash, NaN),
+      qty: num(t.qty), price: num(t.price), fee: num(t.fee), tax: num(t.tax), ...(num(t.fx) > 0 ? { fx: num(t.fx) } : {}), bal: num(t.bal ?? NaN, NaN), cash: num(t.cash ?? NaN, NaN),
       currency: t.currency === 'KRW' ? 'KRW' : 'USD',
     }))
     .filter((t) => /^\d{4}-\d{2}-\d{2}$/.test(t.date) && t.isin && t.qty > 0);
   const objOf = (o, f) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).map(([k, v]) => [k, f(v)]).filter(([, v]) => v));
   const priorAvg = objOf(r.priorAvg, (v) => (num(v) > 0 ? num(v) : 0));
   const isinMap = objOf(r.isinMap, (v) => cleanTicker(v));
+  const periods = objOf(r.periods, (v) => { const list = joinPeriods(Array.isArray(v) ? v : []); return list.length ? list : null; });
+  const taxOther = Object.fromEntries(Object.entries(isObj(r.taxOther) ? r.taxOther : {}).filter(([y, v]) => /^\d{4}$/.test(y) && Number.isFinite(num(v ?? NaN, NaN))).map(([y, v]) => [y, Math.round(num(v))]));
   const cash = objOf(r.cash, (c) => {
     const one = (x) => (x && Number.isFinite(num(x.amount, NaN)) ? { amount: num(x.amount), date: String(x.date || '') } : undefined);
     const o = { usd: one(c && c.usd), krw: one(c && c.krw) };
@@ -164,6 +181,8 @@ export function normalize(raw) {
     settings: s,
     holdings,
     trades,
+    periods,
+    taxOther,
     priorAvg,
     isinMap,
     cash,
@@ -269,6 +288,14 @@ export function createStore(backend = null, initial = null) {
       });
       return plan.summary;
     },
+    // 다른 증권사의 그해 실현손익(원). 빈 값이면 지운다(모름)
+    setTaxOther(year, won) {
+      const { [String(year)]: v } = normalize({ taxOther: { [String(year)]: won === '' ? null : won } }).taxOther;
+      commit((s) => {
+        const { [String(year)]: _, ...rest } = s.taxOther;
+        return { ...s, taxOther: v === undefined ? rest : { ...rest, [String(year)]: v } };
+      });
+    },
     addRound(r, planId = '') {
       const x = { id: newId(), date: r.date || new Date().toISOString().slice(0, 10), amount: num(r.amount), price: num(r.price), note: r.note || '' };
       if (!(x.amount > 0)) throw new Error('금액을 확인해 주세요.');
@@ -326,6 +353,9 @@ export function planTradeImport(state, account, statement, { tickers = {}, prior
   for (const isin of new Set(usd.map((t) => t.isin))) {
     const key = `${account}:${isin}`;
     const typed = num(prior[isin]);
+    // 더 앞 기간의 파일이 들어오면, 예전에 적어 둔 '기간 전 평단'은 그 앞 기간의 것이 아니다
+    const start = (list) => (list.find((t) => t.isin === isin) || {}).date || '';
+    if (start(mine) && start(usd) < start(mine)) delete priorAvg[key];
     const ticker = tickerFor(isin, isinMap);
     const h = ticker ? holdingOf(ticker) : null;
     const v = typed > 0 ? typed : priorAvg[key] > 0 ? priorAvg[key] : h && h.avg > 0 && !h.fromFile ? h.avg : 0;
@@ -342,6 +372,8 @@ export function planTradeImport(state, account, statement, { tickers = {}, prior
       if (i >= 0) holdings[i] = h; else holdings.push(h);
     } else if (i >= 0) holdings = holdings.filter((_, j) => j !== i);
   }
+  const periods = { ...state.periods };
+  if (statement.period) periods[account] = joinPeriods([...(periods[account] || []), [statement.period.from, statement.period.to]]);
   const cash = { ...state.cash };
   const prev = cash[account] || {};
   const newer = (a, b) => (b && (!a || b.date >= a.date) ? b : a);
@@ -349,6 +381,6 @@ export function planTradeImport(state, account, statement, { tickers = {}, prior
   return {
     positions,
     summary: { added, total: merged.length, positions, skipped, krwTrades: merged.filter((t) => t.currency === 'KRW').length, cash: cash[account] },
-    next: { holdings, trades: [...others, ...merged], isinMap, priorAvg, cash },
+    next: { holdings, trades: [...others, ...merged], periods, isinMap, priorAvg, cash },
   };
 }
