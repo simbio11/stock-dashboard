@@ -220,6 +220,7 @@ export function start({ createApp, parseRoute, applySearch, wantedStocks, saveSe
     recTimer = setTimeout(() => { recTimer = null; recordNow(); }, 5000);
     if (recTimer.unref) recTimer.unref(); // 시험(Node)이 기다리지 않게
   };
+  store.onChange(recordSoon); // 시세가 멈춰 있어도 방금 고친 수량이 그날 기록에 들어가게
 
   // 시세가 들어오면 한 화면 그리기마다 한 번만 숫자를 고친다
   let pending = new Set();

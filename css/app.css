@@ -1152,7 +1152,8 @@ a.plan-fact { outline: 1px dashed color-mix(in srgb, var(--accent) 45%, transpar
 #trend .fchip { background: var(--surface-2); box-shadow: none; font-size: 13px; padding: 6px 12px; }
 #trend .fchip.on { background: var(--ink); }
 .tr-top .pf-total { font-size: 28px; }
-.tr-top p, .tr-sum { margin: 4px 0 0; }
+.tr-top p { margin: 4px 0 0; }
+#trend .tr-sum { margin: 10px 0 0; }
 .tr-stats { margin-top: 0; }
 .tr-stats span { display: flex; align-items: center; gap: 6px; }
 .tr-key { width: 14px; height: 2px; border-radius: 1px; background: var(--tr-c); }
