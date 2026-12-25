@@ -1,8 +1,16 @@
 {
   "schema_version": 1,
-  "latest_daily": "2026-12-24",
+  "latest_daily": "2026-12-25",
   "latest_weekly": "2026-12-12",
   "daily": [
+    {
+      "date": "2026-12-25",
+      "weekday": "금",
+      "path": "briefing/2026-12-25.json",
+      "summary": "밤사이 미장은 크리스마스이브 조기 폐장 단축장(03:00 KST)에서 전일 미·중 무역 휴전 연장 여운과 대형주·크립토·소프트웨어 강세로 S&P 500 7,430.93(+0.71%) · 나스닥 25,187.15(+0",
+      "thermometer": "yellow",
+      "gate": "통과"
+    },
     {
       "date": "2026-12-24",
       "weekday": "목",
