@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "latest_daily": "2026-12-25",
-  "latest_weekly": "2026-12-12",
+  "latest_weekly": "2026-12-26",
   "daily": [
     {
       "date": "2026-12-25",
@@ -141,6 +141,14 @@
     }
   ],
   "weekly": [
+    {
+      "date": "2026-12-26",
+      "weekday": "토",
+      "path": "weekly/2026-12-26.json",
+      "summary": "크리스마스 단축 주간(12/24 조기 폐장 · 12/25 전면 휴장)에서 11월 근원 PCE 둔화(+0.2% MoM)·3분기 GDP 확정치(+4.3%)·미·중 무역 휴전 6개월 연장이 맞물리며 S&P 500 +1.1",
+      "thermometer": "green",
+      "gate": "통과"
+    },
     {
       "date": "2026-12-12",
       "weekday": "토",
