@@ -150,6 +150,17 @@ class WeeklyFromDrive(unittest.TestCase):
     def test_schema(self):
         self.assertEqual(publish.schema_errors(self.d), [])
 
+    def test_action_code_line(self):
+        # 12/26부터 주간 마감도 "→ **오늘 행동 코드** `NORMAL` — …" 꼴로 나온다 (그 전엔 → **행동**)
+        md = read(WEEKLY).replace(
+            "→ **행동** 정상 집행하되",
+            "→ **오늘 행동 코드** `NORMAL` — 정상 집행하되", 1)
+        d = md_to_json.convert(md)
+        self.assertEqual(d["regime"]["action_code"], "NORMAL")
+        self.assertTrue(d["regime"]["action"].startswith("정상 집행하되"), d["regime"]["action"])
+        self.assertEqual(publish.schema_errors(d), [])
+        self.assertNotIn("action_code", self.d["regime"])
+
 
 class GateNote(unittest.TestCase):
     def test_important_wins(self):

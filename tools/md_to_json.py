@@ -962,7 +962,15 @@ def weekly(md: str) -> dict:
     transition = week_gate_note(rg_lines)
     body_line = next(ln for ln in rg_lines if ln.startswith("**①"))
     items = parse_regime_items(clean(body_line))
-    action_line = next((clean(ln) for ln in rg_lines if ln.startswith("→ **행동**")), None)
+    action_line = next((clean(ln) for ln in rg_lines if ln.startswith(("→ **행동**", "→ **오늘 행동 코드**"))), None)
+    action, action_code = None, None
+    if action_line and action_line.startswith("→ **오늘 행동 코드**"):
+        # 12/26부터 주간 마감도: → **오늘 행동 코드** `NORMAL` — 설명
+        rest = action_line.replace("→ **오늘 행동 코드**", "").strip()
+        mc = re.match(r"^`([A-Z_]+)`\s*—?\s*(.*)$", rest)
+        action, action_code = (mc.group(2).strip() or None, mc.group(1)) if mc else (rest, None)
+    elif action_line:
+        action = action_line.replace("→ **행동**", "").strip()
     rg_blocks = parse_blocks(rg_lines)
     hist_tbl = next(b for b in rg_blocks if b["type"] == "table")
     history = []
@@ -975,7 +983,8 @@ def weekly(md: str) -> dict:
     gate = next((it for it in items if it["no"] == 2), None)
     regime = {"as_of": None, "items": items,
               "gate": {"signal": gate["signal"], "label": gate["label"]} if gate else None,
-              "action": action_line.replace("→ **행동**", "").strip() if action_line else None,
+              "action": action,
+              **({"action_code": action_code} if action_code else {}),
               "notes": [], "transition": transition, "history": history,
               "history_note": hist_note, "commentary": commentary}
 
